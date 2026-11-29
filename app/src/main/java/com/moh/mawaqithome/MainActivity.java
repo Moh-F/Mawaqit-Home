@@ -4415,7 +4415,9 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("boot_guard", !prefs.getBoolean("boot_guard", true)).apply();
             showGroupSystem();
         });
-        l.add("🏡  Home Assistant (تشغيل التلفاز وتبديل المنفذ قبل الأذان):  " + onOff(HaHook.on(prefs)));
+        l.add("🔊  Alexa: تشغيل التلفاز وتبديل المنفذ قبل الأذان:  " + onOff(HaHook.alexaOn(prefs)));
+        a.add(this::showAlexaSettings);
+        l.add("🏡  Home Assistant (لمن عنده خادم Home Assistant):  " + onOff(HaHook.on(prefs)));
         a.add(this::showHaSettings);
         l.add("🔌  اتصال ADB الذاتي");
         a.add(this::showAdbDialog);
@@ -6686,6 +6688,47 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ Home Assistant
+
+    private void showAlexaSettings() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        final Runnable back = () -> {
+            HaHook.schedule(this);
+            showAlexaSettings();
+        };
+        l.add("🔊  تشغيل روتين Alexa قبل كل صلاة:  " + onOff(prefs.getBoolean("alexa_on", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("alexa_on", !prefs.getBoolean("alexa_on", true)).apply();
+            back.run();
+        });
+        String u = prefs.getString("alexa_url", "");
+        l.add("🔗  رابط Virtual Smart Home:  " + (u.isEmpty() ? "غير محدد — اضغط وأدخله من الجوال" : u.substring(0, Math.min(60, u.length())) + "…"));
+        a.add(() -> promptText("رابط URL Routine Trigger (من virtualsmarthome.xyz)", "https://www.virtualsmarthome.xyz/url_routine_trigger/…",
+                prefs.getString("alexa_url", ""), v -> {
+                    prefs.edit().putString("alexa_url", v.trim()).apply();
+                    back.run();
+                }));
+        l.add("⏰  قبل الصلاة بـ:  " + prefs.getInt("alexa_lead", 60) + " ث");
+        a.add(() -> numberDialog("يُشغَّل الروتين قبل الصلاة بكم ثانية (وقت لتشغيل التلفاز)", "alexa_lead", 60, 20, 600, " ث", null, null, back, back));
+        l.add("📨  تجربة الآن (يفتح الرابط فوراً)");
+        a.add(() -> {
+            HaHook.fireAlexa(this, "test");
+            toast("أُرسل — راقب التلفاز. النتيجة في السطر التالي بعد لحظات");
+            handler.postDelayed(this::showAlexaSettings, 4000L);
+        });
+        l.add("ℹ  آخر تشغيل:  " + prefs.getString("alexa_last", "—"));
+        a.add(this::showAlexaSettings);
+        l.add("📖  طريقة الإعداد خطوة بخطوة");
+        a.add(() -> dialog("إعداد Alexa").setMessage(
+                "1) على الجوال افتح virtualsmarthome.xyz ← URL Routine Trigger، وفعّل مهارة «URL Routine Trigger» في تطبيق Alexa.\n\n"
+                        + "2) أنشئ زناداً باسم «Mawaqit Adhan»، وانسخ رابطه (JSON أو أي رابط منها).\n\n"
+                        + "3) هنا: «رابط Virtual Smart Home» ← أدخل الرابط من الجوال بالرمز QR.\n\n"
+                        + "4) في تطبيق Alexa: روتين جديد ← عند: منزل ذكي ← Mawaqit Adhan (جرس الباب يُضغط) ← "
+                        + "الإجراء: «مخصّص» واكتب «Fire TV einschalten» (أو أمر تشغيل التلفاز الذي تقوله عادةً)، "
+                        + "أضف عند الحاجة: Samsung TV ← تشغيل.\n\n5) اضغط «تجربة الآن» والتلفاز مطفأ.")
+                .setPositiveButton("حسناً", (d, w) -> showAlexaSettings()).show());
+        menu("🔊 Alexa قبل الأذان", l, a, this::backToGroup);
+    }
 
     private void showHaSettings() {
         final List<String> l = new ArrayList<>();

@@ -30,6 +30,39 @@ public final class HaHook {
         return p.getBoolean("ha_on", false) && p.getString("ha_url", "").startsWith("http");
     }
 
+    /** Alexa route: a Virtual Smart Home "URL Routine Trigger" link, opened shortly before each prayer. */
+    static boolean alexaOn(SharedPreferences p) {
+        return p.getBoolean("alexa_on", true) && p.getString("alexa_url", "").startsWith("http");
+    }
+
+    static void fireAlexa(final Context ctx, final String why) {
+        final SharedPreferences p = WakeScheduler.prefs(ctx);
+        if (!alexaOn(p)) return;
+        final String url = p.getString("alexa_url", "");
+        new Thread(() -> {
+            int code = -1;
+            for (int attempt = 1; attempt <= 3 && code != 200; attempt++) {      // the stick may just be waking up
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(10000);
+                    c.setRequestProperty("User-Agent", "MawaqitHome");
+                    code = c.getResponseCode();
+                    c.disconnect();
+                } catch (Exception e) {
+                    AppLog.error("ALEXA", "attempt " + attempt + " failed", e);
+                    try {
+                        Thread.sleep(4000L);
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+            }
+            AppLog.info("ALEXA", "routine trigger (" + why + ") -> HTTP " + code);
+            p.edit().putString("alexa_last", why + " • HTTP " + code + " • "
+                    + String.format(Locale.US, "%tR", Calendar.getInstance())).apply();
+        }).start();
+    }
+
     static String deviceName(SharedPreferences p) {
         String n = p.getString("sync_name", "");
         return n.isEmpty() ? (Build.MANUFACTURER + " " + Build.MODEL).trim() : n;
@@ -79,13 +112,14 @@ public final class HaHook {
             SharedPreferences p = WakeScheduler.prefs(ctx);
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             Intent i = new Intent(ctx, Receiver.class);
-            if (!on(p) || !p.getBoolean("ha_ev_prayer_soon", true)) {
+            boolean ha = on(p) && p.getBoolean("ha_ev_prayer_soon", true);
+            if (!ha && !alexaOn(p)) {
                 am.cancel(PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT));
                 return;
             }
             int[] t = WakeScheduler.load(p);
             if (t == null) return;
-            long lead = Math.max(10, Math.min(900, p.getInt("ha_lead", 60))) * 1000L;
+            long lead = Math.max(10, Math.min(900, p.getInt(on(p) ? "ha_lead" : "alexa_lead", 60))) * 1000L;
             long now = System.currentTimeMillis(), best = Long.MAX_VALUE;
             int bi = -1;
             for (int d = 0; d <= 1; d++) {
@@ -125,6 +159,7 @@ public final class HaHook {
                 x.put("in_seconds", Math.max(0, (at - System.currentTimeMillis()) / 1000L));
                 x.put("time", String.format(Locale.US, "%tR", at));
                 send(ctx, "prayer_soon", idx, x);
+                fireAlexa(ctx, "prayer " + idx);
             } catch (Exception ignored) {
             }
             schedule(ctx);
