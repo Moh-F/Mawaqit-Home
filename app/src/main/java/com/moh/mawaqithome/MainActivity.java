@@ -4416,7 +4416,7 @@ public class MainActivity extends Activity {
             showGroupSystem();
         });
         l.add("🔊  تشغيل التلفاز وتبديل المنفذ قبل الأذان (Alexa / HDMI-CEC):  "
-                + onOff(HaHook.alexaOn(prefs) || HaHook.cecOn(this, prefs)));
+                + new String[]{"لا شيء", "HDMI-CEC", "Alexa", "الاثنان"}[Platform.tvMode(this)]);
         a.add(this::showAlexaSettings);
         l.add("🏡  Home Assistant (لمن عنده خادم Home Assistant):  " + onOff(HaHook.on(prefs)));
         a.add(this::showHaSettings);
@@ -4424,6 +4424,14 @@ public class MainActivity extends Activity {
         a.add(this::showAdbDialog);
         l.add("🔒  مدير الجهاز (نوم الجهاز):  " + (adminActive() ? "مفعّل" : "غير مفعّل"));
         a.add(this::showAdminDialog);
+        l.add("↩  بعد الأذان: الرجوع لأي تطبيق كان مفتوحاً (حتى بدون تشغيل):  " + onOff(prefs.getBoolean("ret_any_app", false)));
+        a.add(() -> {
+            prefs.edit().putBoolean("ret_any_app", !prefs.getBoolean("ret_any_app", false)).apply();
+            showGroupSystem();
+        });
+        l.add("ℹ  المنصّة: " + Platform.name(this) + "   •   HDMI-CEC: " + (Platform.canCec(this) ? "متاح" : "غير متاح")
+                + "   •   ADB الذاتي: " + (AdbShell.blocked(this) ? "محظور" : "متاح"));
+        a.add(this::showGroupSystem);
         l.add("🔄  التحديثات" + (pendingInfo != null ? "  ⬆ متاح" : ""));
         a.add(this::showUpdateSettings);
         menu("⚙ النظام والجهاز", l, a, this::showLauncherSettings);
@@ -5115,6 +5123,7 @@ public class MainActivity extends Activity {
                 AppLog.error("COUNTDOWN", "update failed", e);
             }
             try {
+                syncAfterIdle();                                          // settings from another device, once idle
                 nightUpdate();
                 occRemind();
             } catch (Exception e) {
@@ -6169,7 +6178,10 @@ public class MainActivity extends Activity {
 
     private boolean syncExcluded(String k) {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
-                || k.startsWith("upd_") || k.startsWith("pg_")) return true;
+                || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
+                || k.startsWith("cec_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
+                || k.startsWith("media_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
+                || k.equals("boot_guard") || k.equals("strip_lift")) return true;
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
             case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "profiles":
@@ -6232,7 +6244,7 @@ public class MainActivity extends Activity {
         }
         applyJson(in, false);
         WakeScheduler.scheduleNext(this);
-        if (adhanRunning || quranRunning) syncRecreatePending = true;
+        if (adhanRunning || quranRunning || topDlg != null || openDialogs > 0) syncRecreatePending = true;
         else handler.post(this::recreate);
     }
 
@@ -6288,7 +6300,7 @@ public class MainActivity extends Activity {
                     JSONObject one = new JSONObject().put(k, v);
                     applyJson(one, false);
                     WakeScheduler.scheduleNext(this);
-                    if (adhanRunning || quranRunning) syncRecreatePending = true;
+                    if (adhanRunning || quranRunning || topDlg != null || openDialogs > 0) syncRecreatePending = true;
                     else recreate();
                     break;
                 }
@@ -6300,7 +6312,8 @@ public class MainActivity extends Activity {
     }
 
     private void syncAfterIdle() {
-        if (syncRecreatePending && !adhanRunning && !quranRunning) {
+        if (syncRecreatePending && !adhanRunning && !quranRunning && topDlg == null && openDialogs <= 0
+                && iqView == null && SystemClock.elapsedRealtime() - lastInput > 20_000L) {
             syncRecreatePending = false;
             recreate();
         }
@@ -6697,12 +6710,20 @@ public class MainActivity extends Activity {
             HaHook.schedule(this);
             showAlexaSettings();
         };
-        l.add("📺  HDMI-CEC من الجهاز نفسه (يشغّل التلفاز ويبدّل لمنفذ هذا الجهاز):  "
-                + (AdbShell.blocked(this) ? "غير متاح هنا (ADB الذاتي محظور — استعمل Alexa)" : onOff(prefs.getBoolean("cec_switch", true))));
-        a.add(() -> {
-            prefs.edit().putBoolean("cec_switch", !prefs.getBoolean("cec_switch", true)).apply();
-            back.run();
-        });
+        final String[] modes = {"لا شيء — يؤذن فقط إذا كان التلفاز على منفذه",
+                "HDMI-CEC من الجهاز نفسه" + (Platform.canCec(this) ? "" : "  (غير متاح على " + Platform.name(this) + ")"),
+                "Alexa (رابط Virtual Smart Home)", "الاثنان معاً (HDMI-CEC + Alexa)"};
+        l.add("📺  هذا الجهاز (" + Platform.name(this) + ") قبل الأذان:  " + modes[Platform.tvMode(this)].split("  \\(")[0]);
+        a.add(() -> choice("كيف يشغّل هذا الجهاز التلفاز ويأخذ المنفذ قبل الأذان؟ (لهذا الجهاز فقط، لا يُزامَن)", modes,
+                Platform.tvMode(this), i -> {
+                    if ((i & 1) != 0 && !Platform.canCec(this)) {
+                        toast("HDMI-CEC غير متاح على هذا الجهاز — اختر Alexa");
+                        back.run();
+                        return;
+                    }
+                    prefs.edit().putInt("tv_mode", i).putInt("tv_mode_set", 1).apply();
+                    back.run();
+                }, back));
         l.add("📺  تجربة HDMI-CEC بعد 20 ثانية (بدّل التلفاز لمنفذ آخر أو أطفئه الآن)");
         a.add(() -> {
             toast("بعد 20 ثانية… بدّل التلفاز لمنفذ آخر أو أطفئه الآن");
@@ -6710,11 +6731,7 @@ public class MainActivity extends Activity {
         });
         l.add("ℹ  آخر HDMI-CEC:  " + prefs.getString("cec_last", "—"));
         a.add(this::showAlexaSettings);
-        l.add("🔊  تشغيل روتين Alexa قبل كل صلاة:  " + onOff(prefs.getBoolean("alexa_on", true)));
-        a.add(() -> {
-            prefs.edit().putBoolean("alexa_on", !prefs.getBoolean("alexa_on", true)).apply();
-            back.run();
-        });
+
         String u = prefs.getString("alexa_url", "");
         l.add("🔗  رابط Virtual Smart Home:  " + (u.isEmpty() ? "غير محدد — اضغط وأدخله من الجوال" : u.substring(0, Math.min(60, u.length())) + "…"));
         a.add(() -> promptText("رابط URL Routine Trigger (من virtualsmarthome.xyz)", "https://www.virtualsmarthome.xyz/url_routine_trigger/…",
@@ -7583,6 +7600,7 @@ public class MainActivity extends Activity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         AppLog.info("QURAN", "stopped; returning to previous app: " + (returnToApp && quranReturn));
         resumeNativeVideo();
+        quranReturn = shouldReturn(quranReturn);
         if (returnToApp && quranReturn) moveTaskToBack(true);
         else if (sizeH > 0) applyStage(0, false);                      // the launcher's main page
         handler.postDelayed(() -> WakeUtil.resumeMedia(this), returnToApp && quranReturn ? 2000L : 400L);
@@ -8333,7 +8351,25 @@ public class MainActivity extends Activity {
     }
 
     /** Back to whatever was on screen before (after the adhan, or after iqama + prayer). */
+    /**
+     * Where to go after the adhan / iqama / Quran:
+     * – something was playing (video or sound, paused by us) → back to that app, and it continues;
+     * – otherwise (device home screen, an app at rest, Alexa / screensaver windows…) → the launcher's main page,
+     *   unless "back to any previous app" is switched on.
+     */
+    private boolean shouldReturn(boolean wanted) {
+        if (!wanted) return false;
+        long paused = prefs.getLong("media_paused_at", 0L);
+        boolean wasPlaying = paused > 0 && System.currentTimeMillis() - paused < 25 * 60_000L;
+        boolean ok = wasPlaying || (prefs.getBoolean("ret_any_app", false) && HomeWatch.previousIsRealApp());
+        AppLog.info("RETURN", "was playing: " + wasPlaying + ", previous: " + HomeWatch.lastForeign + " -> "
+                + (ok ? "back to it" : "launcher main page"));
+        return ok;
+    }
+
     private void finishReturn(boolean ret) {
+        ret = shouldReturn(ret);
+        if (!ret && sizeH > 0) applyStage(0, false);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         showStripNow();
         resumeNativeVideo();
