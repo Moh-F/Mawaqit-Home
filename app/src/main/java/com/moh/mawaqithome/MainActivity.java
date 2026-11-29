@@ -4415,7 +4415,8 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("boot_guard", !prefs.getBoolean("boot_guard", true)).apply();
             showGroupSystem();
         });
-        l.add("🔊  Alexa: تشغيل التلفاز وتبديل المنفذ قبل الأذان:  " + onOff(HaHook.alexaOn(prefs)));
+        l.add("🔊  تشغيل التلفاز وتبديل المنفذ قبل الأذان (Alexa / HDMI-CEC):  "
+                + onOff(HaHook.alexaOn(prefs) || HaHook.cecOn(this, prefs)));
         a.add(this::showAlexaSettings);
         l.add("🏡  Home Assistant (لمن عنده خادم Home Assistant):  " + onOff(HaHook.on(prefs)));
         a.add(this::showHaSettings);
@@ -6696,6 +6697,19 @@ public class MainActivity extends Activity {
             HaHook.schedule(this);
             showAlexaSettings();
         };
+        l.add("📺  HDMI-CEC من الجهاز نفسه (يشغّل التلفاز ويبدّل لمنفذ هذا الجهاز):  "
+                + (AdbShell.blocked(this) ? "غير متاح هنا (ADB الذاتي محظور — استعمل Alexa)" : onOff(prefs.getBoolean("cec_switch", true))));
+        a.add(() -> {
+            prefs.edit().putBoolean("cec_switch", !prefs.getBoolean("cec_switch", true)).apply();
+            back.run();
+        });
+        l.add("📺  تجربة HDMI-CEC بعد 20 ثانية (بدّل التلفاز لمنفذ آخر أو أطفئه الآن)");
+        a.add(() -> {
+            toast("بعد 20 ثانية… بدّل التلفاز لمنفذ آخر أو أطفئه الآن");
+            handler.postDelayed(() -> HaHook.fireCec(this, "test"), 20_000L);
+        });
+        l.add("ℹ  آخر HDMI-CEC:  " + prefs.getString("cec_last", "—"));
+        a.add(this::showAlexaSettings);
         l.add("🔊  تشغيل روتين Alexa قبل كل صلاة:  " + onOff(prefs.getBoolean("alexa_on", true)));
         a.add(() -> {
             prefs.edit().putBoolean("alexa_on", !prefs.getBoolean("alexa_on", true)).apply();
@@ -6727,7 +6741,7 @@ public class MainActivity extends Activity {
                         + "الإجراء: «مخصّص» واكتب «Fire TV einschalten» (أو أمر تشغيل التلفاز الذي تقوله عادةً)، "
                         + "أضف عند الحاجة: Samsung TV ← تشغيل.\n\n5) اضغط «تجربة الآن» والتلفاز مطفأ.")
                 .setPositiveButton("حسناً", (d, w) -> showAlexaSettings()).show());
-        menu("🔊 Alexa قبل الأذان", l, a, this::backToGroup);
+        menu("🔊 تشغيل التلفاز قبل الأذان", l, a, this::backToGroup);
     }
 
     private void showHaSettings() {

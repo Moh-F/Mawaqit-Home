@@ -35,6 +35,18 @@ public final class HaHook {
         return p.getBoolean("alexa_on", true) && p.getString("alexa_url", "").startsWith("http");
     }
 
+    /** HDMI-CEC route (Google TV / Android TV with working self-ADB): wake + "one touch play" switches the TV to us. */
+    static boolean cecOn(Context ctx, SharedPreferences p) {
+        return p.getBoolean("cec_switch", true) && !AdbShell.blocked(ctx);
+    }
+
+    static void fireCec(Context ctx, String why) {
+        AppLog.info("CEC", "wake + one touch play (" + why + ")");
+        WakeUtil.wakeScreen(ctx, 3 * 60_000L);
+        WakeUtil.adbWake(ctx);
+        WakeScheduler.prefs(ctx).edit().putString("cec_last", why + " • " + String.format(Locale.US, "%tR", Calendar.getInstance())).apply();
+    }
+
     static void fireAlexa(final Context ctx, final String why) {
         final SharedPreferences p = WakeScheduler.prefs(ctx);
         if (!alexaOn(p)) return;
@@ -113,7 +125,7 @@ public final class HaHook {
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             Intent i = new Intent(ctx, Receiver.class);
             boolean ha = on(p) && p.getBoolean("ha_ev_prayer_soon", true);
-            if (!ha && !alexaOn(p)) {
+            if (!ha && !alexaOn(p) && !cecOn(ctx, p)) {
                 am.cancel(PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT));
                 return;
             }
@@ -152,7 +164,7 @@ public final class HaHook {
     static void armFor(Context ctx, int idx, long prayerAt) {
         try {
             SharedPreferences p = WakeScheduler.prefs(ctx);
-            if (!on(p) && !alexaOn(p)) return;
+            if (!on(p) && !alexaOn(p) && !cecOn(ctx, p)) return;
             long lead = Math.max(10, Math.min(900, p.getInt(on(p) ? "ha_lead" : "alexa_lead", 60))) * 1000L;
             long fire = Math.max(System.currentTimeMillis() + 2000L, prayerAt - lead);
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -178,6 +190,7 @@ public final class HaHook {
                 x.put("time", String.format(Locale.US, "%tR", at));
                 send(ctx, "prayer_soon", idx, x);
                 fireAlexa(ctx, "prayer " + idx);
+                if (cecOn(ctx, WakeScheduler.prefs(ctx))) fireCec(ctx, "prayer " + idx);
             } catch (Exception ignored) {
             }
             schedule(ctx);
