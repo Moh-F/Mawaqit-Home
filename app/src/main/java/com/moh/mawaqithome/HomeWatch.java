@@ -136,12 +136,31 @@ public class HomeWatch extends AccessibilityService {
         bringBack(ps);
     }
 
+    private final long[] recent = new long[8];
+    private int recentPos;
+
     private void bringBack(String why) {
         SharedPreferences p = WakeScheduler.prefs(this);
         if (!p.getBoolean("home_watch", true)) return;
         long now = System.currentTimeMillis();
         if (now < p.getLong("home_suspend_until", 0L)) return;
         if (now - lastLaunch < 1200L) return;
+        // another launcher that forces itself back (e.g. its own "override Home" service): do not fight forever
+        long oldest = recent[recentPos];
+        recent[recentPos] = now;
+        recentPos = (recentPos + 1) % recent.length;
+        if (oldest > 0 && now - oldest < 90_000L) {
+            String label = why;
+            try {
+                label = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(why, 0)) + " (" + why + ")";
+            } catch (Exception ignored) {
+            }
+            AppLog.info("HOMEWATCH", "conflict: " + label + " keeps coming back; pausing for 15 minutes");
+            p.edit().putLong("home_suspend_until", now + 15 * 60_000L).putString("home_conflict", label)
+                    .putLong("home_conflict_at", now).apply();
+            for (int i = 0; i < recent.length; i++) recent[i] = 0;
+            return;
+        }
         lastLaunch = now;
         AppLog.info("HOMEWATCH", "system home shown (" + why + "), bringing Mawaqit Home to the front");
         try {

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سجل الأخطاء — Mawaqit Home</title>
+<style>
+:root{--bg:#0f1419;--fg:#e9eef3;--card:#18212b;--ac:#3fb68b;--mut:#8c98a6;--bd:#2a3644;--err:#ff6b6b;--warn:#ffcf5c}
+@media(prefers-color-scheme:light){:root{--bg:#f3f5f8;--fg:#14202b;--card:#fff;--ac:#13805c;--mut:#5b6a78;--bd:#d5dce4;--err:#c62828;--warn:#9a6a00}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;padding:16px;max-width:1100px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0 12px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+input,select{box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>*{flex:1 1 180px}
+button{padding:9px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;cursor:pointer;flex:0 0 auto}
+button.s{background:var(--bd);color:var(--fg)}
+.m{color:var(--mut);font-size:13px}
+#log{direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;font:12.5px ui-monospace,Consolas,monospace;line-height:1.45;max-height:70vh;overflow:auto;padding:10px;background:var(--bg);border-radius:8px;border:1px solid var(--bd)}
+.e{color:var(--err);font-weight:600}.w{color:var(--warn)}
+.stat{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}.stat b{font-size:18px}
+</style></head><body>
+<h1>🧾 سجل الأخطاء — Mawaqit Home</h1>
+<div class="c" id="setup">
+ <div class="row"><input id="repo" dir="ltr" placeholder="owner/mawaqit-sync"><input id="tok" dir="ltr" type="password" placeholder="github_pat_…"><button onclick="save()">حفظ</button></div>
+ <div class="m">نفس المستودع الخاص ومفتاح المزامنة. يُحفظان على هذا الجهاز فقط (ويُشاركان مع صفحة التحكم عن بعد).</div>
+</div>
+<div class="c">
+ <div class="row">
+  <select id="dev" onchange="load()"></select>
+  <input id="q" placeholder="بحث (مثلاً CRASH أو ADHAN)" oninput="render()">
+  <label class="m" style="flex:0 0 auto"><input type="checkbox" id="onlyErr" onchange="render()"> الأخطاء فقط</label>
+  <button class="s" onclick="load()">⟳ تحديث</button>
+  <button class="s" onclick="dl()">⬇ تنزيل</button>
+ </div>
+ <div class="stat m" id="stat" style="margin-top:8px"></div>
+</div>
+<div id="log">—</div>
+<script>
+const $=id=>document.getElementById(id);
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+$('repo').value=ls.get('repo');$('tok').value=ls.get('tok');
+let text='';
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+async function api(p){const r=await fetch('https://api.github.com/repos/'+ls.get('repo')+'/contents/'+p,{headers:{Authorization:'Bearer '+ls.get('tok'),Accept:'application/vnd.github+json'},cache:'no-store'});return {code:r.status,json:await r.json().catch(()=>({}))}}
+function save(){ls.set('repo',$('repo').value.trim());ls.set('tok',$('tok').value.trim());devices()}
+async function devices(){
+ $('stat').textContent='جارٍ الاتصال…';
+ const r=await api('logs');
+ if(r.code!==200){$('stat').textContent=r.code===404?'لا توجد سجلات بعد — فعّل المزامنة في التطبيق، ويُرفع السجل خلال دقيقة.':'فشل الاتصال: HTTP '+r.code;return}
+ const sel=$('dev'),cur=ls.get('logdev');sel.innerHTML='';
+ r.json.filter(f=>f.name.endsWith('.txt')).forEach(f=>{const o=document.createElement('option');o.value=f.path;o.textContent='📺 '+f.name.replace('.txt','');sel.appendChild(o)});
+ if(cur)sel.value=cur;
+ if(!sel.value&&sel.options.length)sel.selectedIndex=0;
+ $('setup').style.display='none';load();
+}
+async function load(){
+ const p=$('dev').value;if(!p)return;ls.set('logdev',p);
+ const r=await api(p+'?t='+Date.now());
+ if(r.code!==200){$('stat').textContent='فشل: HTTP '+r.code;return}
+ text=unb64(r.json.content);render();
+}
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function render(){
+ const q=$('q').value.toLowerCase(),only=$('onlyErr').checked;
+ const lines=text.split('\n');let out=[],crashes=0,errs=0,starts=0,inErr=false;
+ for(const L of lines){
+  const isErr=/CRASH|Exception|Error|FAIL|فشل/.test(L), isCont=/^\s+at |^\s*Caused by|^java\.|^android\./.test(L);
+  if(/CRASH:/.test(L))crashes++; if(/ ERROR | E\/|Exception/.test(L))errs++; if(/APP: ---- start/.test(L))starts++;
+  inErr=isErr||(inErr&&isCont);
+  if(only&&!inErr&&!/^Mawaqit Home|^Device:|^Uploaded:/.test(L))continue;
+  if(q&&!L.toLowerCase().includes(q))continue;
+  out.push(inErr?'<span class="'+(/CRASH|Exception|at /.test(L)?'e':'w')+'">'+esc(L)+'</span>':esc(L));
+ }
+ const head=lines.slice(0,3).join('  •  ');
+ $('stat').innerHTML='<span>'+esc(head)+'</span><span>💥 انهيارات: <b>'+crashes+'</b></span><span>🔁 مرات التشغيل: <b>'+starts+'</b></span>';
+ const box=$('log');box.innerHTML=out.join('\n')||'لا شيء';box.scrollTop=box.scrollHeight;
+}
+function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=($('dev').value.split('/').pop()||'log.txt');a.click()}
+if(ls.get('repo')&&ls.get('tok'))devices();
+setInterval(()=>{if($('dev').value)load()},60000);
+</script></body></html>

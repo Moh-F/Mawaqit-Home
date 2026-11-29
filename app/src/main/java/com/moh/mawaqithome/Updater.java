@@ -185,7 +185,10 @@ public final class Updater {
      */
     public static void install(Context c, File apk, long idleMs, AdbShell.Callback cb) {
         String path = apk.getAbsolutePath();
-        String cmd = "pm install -r '" + path + "' && rm -f '" + path + "' && am start -n "
+        // Android 11+: the package manager may not read the app's own storage folder; a copy in /data/local/tmp works
+        String tmp = "/data/local/tmp/mawaqithome_update.apk";
+        String cmd = "(cp '" + path + "' " + tmp + " && pm install -r " + tmp + " || pm install -r '" + path + "')"
+                + " && rm -f " + tmp + " '" + path + "' && am start -n "
                 + c.getPackageName() + "/.MainActivity --ez postupdate true"
                 + (idleMs > 0 ? " --ez resume_saver true --el idle_ms " + idleMs : "");
         if (AdbShell.blocked(c)) {       // this device refuses self-ADB: go straight to the system installer

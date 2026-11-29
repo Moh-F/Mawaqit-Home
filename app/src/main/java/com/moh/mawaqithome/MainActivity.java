@@ -596,6 +596,8 @@ public class MainActivity extends Activity {
         buildWeatherCard();
         buildCdCard();
         buildMoonCard();
+        LogCloud.install(this);
+        handler.postDelayed(logCloudTick, 25_000L);
         handler.postDelayed(() -> azPrefetch(false), 90_000L);
         buildPreBadge();
         initTts();
@@ -710,6 +712,13 @@ public class MainActivity extends Activity {
         if (prefs.getBoolean("boot_guard", true) && !AdbShell.blocked(this)
                 && System.currentTimeMillis() - prefs.getLong("home_try_at", 0L) > 6L * 3600_000L && !isDefaultHome())
             handler.postDelayed(() -> forceLauncher(false), 6000L);
+        long hc = prefs.getLong("home_conflict_at", 0L);
+        if (hc > prefs.getLong("home_conflict_shown", 0L)) {
+            prefs.edit().putLong("home_conflict_shown", hc).apply();
+            final String who = prefs.getString("home_conflict", "");
+            handler.postDelayed(() -> showBubble("⚠ تطبيق آخر يفرض نفسه كواجهة رئيسية: " + who
+                    + " — عطّله أو أوقف خيار «Home override» فيه، وإلا يتبادل الظهور مع Mawaqit Home", 60_000L), 3000L);
+        }
         if (prefs.getBoolean("home_watch", true) && !HomeWatch.enabled(this)) {
             if (!HomeWatch.enableSelf(this) && !AdbShell.blocked(this)
                     && System.currentTimeMillis() - prefs.getLong("hw_try_at", 0L) > 6L * 3600_000L)
@@ -4432,6 +4441,8 @@ public class MainActivity extends Activity {
         lastGroup = this::showGroupMaint;
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
+        l.add("🔗  العناوين والرموز QR (صفحة الأخطاء أونلاين، التحكم عن بعد، السجل المحلي)");
+        a.add(this::showLinks);
         l.add("📋  سجل الأخطاء ومشاركته");
         a.add(this::showLogDialog);
         l.add("🔁  إعادة تشغيل التطبيق");
@@ -7858,6 +7869,7 @@ public class MainActivity extends Activity {
             + "آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ،\nوَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ";
 
     private long guardUntil;
+    private int guardTries;
 
     /**
      * After a reboot other launchers (Fire TV / Google TV home) may open after us. For a few minutes we check that
@@ -7867,6 +7879,10 @@ public class MainActivity extends Activity {
         @Override public void run() {
             if (destroyed || System.currentTimeMillis() > guardUntil || !prefs.getBoolean("boot_guard", true)) return;
             if (!resumed && !adhanRunning && !quranRunning) {
+                if (++guardTries > 5) {
+                    AppLog.info("GUARD", "another app keeps the front; giving up");
+                    return;
+                }
                 AppLog.info("GUARD", "not in front after boot, bringing the launcher back");
                 try {
                     Intent i = new Intent(MainActivity.this, MainActivity.class);
@@ -7886,6 +7902,7 @@ public class MainActivity extends Activity {
             in.removeExtra("boot_guard");
             AppLog.info("GUARD", "boot start received, watching the front for 3 minutes");
             guardUntil = System.currentTimeMillis() + 3 * 60_000L;
+            guardTries = 0;
             handler.removeCallbacks(guardTick);
             handler.postDelayed(guardTick, 1_500L);
         }
@@ -9566,6 +9583,66 @@ public class MainActivity extends Activity {
                 }).setNegativeButton("إغلاق", null).show();
     }
 
+    private final Runnable logCloudTick = new Runnable() {
+        @Override public void run() {
+            LogCloud.uploadAsync(MainActivity.this, "periodic", null);
+            handler.postDelayed(this, 15 * 60_000L);
+        }
+    };
+
+    /** A QR code + the address under it, for opening a page on a phone. */
+    private void showQr(String title, String note, String url) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView t = text(13, false);
+        t.setText(note);
+        t.setGravity(Gravity.CENTER);
+        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        box.addView(t);
+        ImageView qr = qrView(url);
+        LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(dp(170), dp(170));
+        qp.topMargin = dp(8);
+        qp.bottomMargin = dp(8);
+        box.addView(qr, qp);
+        TextView u = text(13, true);
+        u.setText(url);
+        u.setTextDirection(View.TEXT_DIRECTION_LTR);
+        u.setGravity(Gravity.CENTER);
+        u.setTextIsSelectable(true);
+        box.addView(u);
+        dialog(title).setView(box).setPositiveButton("حسناً", (d, w) -> { }).show();
+    }
+
+    private void showLinks() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        l.add("🌐  صفحة الأخطاء أونلاين (من أي مكان، حتى لو تعطّل اللانشر)");
+        a.add(() -> showQr("صفحة الأخطاء أونلاين", LogCloud.ready(prefs)
+                ? "امسح الرمز بالجوال. أول مرة أدخل اسم المستودع والمفتاح (نفس مفتاح المزامنة)."
+                : "⚠ تحتاج إعداد المزامنة (مستودع خاص + مفتاح) ليُرفع السجل. امسح الرمز للصفحة:", LogCloud.PAGE_URL));
+        l.add("📱  لوحة التحكم عن بعد");
+        a.add(() -> showQr("لوحة التحكم عن بعد", "امسح الرمز بالجوال:", PANEL_URL));
+        l.add("🖥  السجل على الشبكة المحلية (نفس الواي فاي)");
+        a.add(this::startLogServer);
+        l.add("☁  رفع السجل أونلاين الآن");
+        a.add(() -> {
+            if (!LogCloud.ready(prefs)) {
+                toast("أعدّ المزامنة أولاً (مستودع + مفتاح)");
+                return;
+            }
+            toast("جارٍ الرفع…");
+            LogCloud.uploadAsync(this, "manual", () -> runOnUiThread(() -> toast("السجل أونلاين: " + prefs.getString("log_cloud_last", "—"))));
+        });
+        l.add("⚙  رفع السجل تلقائياً كل 15 دقيقة وعند الانهيار:  " + onOff(prefs.getBoolean("log_cloud", true))
+                + "   (آخر رفع: " + prefs.getString("log_cloud_last", "—") + ")");
+        a.add(() -> {
+            prefs.edit().putBoolean("log_cloud", !prefs.getBoolean("log_cloud", true)).apply();
+            showLinks();
+        });
+        menu("🔗 العناوين والرموز (QR)", l, a, this::backToGroup);
+    }
+
     private void showLogDialog() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
@@ -9977,10 +10054,8 @@ public class MainActivity extends Activity {
             }, "logsrv").start();
             handler.postDelayed(this::stopLogServer, 10L * 60 * 1000);
             AppLog.info("LOGSRV", "started on " + ip + ":8765");
-            showInfo("مشاركة السجل", "افتح هذا الرابط من متصفح الكمبيوتر أو الجوال (على نفس شبكة الواي فاي)، "
-                            + "ثم انسخ النص وأرسله لي. ينتهي الرابط تلقائياً بعد 10 دقائق.",
-                    "http://" + ip + ":8765/" + token, "حسناً", null, "إيقاف الآن", this::stopLogServer,
-                    null, null);
+            showQr("مشاركة السجل", "امسح الرمز أو افتح الرابط من الجوال/الكمبيوتر على نفس الواي فاي. ينتهي بعد 10 دقائق.",
+                    "http://" + ip + ":8765/" + token);
         } catch (Exception e) {
             AppLog.error("LOGSRV", "start failed", e);
             toast("تعذّر تشغيل المشاركة");

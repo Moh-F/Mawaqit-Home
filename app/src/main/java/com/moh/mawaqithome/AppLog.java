@@ -24,6 +24,9 @@ public final class AppLog {
 
     private AppLog() {}
 
+    /** Runs (with a short time limit) when the app crashes, before the process dies: puts the log online. */
+    static volatile Runnable crashHook;
+
     public static synchronized void init(Context c) {
         if (file != null) return;
         File dir = c.getExternalFilesDir(null);
@@ -34,6 +37,15 @@ public final class AppLog {
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             @Override public void uncaughtException(Thread t, Throwable ex) {
                 error("CRASH", "thread " + t.getName(), ex);
+                Runnable h = crashHook;
+                if (h != null) {
+                    try {
+                        Thread up = new Thread(h, "crashupload");
+                        up.start();
+                        up.join(5000);
+                    } catch (Throwable ignored) {
+                    }
+                }
                 if (prev != null) prev.uncaughtException(t, ex);
             }
         });
