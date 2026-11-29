@@ -43,7 +43,7 @@ public final class HaHook {
     static void fireCec(Context ctx, String why) {
         AppLog.info("CEC", "wake + one touch play (" + why + ")");
         WakeUtil.wakeScreen(ctx, 3 * 60_000L);
-        WakeUtil.adbWake(ctx);
+        WakeUtil.adbClaimInput(ctx);                                   // repeated: wins against another HDMI device
         WakeScheduler.prefs(ctx).edit().putString("cec_last", why + " • " + String.format(Locale.US, "%tR", Calendar.getInstance())).apply();
     }
 

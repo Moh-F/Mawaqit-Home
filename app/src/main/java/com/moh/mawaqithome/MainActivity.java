@@ -8080,6 +8080,7 @@ public class MainActivity extends Activity {
         t.animate().alpha(1f).setDuration(350L).start();
         annView = t;
         applyWeatherVis(true);
+        if (HaHook.cecOn(this, prefs)) WakeUtil.adbOneTouchPlay(this);   // make sure the TV shows this device now
         speak("سيُرفع الآن أذان " + nm);
         AppLog.info("ADHAN", "announcing " + nm + ", adhan in " + wait + " ms");
         annGo = () -> {

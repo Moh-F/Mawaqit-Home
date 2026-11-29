@@ -74,6 +74,24 @@ final class WakeUtil {
     }
 
     /** Where adb-to-self works: wake key + HDMI-CEC "one touch play" (turns the TV on and switches to this input). */
+    /**
+     * Claims the TV input again a few times: another HDMI device (e.g. a Fire TV Stick on the same TV) may grab the
+     * input when the TV powers on; the last "one touch play" wins. Runs inside the adb shell, so it keeps going even
+     * while this app is asleep.
+     */
+    static void adbClaimInput(Context ctx) {
+        if (AdbShell.blocked(ctx)) return;
+        AdbShell.run(ctx, "settings put global hdmi_control_auto_wakeup_enabled 1; input keyevent 224; "
+                + "cmd hdmi_control onetouchplay; sleep 8; cmd hdmi_control onetouchplay; sleep 12; "
+                + "cmd hdmi_control onetouchplay; sleep 20; cmd hdmi_control onetouchplay", null);
+    }
+
+    /** One quick "switch the TV to me" (used right before the adhan). */
+    static void adbOneTouchPlay(Context ctx) {
+        if (AdbShell.blocked(ctx)) return;
+        AdbShell.run(ctx, "input keyevent 224; cmd hdmi_control onetouchplay", null);
+    }
+
     static void adbWake(Context ctx) {
         if (AdbShell.blocked(ctx)) {
             AppLog.info("WAKE", "adb wake skipped: self-ADB is not available on this device");
