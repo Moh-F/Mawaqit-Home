@@ -8755,6 +8755,7 @@ public class MainActivity extends Activity {
                 long at = System.currentTimeMillis() + 120_000L;
                 if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
                 else am.setExact(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+                HaHook.armFor(this, 1, at + WakeScheduler.leadMs(prefs));   // Alexa / Home Assistant wake the TV first
                 toast("سيبدأ الأذان بعد دقيقتين — أطفئ الشاشة الآن وانتظر");
                 AppLog.info("ADHAN", "2-minute test armed");
             } catch (Exception e) {

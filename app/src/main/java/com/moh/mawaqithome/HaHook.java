@@ -148,6 +148,24 @@ public final class HaHook {
         }
     }
 
+    /** Arms the "prayer soon" event for a given time (used by the 2-minute adhan test). */
+    static void armFor(Context ctx, int idx, long prayerAt) {
+        try {
+            SharedPreferences p = WakeScheduler.prefs(ctx);
+            if (!on(p) && !alexaOn(p)) return;
+            long lead = Math.max(10, Math.min(900, p.getInt(on(p) ? "ha_lead" : "alexa_lead", 60))) * 1000L;
+            long fire = Math.max(System.currentTimeMillis() + 2000L, prayerAt - lead);
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            Intent i = new Intent(ctx, Receiver.class).putExtra("idx", idx).putExtra("at", prayerAt);
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT);
+            if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi);
+            else am.setExact(AlarmManager.RTC_WAKEUP, fire, pi);
+            AppLog.info("HA", "test: TV wake event armed " + (fire - System.currentTimeMillis()) / 1000 + " s from now");
+        } catch (Exception e) {
+            AppLog.error("HA", "armFor failed", e);
+        }
+    }
+
     public static class Receiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context ctx, Intent intent) {
