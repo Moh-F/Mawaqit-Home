@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- Config
 
-    private static final String DEFAULT_URL =
+    static final String DEFAULT_URL =
             "https://mawaqit.net/ar/byty-saarbrucken-66115-germany";
 
     private static final double DEFAULT_LAT = 49.2402;
@@ -1995,6 +1995,12 @@ public class MainActivity extends Activity {
 
     private void sleepDevice() {
         sleepTried = true;
+        if (SleepUtil.sleep(this, "launcher idle")) return;
+        if (sizeH > 0 && stage < 3) applyStage(3, true);                // no way to sleep here: stay black
+    }
+
+    @SuppressWarnings("unused")
+    private void sleepDeviceOld() {
         if (WakeScheduler.scheduleNext(this) == 0L) {
             AppLog.info("SLEEP", "skipped: prayer times unknown, so no wake-up alarm");
             return;
@@ -8993,9 +8999,111 @@ public class MainActivity extends Activity {
 
     // ---- screen saver
 
+    private String dreamComp() {
+        return getPackageName() + "/" + SaverDream.class.getName();
+    }
+
+    private boolean dreamIsSet() {
+        try {
+            String s = android.provider.Settings.Secure.getString(getContentResolver(), "screensaver_components");
+            return s != null && s.contains(SaverDream.class.getName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Makes SaverDream the device's screensaver: by itself (WRITE_SECURE_SETTINGS), self-ADB, or with help. */
+    private void setDream() {
+        String c = dreamComp();
+        if (HomeWatch.canWriteSecure(this)) {
+            try {
+                android.provider.Settings.Secure.putString(getContentResolver(), "screensaver_components", c);
+                android.provider.Settings.Secure.putString(getContentResolver(), "screensaver_enabled", "1");
+                android.provider.Settings.Secure.putString(getContentResolver(), "screensaver_activate_on_sleep", "1");
+            } catch (Exception e) {
+                AppLog.error("DREAM", "secure write failed", e);
+            }
+        }
+        if (dreamIsSet()) {
+            toast("شاشة توقف الجهاز = Mawaqit Home ✓");
+            showDreamSettings();
+            return;
+        }
+        if (!AdbShell.blocked(this)) {
+            AdbShell.run(this, "settings put secure screensaver_components " + c + "; settings put secure screensaver_enabled 1; "
+                    + "settings put secure screensaver_activate_on_sleep 1", (ok, out) -> runOnUiThread(() -> {
+                toast(dreamIsSet() ? "شاشة توقف الجهاز = Mawaqit Home ✓" : "لم ينجح — اختره من إعدادات الجهاز");
+                showDreamSettings();
+            }));
+            return;
+        }
+        showInfo("تعيين شاشة التوقف", "نفّذ من الكمبيوتر (PowerShell داخل platform-tools) مرة واحدة:",
+                ".\\adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS\n"
+                        + ".\\adb shell settings put secure screensaver_components " + c,
+                "حسناً", null, null, null, null, null);
+    }
+
+    private void showDreamSettings() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        final Runnable back = this::showDreamSettings;
+        l.add("📺  شاشة توقف الجهاز = Mawaqit Home:  " + (dreamIsSet() ? "مفعّلة ✓" : "غير مفعّلة ✗ — اضغط للتعيين"));
+        a.add(this::setDream);
+        l.add("⚙  فتح إعدادات شاشة التوقف في الجهاز (لوقت البدء)");
+        a.add(() -> {
+            HomeWatch.suspend(this, 5 * 60_000L);
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception e2) {
+                    toast("غير متاحة على هذا الجهاز");
+                }
+            }
+        });
+        l.add("🔅  تعتيم بعد:  " + minLabel(prefs.getInt("dr_dim", 10)) + "   بنسبة " + prefs.getInt("dr_dim_level", 60) + "%");
+        a.add(() -> numberDialog("التعتيم بعد بدء شاشة التوقف بـ (0 = بدون)", "dr_dim", 10, 0, 240, " د", "بدون", null, back, back));
+        l.add("    مقدار التعتيم");
+        a.add(() -> numberDialog("مقدار التعتيم", "dr_dim_level", 60, 10, 90, "%", null, null, back, back));
+        l.add("⬛  شاشة سوداء بعد:  " + minLabel(prefs.getInt("dr_black", 30)));
+        a.add(() -> numberDialog("شاشة سوداء بعد بدء شاشة التوقف بـ (0 = بدون)", "dr_black", 30, 0, 480, " د", "بدون", null, back, back));
+        l.add("💤  إطفاء الجهاز والتلفاز بعد:  " + minLabel(prefs.getInt("dr_sleep", 60)));
+        a.add(() -> numberDialog("إطفاء الجهاز (والتلفاز عبر HDMI-CEC) بعد بدء شاشة التوقف بـ (0 = لا يُطفأ)", "dr_sleep", 60, 0,
+                720, " د", "لا يُطفأ", null, back, back));
+        l.add("ℹ  طريقة الإطفاء على " + Platform.name(this) + ":  " + sleepRouteName());
+        a.add(back);
+        l.add("🔗  رابط Alexa للإطفاء (Mawaqit Sleep) — للفايرستيك");
+        a.add(() -> promptText("رابط URL Routine Trigger لروتين «أطفئ Fire TV»", "https://www.virtualsmarthome.xyz/url_routine_trigger/…",
+                prefs.getString("alexa_sleep_url", ""), v -> {
+                    prefs.edit().putString("alexa_sleep_url", v.trim()).apply();
+                    showDreamSettings();
+                }));
+        l.add("🧪  تجربة الإطفاء الآن");
+        a.add(() -> {
+            if (!SleepUtil.sleep(this, "test")) toast("لا توجد طريقة إطفاء على هذا الجهاز — أضف رابط Alexa للإطفاء");
+        });
+        l.add("ℹ  أثناء وقت الصلاة لا تسودّ الشاشة ولا ينطفئ الجهاز، والأذان يوقظه دائماً");
+        a.add(back);
+        menu("📺 شاشة توقف الجهاز", l, a, this::showSaverSettings);
+    }
+
+    private String sleepRouteName() {
+        switch (SleepUtil.route(this)) {
+            case "admin": return "مدير الجهاز";
+            case "adb": return "زر النوم عبر ADB (يطفئ التلفاز عبر HDMI-CEC)";
+            case "alexa": return "روتين Alexa";
+            default: return "لا يوجد — تبقى الشاشة سوداء (أضف رابط Alexa للإطفاء)";
+        }
+    }
+
     private void showSaverSettings() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
+        l.add("📺  شاشة توقف الجهاز (تعمل فوق أي تطبيق، حتى اليوتيوب):  " + (dreamIsSet() ? "مفعّلة ✓" : "غير مفعّلة"));
+        a.add(this::showDreamSettings);
+        l.add("💤  طريقة إطفاء الجهاز هنا:  " + sleepRouteName());
+        a.add(this::showDreamSettings);
         for (int i = 0; i < STAGE_NAMES.length; i++) {
             final int si = i;
             l.add(STAGE_NAMES[i] + ":  " + minLabel(stageMinutes(i)));

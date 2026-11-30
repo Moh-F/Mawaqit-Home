@@ -61,6 +61,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- the device's own screensaver (prayer page, dimming, burn-in shift, sleep) -->
+        <service
+            android:name=".SaverDream"
+            android:exported="true"
+            android:label="Mawaqit Home"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!-- Home button / after-boot watch (accessibility service) -->
         <service
             android:name=".HomeWatch"
