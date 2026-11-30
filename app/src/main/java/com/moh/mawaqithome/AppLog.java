@@ -2,12 +2,15 @@ package com.moh.mawaqithome;
 
 import android.content.Context;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -26,6 +29,17 @@ public final class AppLog {
 
     /** Runs (with a short time limit) when the app crashes, before the process dies: puts the log online. */
     static volatile Runnable crashHook;
+
+    /** Called after an error report was queued for the dashboard (Stats sends it soon). */
+    static volatile Runnable errorHook;
+
+    /** Errors since the last statistics ping. */
+    static volatile int errorCount;
+
+    private static final int CONTEXT_LINES = 15;
+    private static final int MAX_PENDING = 20;
+    /** last log lines (context for error reports) */
+    private static final ArrayDeque<String> RING = new ArrayDeque<>();
 
     public static synchronized void init(Context c) {
         if (file != null) return;
@@ -61,7 +75,10 @@ public final class AppLog {
             android.util.Log.i("MawaqitHome", tag + ": " + msg);          // also in logcat, for adb diagnostics
         } catch (Throwable ignored) {
         }
-        if (file == null) return;
+        if (file == null) {
+            ring(tag + ": " + msg);
+            return;
+        }
         try {
             if (file.length() > MAX_BYTES) {
                 File old = new File(file.getParentFile(), "launcher.log.1");
@@ -72,6 +89,7 @@ public final class AppLog {
             }
             String line = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())
                     + " " + tag + ": " + msg + "\n";
+            ring(line);
             FileOutputStream out = new FileOutputStream(file, true);
             out.write(line.getBytes("UTF-8"));
             out.close();
@@ -80,10 +98,95 @@ public final class AppLog {
         }
     }
 
+    private static void ring(String line) {
+        String first = line.split("\n", 2)[0];
+        if (first.length() > 300) first = first.substring(0, 300);
+        RING.addLast(first);
+        while (RING.size() > 200) RING.removeFirst();
+    }
+
     public static void error(String tag, String msg, Throwable t) {
         StringWriter sw = new StringWriter();
         if (t != null) t.printStackTrace(new PrintWriter(sw));
+        String ctx;
+        synchronized (AppLog.class) {
+            List<String> l = new ArrayList<>(RING);
+            ctx = android.text.TextUtils.join("\n", l.subList(Math.max(0, l.size() - CONTEXT_LINES), l.size()));
+        }
         info(tag, msg + (t != null ? "\n" + sw : ""));
+        // network problems (offline, timeouts) are normal for a TV launcher: only in the local log, not reported
+        if (t instanceof java.io.IOException || (t != null && t.getCause() instanceof java.io.IOException)) return;
+        errorCount++;
+        queueReport("CRASH".equals(tag) ? "fatal" : "error", tag, msg + (t != null ? ": " + t : ""), t != null ? sw.toString() : null, ctx);
+        Runnable h = errorHook;
+        if (h != null && !"CRASH".equals(tag)) {
+            try { h.run(); } catch (Throwable ignored) { }
+        }
+    }
+
+    // ------------------------------------------------ error reports waiting for the dashboard (survive a crash)
+    private static synchronized File pendingFile() {
+        return file == null ? null : new File(file.getParentFile(), "pending.jsonl");
+    }
+
+    private static synchronized void queueReport(String level, String tag, String msg, String stack, String ctx) {
+        File f = pendingFile();
+        if (f == null) return;
+        try {
+            SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+            utc.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            JSONObject o = new JSONObject()
+                    .put("t", utc.format(new Date()))
+                    .put("l", level).put("tag", tag).put("m", Redact.text(msg));
+            if (stack != null) o.put("st", Redact.text(stack.length() > 12000 ? stack.substring(0, 12000) : stack));
+            if (ctx != null && !ctx.isEmpty()) o.put("ctx", Redact.text(ctx));
+            List<String> lines = readLines(f);
+            lines.add(o.toString());
+            writeLines(f, lines.subList(Math.max(0, lines.size() - MAX_PENDING), lines.size()));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Error reports not yet sent (oldest first, at most 20). */
+    static synchronized List<String> pendingReports() {
+        File f = pendingFile();
+        return f == null ? new ArrayList<String>() : readLines(f);
+    }
+
+    /** Removes the sent reports after the dashboard accepted them (new ones written meanwhile stay). */
+    static synchronized void dropReports(List<String> sent) {
+        File f = pendingFile();
+        if (f == null || !f.exists()) return;
+        List<String> rest = readLines(f);
+        rest.removeAll(sent);
+        if (rest.isEmpty()) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        } else writeLines(f, rest);
+    }
+
+    private static List<String> readLines(File f) {
+        List<String> out = new ArrayList<>();
+        if (!f.exists()) return out;
+        try {
+            FileInputStream in = new FileInputStream(f);
+            byte[] data = new byte[(int) f.length()];
+            int n = 0, r;
+            while (n < data.length && (r = in.read(data, n, data.length - n)) > 0) n += r;
+            in.close();
+            for (String l : new String(data, 0, n, "UTF-8").split("\n")) if (!l.trim().isEmpty()) out.add(l);
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private static void writeLines(File f, List<String> lines) {
+        try {
+            FileOutputStream out = new FileOutputStream(f, false);
+            out.write((android.text.TextUtils.join("\n", lines) + "\n").getBytes("UTF-8"));
+            out.close();
+        } catch (Exception ignored) {
+        }
     }
 
     public static synchronized String tail(int maxLines) {

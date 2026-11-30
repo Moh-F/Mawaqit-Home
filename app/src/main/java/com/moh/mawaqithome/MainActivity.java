@@ -597,6 +597,8 @@ public class MainActivity extends Activity {
         buildCdCard();
         buildMoonCard();
         LogCloud.install(this);
+        final Context statsCtx = getApplicationContext();
+        AppLog.errorHook = () -> Stats.reportSoon(statsCtx);   // error details to the shared dashboard
         handler.postDelayed(logCloudTick, 25_000L);
         handler.postDelayed(() -> azPrefetch(false), 90_000L);
         buildPreBadge();
@@ -9855,7 +9857,7 @@ public class MainActivity extends Activity {
             toast("جارٍ الرفع…");
             LogCloud.uploadAsync(this, "manual", () -> runOnUiThread(() -> toast("السجل أونلاين: " + prefs.getString("log_cloud_last", "—"))));
         });
-        l.add("📊  إرسال إحصاءات استخدام مجهولة (عدد المستخدمين والنسخ والأجهزة فقط):  " + onOff(prefs.getBoolean("stats", true)));
+        l.add("📊  إحصاءات مجهولة وتقارير الأخطاء (بدون بيانات شخصية):  " + onOff(prefs.getBoolean("stats", true)));
         a.add(() -> {
             prefs.edit().putBoolean("stats", !prefs.getBoolean("stats", true)).apply();
             showLinks();
