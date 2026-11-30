@@ -1,0 +1,207 @@
+/* Mawaqit Home TV - settings, log and Tizen platform helpers. Copyright (c) 2026 Moh-F. All rights reserved. */
+(function (root) {
+    'use strict';
+
+    // Same keys and defaults as the Android app where the feature exists, so the two behave alike.
+    var DEFAULTS = {
+        url: 'https://mawaqit.net/ar/byty-saarbrucken-66115-germany',
+        bg_mode: 'live',            // live = the Mawaqit page itself, own = built-in prayer board
+        adhan_on: true,
+        adhan_url: 'Makkah.mp3',
+        adhan_fajr_url: 'Umm_Al_Quwain_Fajr.mp3',
+        adhan_fri_url: '',
+        adhan_p1: '', adhan_p2: '', adhan_p3: '', adhan_p4: '',
+        adhan_mask: 31,             // which prayers get an adhan
+        adhan_vol: 80,
+        adhan_vol_fajr: 60,
+        adhan_pre_secs: 3,          // banner "the adhan is about to be called" N s before
+        adhan_dua_show: true,
+        adhan_dua_url: 'Dua_Afasy.mp3',
+        adhan_dua_secs: 20,
+        adhan_dua_lead: 4,
+        adhan_wait: 3,
+        adhan_return: true,         // after adhan/iqama go back to whatever was on the TV
+        adhan_autoopen: true,       // bring the app to the front for the adhan (Tizen alarm)
+        iq_on: false,
+        iq_src: 'mosque',           // mosque = iqama times from Mawaqit, manual = minutes below
+        iq_0: 20, iq_1: 15, iq_2: 15, iq_3: 7, iq_4: 15,
+        iq_pray: 10,
+        iq_skip_fri: true,
+        iq_azk: false,
+        pre_on: true, pre_min: 10, pre_secs: true, pre_mask: 31,
+        w_on: true, w_city: '', w_lat: null, w_lon: null,
+        clock_on: true,
+        cd_on: true, cd_ramadan: true, cd_fitr: true, cd_adha: true, cd_fajr: true, cd_maghrib: true, cd_pray_ramadan: true,
+        cd_events: [],
+        occ_rows: true, occ_rem: true, occ_win: 10, occ_monthu: false,
+        occ_dhul10: true, occ_arafah: true, occ_hijri_ny: true, occ_ashura: true, occ_last10: true, occ_white: true,
+        hijri_adj: 0, hijri_auto: true,
+        moon_on: true, moon_size: 100, moon_glow: 45,
+        st_0: 10, st_1: 15, st_2: 20,  // idle minutes: hide icons, dim, black (0 = never)
+        shift_on: true,
+        nd_on: true, nd_level: 40, nd_after: 60, nd_before: 30, nd_lift: 2,
+        azk_m_on: true, azk_m_off: 30, azk_e_on: true, azk_e_off: 30, azk_s_on: false, azk_s_off: 120,
+        azk_rep: 3, azk_gap: 1,
+        quran_on: true, quran_items: [], q_reciter: 'Alafasy_128kbps', q_size: 100,
+        quran_after: 0,             // 0 stay in the app, 1 return to previous app
+        ui_size: 100,
+        reload_h: 3,
+        watchdog: true,
+        fav_apps: [],
+        sounds_click: false,
+        pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
+        q_now_s: 18
+    };
+
+    var PFX = 'mh.';
+    var cache = {};
+
+    function get(k) {
+        if (cache.hasOwnProperty(k)) return cache[k];
+        var v;
+        try {
+            var s = localStorage.getItem(PFX + k);
+            v = s === null ? undefined : JSON.parse(s);
+        } catch (e) { v = undefined; }
+        if (v === undefined) v = DEFAULTS[k];
+        cache[k] = v;
+        return v;
+    }
+
+    function set(k, v) {
+        cache[k] = v;
+        try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) { /* storage full / blocked */ }
+        Store.emit(k);
+    }
+
+    function toggle(k) { set(k, !get(k)); return get(k); }
+
+    function snapshot() {
+        var o = {};
+        for (var k in DEFAULTS) if (DEFAULTS.hasOwnProperty(k)) o[k] = get(k);
+        return o;
+    }
+
+    function apply(o) {
+        for (var k in o) if (o.hasOwnProperty(k) && DEFAULTS.hasOwnProperty(k)) set(k, o[k]);
+    }
+
+    function reset() {
+        try {
+            var del = [];
+            for (var i = 0; i < localStorage.length; i++) {
+                var key = localStorage.key(i);
+                if (key.indexOf(PFX) === 0 && key.indexOf(PFX + 'cache.') !== 0) del.push(key);
+            }
+            del.forEach(function (x) { localStorage.removeItem(x); });
+        } catch (e) { /* ignore */ }
+        cache = {};
+    }
+
+    var listeners = [];
+    var Store = {
+        DEFAULTS: DEFAULTS, get: get, set: set, toggle: toggle, snapshot: snapshot, apply: apply, reset: reset,
+        on: function (fn) { listeners.push(fn); },
+        emit: function (k) { listeners.forEach(function (fn) { try { fn(k); } catch (e) { Log.err('STORE', e); } }); },
+        /** small JSON cache (prayer data, weather, Quran text) */
+        cacheGet: function (k) {
+            try { return JSON.parse(localStorage.getItem(PFX + 'cache.' + k)); } catch (e) { return null; }
+        },
+        cachePut: function (k, v) {
+            try { localStorage.setItem(PFX + 'cache.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ }
+        }
+    };
+
+    // ---------------------------------------------------------------- log (ring buffer, nothing leaves the TV)
+    var lines = [];
+    var Log = {
+        info: function (tag, msg) { Log.add('I', tag, msg); },
+        err: function (tag, e) { Log.add('E', tag, e && e.message ? e.message : String(e)); },
+        add: function (lv, tag, msg) {
+            var d = new Date();
+            var line = MHCore.pad2(d.getHours()) + ':' + MHCore.pad2(d.getMinutes()) + ':' + MHCore.pad2(d.getSeconds())
+                + ' ' + lv + ' [' + tag + '] ' + msg;
+            lines.push(line);
+            if (lines.length > 300) lines.shift();
+            if (root.console) console.log(line);
+        },
+        lines: function () { return lines.slice(); }
+    };
+    root.onerror = function (m, src, ln) { Log.add('E', 'JS', m + ' @' + (src || '').split('/').pop() + ':' + ln); };
+
+    // ---------------------------------------------------------------- Tizen / Samsung helpers (no-ops in a browser)
+    var hasTizen = typeof root.tizen !== 'undefined';
+    var TV = {
+        tizen: hasTizen,
+        appId: function () {
+            try { return tizen.application.getCurrentApplication().appInfo.id; } catch (e) { return null; }
+        },
+        registerKeys: function () {
+            if (!hasTizen || !tizen.tvinputdevice) return;
+            ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind',
+                'ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue', 'Info',
+                '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (k) {
+                try { tizen.tvinputdevice.registerKey(k); } catch (e) { /* not on this model */ }
+            });
+        },
+        /** Keep the TV's own screensaver away while the prayer screen is shown. */
+        screenSaver: function (on) {
+            try {
+                if (root.webapis && webapis.appcommon) {
+                    webapis.appcommon.setScreenSaver(on ? webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_ON
+                        : webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF);
+                }
+            } catch (e) { Log.err('TV', e); }
+        },
+        hide: function () {
+            try { if (hasTizen) tizen.application.getCurrentApplication().hide(); } catch (e) { Log.err('TV', e); }
+        },
+        exit: function () {
+            try { if (hasTizen) tizen.application.getCurrentApplication().exit(); else root.close(); } catch (e) { Log.err('TV', e); }
+        },
+        /** What started us: an alarm passes {mh: "adhan"|"item", ...} through the app control data. */
+        launchData: function () {
+            var r = {};
+            try {
+                var ctl = tizen.application.getCurrentApplication().getRequestedAppControl();
+                var data = ctl && ctl.appControl && ctl.appControl.data || [];
+                data.forEach(function (d) { r[d.key] = d.value && d.value[0]; });
+            } catch (e) { /* browser / no data */ }
+            return r;
+        },
+        /** One alarm per upcoming event; the TV launches (or brings forward) the app at that time. */
+        setAlarms: function (list) {
+            if (!hasTizen || !tizen.alarm) return 0;
+            var id = TV.appId(), n = 0;
+            try { tizen.alarm.removeAll(); } catch (e) { Log.err('ALARM', e); }
+            list.forEach(function (a) {
+                try {
+                    var ctl = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/default', null, null, null,
+                        [new tizen.ApplicationControlData('mh', [a.kind]), new tizen.ApplicationControlData('arg', [String(a.arg)])]);
+                    tizen.alarm.add(new tizen.AlarmAbsolute(new Date(a.at)), id, ctl);
+                    n++;
+                } catch (e) { Log.err('ALARM', e); }
+            });
+            return n;
+        },
+        apps: function (ok) {
+            if (!hasTizen) { ok([]); return; }
+            try {
+                tizen.application.getAppsInfo(function (list) {
+                    ok(list.filter(function (a) { return a.show !== false && a.id !== TV.appId(); })
+                        .map(function (a) { return {id: a.id, name: a.name, icon: a.iconPath}; }));
+                }, function (e) { Log.err('APPS', e); ok([]); });
+            } catch (e) { Log.err('APPS', e); ok([]); }
+        },
+        launch: function (id) {
+            try { tizen.application.launch(id, null, function (e) { Log.err('APPS', e); }); } catch (e) { Log.err('APPS', e); }
+        },
+        model: function () {
+            try { return webapis.productinfo.getRealModel() + ' / ' + webapis.productinfo.getFirmware(); } catch (e) { return navigator.userAgent; }
+        }
+    };
+
+    root.Store = Store;
+    root.Log = Log;
+    root.TV = TV;
+})(this);

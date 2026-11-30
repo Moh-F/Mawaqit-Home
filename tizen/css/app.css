@@ -1,0 +1,158 @@
+/* Mawaqit Home TV. Copyright (c) 2026 Moh-F. All rights reserved. */
+@font-face { font-family: 'Tajawal'; src: url('../fonts/Tajawal-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'Tajawal'; src: url('../fonts/Tajawal-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Amiri'; src: url('../fonts/Amiri-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'Amiri'; src: url('../fonts/Amiri-Bold.ttf'); font-weight: 700; }
+
+/* Colours are literal (no CSS variables / flex gap): 2017-2019 TVs run Chromium 47-63. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+body { font-family: 'Tajawal', 'SamsungOneArabic', sans-serif; color: #fff; -webkit-user-select: none; user-select: none; }
+
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: #000; }
+.hidden { display: none !important; }
+.layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none;
+    transition: opacity 2.5s ease; }
+#dim { z-index: 40; }
+#night { z-index: 41; }
+
+/* ---------------------------------------------------------------- background */
+#bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 1; }
+#page { border: 0; width: 100%; height: 100%; background: #000; }
+#board { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background: radial-gradient(ellipse at 50% 30%, #12382a 0%, #06140f 60%, #020806 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#board .b-name { font-size: 46px; color: #F4C95D; font-weight: 700; margin-bottom: 6px; }
+#board .b-clock { font-size: 210px; font-weight: 700; line-height: 1; direction: ltr; letter-spacing: 2px; }
+#board .b-clock small { font-size: 90px; opacity: .7; }
+#board .b-date { font-size: 44px; opacity: .9; margin: 10px 0 40px; }
+#board .b-row { display: flex; direction: rtl; }
+#board .b-row > div { margin: 0 11px; }
+#board .b-p { width: 200px; padding: 22px 10px; border-radius: 26px; background: rgba(255, 255, 255, .07);
+    border: 2px solid rgba(255, 255, 255, .12); text-align: center; }
+#board .b-p.next { background: rgba(244, 201, 93, .18); border-color: #F4C95D; }
+#board .b-p .n { font-size: 36px; color: #F4C95D; font-weight: 700; }
+#board .b-p .t { font-size: 62px; font-weight: 700; direction: ltr; }
+#board .b-p .i { font-size: 30px; opacity: .75; direction: ltr; }
+#board .b-extra { margin-top: 30px; font-size: 36px; opacity: .85; }
+#board .b-next { margin-top: 26px; font-size: 44px; color: #F4C95D; }
+
+/* ---------------------------------------------------------------- widgets */
+#widgets { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 10; pointer-events: none;
+    transition: transform 1.5s ease, opacity .6s ease; }
+#widgets.off { opacity: 0; }
+.card { position: absolute; background: rgba(0, 0, 0, .55); border: 2px solid rgba(255, 255, 255, .14); border-radius: 26px;
+    padding: 16px 24px; transition: opacity .5s ease; }
+.card.off { opacity: 0; }
+.w-tl { top: 24px; left: 28px; } .w-tr { top: 24px; right: 28px; }
+.w-bl { bottom: 30px; left: 28px; } .w-br { bottom: 30px; right: 28px; }
+.w-ml { top: 50%; left: 28px; transform: translateY(-50%); } .w-mr { top: 50%; right: 28px; transform: translateY(-50%); }
+.w-tc { top: 24px; left: 50%; transform: translateX(-50%); } .w-bc { bottom: 30px; left: 50%; transform: translateX(-50%); }
+
+#clock { text-align: center; }
+#clock .c-t { font-size: 76px; font-weight: 700; line-height: 1; direction: ltr; }
+#clock .c-t small { font-size: 40px; opacity: .75; }
+#clock .c-d { font-size: 27px; opacity: .9; margin-top: 6px; }
+#clock .c-h { font-size: 25px; color: #F4C95D; margin-top: 2px; }
+
+#weather { min-width: 330px; }
+#weather .w-city { font-size: 24px; opacity: .85; text-align: center; margin-bottom: 4px; }
+#weather .w-now { display: flex; align-items: center; justify-content: center; direction: ltr; }
+#weather .w-now > * { margin: 0 7px; }
+#weather .w-now .tmp { font-size: 66px; font-weight: 700; }
+#weather .w-sub { font-size: 22px; opacity: .85; text-align: center; }
+#weather .w-days { display: flex; justify-content: center; margin-top: 10px; }
+#weather .w-day { margin: 0 10px; }
+#weather .w-day { text-align: center; font-size: 22px; }
+#weather .w-day .mx { font-size: 26px; font-weight: 700; direction: ltr; }
+#weather .w-age { font-size: 16px; opacity: .55; text-align: center; margin-top: 4px; }
+.wi { width: 64px; height: 64px; display: inline-block; vertical-align: middle; }
+.wi.s { width: 40px; height: 40px; }
+
+#cd { min-width: 360px; max-width: 520px; }
+#cd .r { padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+#cd .r:last-child { border-bottom: 0; }
+#cd .l { color: #F4C95D; font-size: 24px; font-weight: 700; }
+#cd .v { font-size: 24px; white-space: pre-line; font-variant-numeric: tabular-nums; }
+
+#moon { text-align: center; padding: 10px 16px; }
+#moonCv { width: 150px; height: 150px; display: block; margin: 0 auto; }
+#moonTxt { font-size: 21px; opacity: .9; }
+
+#pre { position: absolute; background: rgba(8, 21, 16, .92); border: 3px solid #F4C95D; border-radius: 60px;
+    padding: 14px 34px; font-size: 38px; font-weight: 700; display: flex; align-items: center; }
+#pre span { margin: 0 8px; }
+#pre .n { color: #F4C95D; } #pre .a { opacity: .8; font-size: 28px; } #pre .t { direction: ltr; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- bottom strip (apps & actions) */
+#strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 18px 40px 20px;
+    background: linear-gradient(to top, rgba(0, 0, 0, .85), rgba(0, 0, 0, 0)); }
+#tiles { display: flex; overflow: hidden; padding: 10px 6px; }
+.tile { margin: 0 9px; flex: 0 0 auto; width: 190px; height: 130px; border-radius: 22px; background: rgba(255, 255, 255, .12);
+    border: 3px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 22px; text-align: center; padding: 6px; transition: transform .15s ease, background .15s; }
+.tile img { width: 64px; height: 64px; object-fit: contain; margin-bottom: 6px; }
+.tile .ic { font-size: 46px; line-height: 1; margin-bottom: 6px; color: #F4C95D; font-weight: 700; }
+.tile.focus { border-color: #F4C95D; background: rgba(244, 201, 93, .25); transform: scale(1.08); }
+.tile.moving { border-color: #7BE0A4; }
+#stripHint { font-size: 20px; opacity: .7; padding: 4px 8px 0; }
+
+/* ---------------------------------------------------------------- adhan / iqama / dua */
+.panel { position: absolute; z-index: 60; background: rgba(6, 18, 13, .97); border: 3px solid #F4C95D; border-radius: 30px;
+    padding: 30px 50px; text-align: center; box-shadow: 0 0 0 4000px rgba(0, 0, 0, .55), 0 10px 60px rgba(0, 0, 0, .6); }
+.center { left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 1630px; }
+#ann { font-size: 58px; font-weight: 700; }
+#dua { font-family: 'Amiri', serif; font-size: 54px; line-height: 1.7; font-weight: 700; white-space: pre-line; }
+#dua span { color: rgba(255, 255, 255, .45); transition: color .2s; }
+#dua span.done { color: #fff; } #dua span.cur { color: #F4C95D; }
+#iqTitle { font-size: 44px; color: #F4C95D; font-weight: 700; }
+#iqTime { font-size: 150px; font-weight: 700; direction: ltr; font-variant-numeric: tabular-nums; line-height: 1.15; }
+#iqTime.txt { font-size: 90px; direction: rtl; }
+#iqSub { font-size: 28px; opacity: .8; }
+
+/* ---------------------------------------------------------------- Quran / adhkar player */
+#player { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 55; padding: 50px 90px;
+    background: radial-gradient(ellipse at 50% 40%, #0f2f23 0%, #050f0b 70%); display: flex; flex-direction: column; }
+#plTitle { font-size: 46px; color: #F4C95D; font-weight: 700; text-align: center; }
+#plMeta { font-size: 26px; opacity: .75; text-align: center; margin-top: 4px; }
+#plText { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-family: 'Amiri', serif;
+    font-size: 70px; line-height: 1.9; padding: 20px 40px; overflow: hidden; }
+#plText .w { color: rgba(255, 255, 255, .5); transition: color .15s; }
+#plText .w.done { color: #fff; } #plText .w.cur { color: #F4C95D; }
+#plBar { height: 12px; background: rgba(255, 255, 255, .15); border-radius: 8px; overflow: hidden; direction: rtl; }
+#plFill { height: 100%; width: 0; background: #F4C95D; transition: width .3s linear; }
+#plInfo { font-size: 26px; opacity: .8; text-align: center; margin-top: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- menu (settings) */
+#menu { position: absolute; z-index: 80; top: 60px; bottom: 60px; right: 60px; width: 980px; background: #06120d;
+    border: 2px solid rgba(244, 201, 93, .6); border-radius: 30px; padding: 26px 0 16px; display: flex; flex-direction: column;
+    box-shadow: 0 10px 80px rgba(0, 0, 0, .8); }
+#menuTitle { font-size: 38px; font-weight: 700; color: #F4C95D; padding: 0 40px 14px; border-bottom: 1px solid rgba(255, 255, 255, .15); }
+#menuList { flex: 1; overflow: hidden; padding: 10px 20px; position: relative; }
+.mi { font-size: 30px; padding: 16px 24px; border-radius: 18px; margin: 4px 0; display: flex; justify-content: space-between;
+    border: 2px solid transparent; }
+.mi > span:first-child { margin-left: 20px; }
+.mi .v { color: #F4C95D; white-space: nowrap; direction: rtl; }
+.mi.sel { background: rgba(244, 201, 93, .22); border-color: #F4C95D; }
+.mi.dis { opacity: .5; }
+.mi.info { font-size: 25px; opacity: .9; white-space: pre-wrap; display: block; direction: rtl; }
+.mi.mono { font-family: monospace; font-size: 20px; direction: ltr; text-align: left; white-space: pre-wrap; display: block; }
+.mi input { font: inherit; font-size: 30px; width: 100%; padding: 10px 16px; border-radius: 12px; border: 2px solid #F4C95D;
+    background: #000; color: #fff; direction: ltr; }
+#menuHint { font-size: 21px; opacity: .65; padding: 10px 40px 0; border-top: 1px solid rgba(255, 255, 255, .12); }
+
+#bubble { position: absolute; z-index: 90; left: 50%; bottom: 190px; transform: translateX(-50%); max-width: 1500px;
+    background: rgba(8, 21, 16, .95); border: 2px solid #F4C95D; border-radius: 40px; padding: 18px 40px; font-size: 32px;
+    text-align: center; }
+
+/* ---------------------------------------------------------------- splash */
+#splash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 100; background: #04100b; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; transition: opacity .6s ease; }
+#splash img { width: 220px; height: 220px; border-radius: 44px; }
+#splashName { font-size: 54px; font-weight: 700; margin: 24px 0 30px; }
+#splashBar { width: 560px; height: 12px; border-radius: 8px; background: rgba(255, 255, 255, .15); overflow: hidden; direction: ltr; }
+#splashFill { height: 100%; width: 0; background: #F4C95D; transition: width .3s ease; }
+#splashPct { font-size: 28px; opacity: .8; margin-top: 12px; direction: ltr; }
+#splash.gone { opacity: 0; pointer-events: none; }
+/* the bottom strip pushes the bottom widgets away */
+.strip-on #widgets .w-bl, .strip-on #widgets .w-br, .strip-on #widgets .w-bc { opacity: 0; }
