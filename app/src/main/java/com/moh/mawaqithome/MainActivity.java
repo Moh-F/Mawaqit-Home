@@ -657,6 +657,7 @@ public class MainActivity extends Activity {
         handler.postDelayed(updateTask, 20_000L);
         handler.postDelayed(bgTask, 15_000L);
         handler.postDelayed(watchdogTask, 120_000L);
+        handler.postDelayed(statsTask, 25_000L);
         try {
             registerReceiver(netRx, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
         } catch (Exception e) {
@@ -669,6 +670,23 @@ public class MainActivity extends Activity {
         if (getIntent().getBooleanExtra("wake", false)) doWake();
         handler.postDelayed(() -> handleAdhanIntent(getIntent()), 1500L);
     }
+
+    /** Shared dashboard of all apps: anonymous statistics, message / forced update / block from the developer. */
+    private final Runnable statsTask = new Runnable() {
+        @Override public void run() {
+            Stats.pingAsync(MainActivity.this, (msg, warn, minBuild, blocked) -> runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (blocked) {
+                    dialog("⛔ Mawaqit Home").setMessage("تم حظر هذا الجهاز من قبل المطوّر.\nID " + Stats.id(prefs).substring(0, 8))
+                            .setPositiveButton("حسناً", null).show();
+                } else if (msg != null) {
+                    dialog(warn ? "⚠ رسالة من المطوّر" : "رسالة من المطوّر").setMessage(msg).setPositiveButton("حسناً", null).show();
+                }
+                if (minBuild > Updater.currentCode(MainActivity.this)) checkUpdate(false);
+            }));
+            handler.postDelayed(this, 12 * 3_600_000L);
+        }
+    };
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -9836,6 +9854,11 @@ public class MainActivity extends Activity {
             }
             toast("جارٍ الرفع…");
             LogCloud.uploadAsync(this, "manual", () -> runOnUiThread(() -> toast("السجل أونلاين: " + prefs.getString("log_cloud_last", "—"))));
+        });
+        l.add("📊  إرسال إحصاءات استخدام مجهولة (عدد المستخدمين والنسخ والأجهزة فقط):  " + onOff(prefs.getBoolean("stats", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("stats", !prefs.getBoolean("stats", true)).apply();
+            showLinks();
         });
         l.add("⚙  رفع السجل تلقائياً كل 15 دقيقة وعند الانهيار:  " + onOff(prefs.getBoolean("log_cloud", true))
                 + "   (آخر رفع: " + prefs.getString("log_cloud_last", "—") + ")");
