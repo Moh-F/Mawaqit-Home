@@ -1,0 +1,88 @@
+name: Tizen release
+# Fully automatic, like the Android build: every merge into main whose tizen/config.xml version has no
+# release yet is tested, signed with the owner's Samsung certificates and published as tizen-vX.Y.Z.
+# The release is never marked "latest", so the Android app keeps reading its own "latest" release.
+# Install on the TV from the PC with: tizen/tools/install-tv.ps1 -TvIp <ip> (see tizen/README-AR.md).
+on:
+  push:
+    branches: [main]
+    paths: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tizen-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'Moh-F/Mawaqit-Home'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Version
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -o '<widget[^>]* version="[0-9.]*"' tizen/config.xml | grep -o 'version="[0-9.]*"' | cut -d'"' -f2)
+          TAG="tizen-v$VER"
+          echo "VER=$VER" >> "$GITHUB_ENV"; echo "TAG=$TAG" >> "$GITHUB_ENV"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.wgt$'; then
+            echo "Release $TAG already published - nothing to do"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - if: steps.ver.outputs.skip != 'true'
+        name: Tests and checks (ES5 for Tizen 3.0, data files, unit tests)
+        run: |
+          for f in tizen/js/*.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$f"; done
+          python3 -c "import json; json.load(open('tizen/data/azkar.json', encoding='utf-8'))"
+          python3 -c "import xml.dom.minidom as m; m.parse('tizen/config.xml')"
+          node tizen-test/core.test.js
+
+      - if: steps.ver.outputs.skip != 'true'
+        name: Check signing secrets exist
+        id: secrets
+        env:
+          A: ${{ secrets.TIZEN_AUTHOR_P12_B64 }}
+          D: ${{ secrets.TIZEN_DISTRIBUTOR_P12_B64 }}
+        run: |
+          if [ -z "$A" ] || [ -z "$D" ]; then
+            echo "::warning::Samsung certificates not added yet (TIZEN_AUTHOR_P12_B64, TIZEN_DISTRIBUTOR_P12_B64 + passwords, see tizen/README-AR.md). Tested, nothing published."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.ver.outputs.skip != 'true' && steps.secrets.outputs.ok == 'true'
+        name: Sign
+        env:
+          NODE_PATH: ${{ github.workspace }}/signer/node_modules
+          A: ${{ secrets.TIZEN_AUTHOR_P12_B64 }}
+          D: ${{ secrets.TIZEN_DISTRIBUTOR_P12_B64 }}
+          TIZEN_AUTHOR_PASSWORD: ${{ secrets.TIZEN_AUTHOR_PASSWORD }}
+          TIZEN_DISTRIBUTOR_PASSWORD: ${{ secrets.TIZEN_DISTRIBUTOR_PASSWORD }}
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix signer @tizentv/webide-common-tizentv@1.0.20
+          echo "$A" | base64 -d > "$RUNNER_TEMP/author.p12"
+          echo "$D" | base64 -d > "$RUNNER_TEMP/distributor.p12"
+          TIZEN_AUTHOR_P12="$RUNNER_TEMP/author.p12" TIZEN_DISTRIBUTOR_P12="$RUNNER_TEMP/distributor.p12" node tizen/tools/sign.js
+          rm -f "$RUNNER_TEMP"/*.p12
+          unzip -l "dist/MawaqitHome-tizen-v$VER.wgt" | grep -E 'author-signature.xml|signature1.xml'
+
+      - if: steps.ver.outputs.skip != 'true' && steps.secrets.outputs.ok == 'true'
+        name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # notes = this version's section of tizen/CHANGELOG.md
+          awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' tizen/CHANGELOG.md > notes.md 2>/dev/null || true
+          [ -s notes.md ] || echo "Mawaqit Home for Samsung TV $VER" > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/MawaqitHome-tizen-v$VER.wgt" --clobber
+          else
+            gh release create "$TAG" "dist/MawaqitHome-tizen-v$VER.wgt" --target "$GITHUB_SHA" --title "Mawaqit Home for Samsung TV $VER" --notes-file notes.md --latest=false
+          fi

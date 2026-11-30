@@ -44,7 +44,7 @@
 - أثناء الأذان/الإقامة: **رجوع** يوقف. أثناء القرآن/الأذكار: **OK** إيقاف مؤقت، **يسار/يمين** التالي/السابق، **رجوع** إنهاء.
 - في القوائم: الأرقام على الريموت تكتب القيمة مباشرة، ويمين/يسار يغيّرها.
 
-## البناء والتثبيت على التلفزيون (مرة واحدة)
+## التثبيت على التلفزيون (الإعداد مرة واحدة)
 
 ### 1) على الكمبيوتر (ويندوز)
 1. نزّل وثبّت **Tizen Studio** (مع IDE): https://developer.tizen.org/development/tizen-studio/download
@@ -64,8 +64,28 @@
    ← سجّل دخولك بحساب سامسونغ ← اختر «Create a new author certificate» ← في خطوة الموزّع تأكد أن **DUID** التلفزيون مضاف (يظهر تلقائياً لأن التلفزيون متصل).
    كلمة المرور تكتبها أنت فقط، ولا ترسلها لأحد.
 
-### 4) البناء والتثبيت (PowerShell)
-عدّل المسار إذا كان المستودع في مكان آخر:
+### 4) مرة واحدة: الشهادة في GitHub (لا يراها أحد غيرك)
+بعدها كل دمج في `main` يرفع رقم الإصدار في `tizen/config.xml` يُختبر ويُوقَّع ويُنشر تلقائياً كإصدار `tizen-vX.Y.Z` (ملف `.wgt` موقّع). لا حاجة لـ Tizen Studio للبناء أو التوقيع.
+```powershell
+$c = "$env:USERPROFILE\SamsungCertificate\MawaqitTV"
+gh secret set TIZEN_AUTHOR_P12_B64      --repo Moh-F/Mawaqit-Home --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$c\author.p12")))
+gh secret set TIZEN_DISTRIBUTOR_P12_B64 --repo Moh-F/Mawaqit-Home --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$c\distributor.p12")))
+gh secret set TIZEN_AUTHOR_PASSWORD      --repo Moh-F/Mawaqit-Home     # يطلب كلمة مرور شهادة المؤلف
+gh secret set TIZEN_DISTRIBUTOR_PASSWORD --repo Moh-F/Mawaqit-Home     # يطلب كلمة مرور شهادة الموزّع
+gh workflow run tizen-release.yml --repo Moh-F/Mawaqit-Home            # ينشر الإصدار الحالي الآن
+```
+يمكن استعمال نفس شهادة FA IPTV (الملف الشخصي `FA`) بدل `MawaqitTV`: غيّر المسار في السطر الأول فقط.
+
+### 5) كل مرة: التثبيت أو التحديث على التلفزيون
+```powershell
+cd $HOME\Documents\GitHub\Mawaqit-Home
+git pull
+powershell -ExecutionPolicy Bypass -File tizen\tools\install-tv.ps1 -TvIp 192.168.1.50
+```
+السكربت ينزّل أحدث إصدار `tizen-v*` ويثبّته فوق القديم (الإعدادات تبقى) ويشغّله.
+تلفزيون آخر: أضف DUID الخاص به إلى شهادة الموزّع في Certificate Manager، ثم أعد الخطوة 4 لملف `distributor.p12` فقط.
+
+### بديل يدوي (بدون GitHub)
 ```powershell
 cd $HOME\Documents\GitHub\Mawaqit-Home
 git pull
@@ -80,12 +100,6 @@ $sdb = "C:\tizen-studio\tools\sdb.exe"
 & $tz install -n "Mawaqit Home.wgt" -t UE55TU7000 -- "$PWD\tizen\.buildResult"
 & $tz run -p MwqtHomeTv.MawaqitHome -t UE55TU7000
 ```
-النجاح يظهر كـ `Installed the package: Id(MwqtHomeTv)` ثم يفتح التطبيق على التلفزيون.
-
-**بديل بالواجهة:** File ← Import ← Tizen ← Tizen Project ← اختر مجلد `tizen` ← بعدها زر يمين على المشروع ← **Run As ← Tizen Web Application**.
-
-### التحديث لاحقاً
-نفس أوامر الخطوة 4 (`git pull` ثم build ثم package ثم install). الإعدادات تبقى لأن المعرّف والشهادة نفسهما.
 
 ### أول تشغيل
 1. الأحمر ← **الصفحة والعرض** ← **رابط صفحة المسجد**: اكتب رابط مسجدك من mawaqit.net.
