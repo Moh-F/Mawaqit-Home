@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://github.com/Moh-F/Mawaqit-Home" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="MwqtHomeTv.MawaqitHome" package="MwqtHomeTv" required_version="3.0"/>
+    <name>Mawaqit Home</name>
+    <description>Live prayer-times screen (Mawaqit) with adhan, iqama, weather, adhkar and Quran for Samsung Smart TV.</description>
+    <author href="https://github.com/Moh-F">Moh-F</author>
+    <license>Copyright (c) 2026 Moh-F. All rights reserved.</license>
+    <icon src="icon.png"/>
+    <content src="index.html"/>
+    <default-locale>ar</default-locale>
+    <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+
+    <!-- network: the Mawaqit page, weather, Quran text/audio, sound library -->
+    <access origin="*" subdomains="true"/>
+    <tizen:allow-navigation>*</tizen:allow-navigation>
+    <tizen:content-security-policy>default-src * 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src *; media-src * data: blob:; img-src * data: blob:</tizen:content-security-policy>
+
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.info"/>
+    <tizen:privilege name="http://tizen.org/privilege/alarm"/>
+
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable"
+                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

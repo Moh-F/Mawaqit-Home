@@ -1,0 +1,36 @@
+# Installs (or updates) Mawaqit Home on a Samsung TV from the newest GitHub release.
+# Needs: TV in Developer mode with this PC's IP, and sdb.exe (comes with Tizen Studio).
+# Usage:  powershell -ExecutionPolicy Bypass -File tizen\tools\install-tv.ps1 -TvIp 192.168.1.50
+param(
+  [Parameter(Mandatory = $true)][string]$TvIp,
+  [string]$Repo = "Moh-F/Mawaqit-Home",
+  [string]$Sdb = "C:\tizen-studio\tools\sdb.exe",
+  [string]$Wgt = ""          # optional: a local signed .wgt instead of the newest release
+)
+$ErrorActionPreference = "Continue"   # sdb writes progress to stderr; failures are checked below
+$AppId = "MwqtHomeTv.MawaqitHome"
+$TmpOnTv = "/home/owner/share/tmp/sdk_tools/tmp/"
+
+if (-not (Test-Path $Sdb)) { throw "sdb.exe not found at $Sdb (install Tizen Studio or pass -Sdb <path>)" }
+
+if (-not $Wgt) {
+  Write-Host "Looking for the newest Samsung TV release of $Repo ..."
+  $rels = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=30" -Headers @{ "User-Agent" = "mawaqit-home-installer" }
+  $rel = $rels | Where-Object { $_.tag_name -like "tizen-v*" -and -not $_.draft } | Select-Object -First 1
+  if (-not $rel) { throw "No tizen-v* release found yet" }
+  $asset = $rel.assets | Where-Object { $_.name -like "*.wgt" } | Select-Object -First 1
+  $Wgt = Join-Path $env:TEMP $asset.name
+  Write-Host "Downloading $($rel.tag_name): $($asset.name)"
+  Invoke-WebRequest $asset.browser_download_url -OutFile $Wgt -UseBasicParsing
+}
+
+$dev = "$TvIp`:26101"
+& $Sdb connect $TvIp | Write-Host
+& $Sdb -s $dev push $Wgt "$TmpOnTv" | Write-Host
+$name = Split-Path $Wgt -Leaf
+$out = & $Sdb -s $dev shell 0 vd_appinstall $AppId "$TmpOnTv$name" 2>&1
+$out | Write-Host
+if (($out -join "`n") -match "(?i)fail|error") { throw "Install failed (see the lines above). Is this TV's DUID in the distributor certificate?" }
+& $Sdb -s $dev shell 0 rmfile | Out-Null
+& $Sdb -s $dev shell 0 execute $AppId | Write-Host
+Write-Host "Mawaqit Home installed and started on $TvIp"

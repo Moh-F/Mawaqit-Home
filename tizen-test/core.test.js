@@ -1,0 +1,143 @@
+// Unit tests for tizen/js/core.js - run: node tizen-test/core.test.js
+'use strict';
+var assert = require('assert');
+var C = require('../tizen/js/core.js');
+var n = 0;
+function t(name, fn) { fn(); n++; console.log('ok - ' + name); }
+
+t('parseHm', function () {
+    assert.strictEqual(C.parseHm('05:42'), 342);
+    assert.strictEqual(C.parseHm(' 7:05 '), 425);
+    assert.strictEqual(C.parseHm('24:00'), -1);
+    assert.strictEqual(C.parseHm(null), -1);
+    assert.strictEqual(C.hm(342), '05:42');
+    assert.strictEqual(C.hm(-10), '23:50');
+});
+
+var page = '<html><script>var x = 1;\n var confData = {"name":"Masjid {Test}","times":["06:10","12:30","15:01","17:20","18:45"],'
+    + '"shuruq":"07:50","jumua":"13:00","latitude":"49.24","longitude":"6.99","hijriAdjustment":-1,'
+    + '"iqamaCalendar":[' + Array(12).fill('{"1":["+20","+10","15:20","+5","19:00"]}').join(',') + '],'
+    + '"calendar":[' + Array(12).fill('{"1":["06:00","07:40","12:00","14:00","16:00","18:00"]}').join(',') + ']};\n</script></html>';
+
+t('extractConfData handles braces in strings', function () {
+    var c = C.extractConfData(page);
+    assert.ok(c);
+    assert.strictEqual(c.name, 'Masjid {Test}');
+    assert.strictEqual(C.extractConfData('<html>nothing</html>'), null);
+});
+
+t('parseConf: today uses confData.times, iqama relative and absolute', function () {
+    var c = C.extractConfData(page);
+    var today = new Date();
+    var p = C.parseConf(c, today);
+    assert.deepStrictEqual(p.times, [370, 750, 901, 1040, 1125]);
+    assert.strictEqual(p.jumua, 780);
+    assert.strictEqual(p.lat, 49.24);
+    assert.strictEqual(p.hijriAdj, -1);
+    if (today.getDate() === 1) {
+        assert.deepStrictEqual(p.iqama, [390, 760, 920, 1045, 1140]);
+        assert.strictEqual(p.shuruq, 460);
+    } else {
+        assert.strictEqual(p.shuruq, 470);
+    }
+});
+
+t('parseConf: another day falls back to the calendar (6 values incl. shuruq)', function () {
+    var c = C.extractConfData(page);
+    var d = new Date();
+    d.setMonth(d.getMonth() + 1, 1);
+    var p = C.parseConf(c, d);
+    assert.deepStrictEqual(p.times, [360, 720, 840, 960, 1080]);
+    assert.strictEqual(p.shuruq, 460);
+    assert.deepStrictEqual(p.iqama, [380, 730, 920, 965, 1140]);
+});
+
+t('timesFromArray rejects unordered times', function () {
+    assert.strictEqual(C.timesFromArray(['06:00', '05:00', '15:00', '17:00', '19:00']), null);
+    assert.strictEqual(C.timesFromArray(['06:00']), null);
+});
+
+t('hijri round trip (known dates)', function () {
+    // 1 Ramadan 1447 (tabular) = 18 Feb 2026 or one day around it
+    var h = C.gregToHijri(new Date(2026, 1, 18), 0);
+    assert.strictEqual(h[0], 1447);
+    assert.strictEqual(h[1], 9);
+    assert.ok(h[2] === 1 || h[2] === 2, 'day ' + h[2]);
+    for (var m = 1; m <= 12; m++) {
+        var ms = C.hijriToMillis(1448, m, 10, 0);
+        var back = C.gregToHijri(new Date(ms), 0);
+        assert.deepStrictEqual(back, [1448, m, 10]);
+    }
+    // adjustment shifts by a day
+    var a = C.gregToHijri(new Date(2026, 5, 1), 1), b = C.gregToHijri(new Date(2026, 5, 2), 0);
+    assert.deepStrictEqual(a, b);
+});
+
+t('nextHijri is in the future', function () {
+    var now = new Date(2026, 10, 30, 12).getTime();
+    var r = C.nextHijri(9, 1, 0, now);
+    assert.ok(r > now);
+    assert.deepStrictEqual(C.gregToHijri(new Date(r), 0).slice(1), [9, 1]);
+});
+
+t('nextPrayer / upcoming', function () {
+    var times = [300, 720, 900, 1020, 1140];
+    var now = new Date(2026, 10, 30, 11, 59).getTime();
+    var u = C.upcoming(times, 31, now);
+    assert.strictEqual(u.idx, 1);
+    assert.strictEqual(new Date(u.at).getHours(), 12);
+    var u2 = C.upcoming(times, 1, now);                  // only fajr -> tomorrow
+    assert.strictEqual(u2.idx, 0);
+    assert.strictEqual(new Date(u2.at).getDate(), 1);
+});
+
+t('remaining formats', function () {
+    var now = new Date(2026, 0, 1, 0, 0, 0).getTime();
+    assert.strictEqual(C.remaining(now + 3723000, false, now), '01 ساعة  02 دقيقة');
+    assert.strictEqual(C.remaining(now - 1, true, now), '—');
+    assert.ok(/^1 شهر  2 يوم/.test(C.remaining(new Date(2026, 1, 3, 1, 0, 0).getTime(), true, now)));
+});
+
+t('nearAdhan / inNight', function () {
+    var times = [300, 720, 900, 1020, 1140];
+    var base = new Date(2026, 10, 30, 0, 0).getTime();
+    assert.ok(C.nearAdhan(times, base + 717 * 60000));
+    assert.ok(C.nearAdhan(times, base + 739 * 60000));
+    assert.ok(!C.nearAdhan(times, base + 800 * 60000));
+    assert.ok(C.inNight(times, new Date(2026, 10, 30, 23, 0), 60, 30));
+    assert.ok(C.inNight(times, new Date(2026, 10, 30, 3, 0), 60, 30));
+    assert.ok(!C.inNight(times, new Date(2026, 10, 30, 4, 40), 60, 30));
+    assert.ok(!C.inNight(times, new Date(2026, 10, 30, 13, 0), 60, 30));
+});
+
+t('schedule items', function () {
+    var times = [300, 720, 900, 1020, 1140];
+    assert.strictEqual(C.itemMinute({t: 'fix', h: 1290}, times), 1290);
+    assert.strictEqual(C.itemMinute({t: 'pre', p: 1, h: 30}, times), 690);
+    assert.strictEqual(C.itemMinute({t: 'post', p: 0, h: 30}, times), 330);
+    assert.strictEqual(C.itemMinute({t: 'post', p: 0, h: 30}, null), -1);
+    var now = new Date(2026, 10, 30, 12, 0).getTime();       // Monday
+    var fri = C.itemNext({t: 'pre', p: 1, h: 30, d: 32}, times, now);   // Fridays only
+    assert.strictEqual(new Date(fri).getDay(), 5);
+    assert.strictEqual(new Date(fri).getHours(), 11);
+});
+
+t('moon', function () {
+    var full = new Date(Date.UTC(2026, 0, 3, 10)).getTime();  // full moon 3 Jan 2026
+    var age = C.moonAge(full);
+    assert.ok(age > 13.5 && age < 16, 'age ' + age);
+    assert.strictEqual(C.moonPhaseName(age), 'بدر');
+    assert.ok(C.moonLit(age) > 0.95);
+});
+
+t('wordAt and digits', function () {
+    var w = ['aa', 'bbbb', 'c'];
+    assert.strictEqual(C.wordAt(w, 0), 0);
+    assert.strictEqual(C.wordAt(w, 0.5), 1);
+    assert.strictEqual(C.wordAt(w, 1), 2);
+    assert.strictEqual(C.arDigits(105), '١٠٥');
+    assert.strictEqual(C.weatherKind(0, false), 'moon');
+    assert.strictEqual(C.weatherKind(63, true), 'rain');
+});
+
+console.log(n + ' tests passed');

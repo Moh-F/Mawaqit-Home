@@ -7,3 +7,11 @@ local.properties
 *.keystore
 *.jks
 *.b64
+
+# Tizen
+tizen/.buildResult/
+tizen/.sign/
+*.wgt
+tizen-test/out/
+dist/
+tizen/node_modules/

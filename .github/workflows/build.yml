@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: [main]
+    # Samsung TV changes are released by tizen-release.yml; they do not need a new Android APK
+    paths-ignore: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen*.yml']
   workflow_dispatch:
 
 permissions:

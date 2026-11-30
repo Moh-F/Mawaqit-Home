@@ -1,0 +1,44 @@
+name: Tizen TV app
+
+on:
+  push:
+    paths: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen.yml']
+  pull_request:
+    paths: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax check (ES5 only - 2017+ Samsung TVs run old Chromium)
+        run: |
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/core.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/store.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/ui.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/menu.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/player.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/app.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/data.js
+          python3 -c "import json; json.load(open('tizen/data/azkar.json', encoding='utf-8'))"
+          python3 -c "import xml.dom.minidom as m; m.parse('tizen/config.xml')"
+
+      - name: Unit tests
+        run: node tizen-test/core.test.js
+
+      # The .wgt must be signed with YOUR Samsung certificate on your PC (see tizen/README-AR.md).
+      # This zip is the ready project folder, to download and build without cloning.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MawaqitHome-Tizen-project
+          path: tizen/
+          include-hidden-files: true

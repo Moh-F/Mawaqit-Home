@@ -1,0 +1,141 @@
+// Browser smoke test of the Tizen app with all network calls faked.
+// Run: node tizen-test/e2e.js [outDir]   (needs Playwright + Chromium; not part of CI)
+'use strict';
+var path = require('path'), fs = require('fs'), http = require('http');
+var chromium = require('playwright').chromium;
+
+var ROOT = path.join(__dirname, '..', 'tizen');
+var OUT = process.argv[2] || path.join(__dirname, 'out');
+fs.mkdirSync(OUT, {recursive: true});
+
+function hm(m) { m = (m + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+
+// prayer times built around "now" so the next adhan is 1-2 minutes away
+var d = new Date(), nowMin = d.getHours() * 60 + d.getMinutes();
+var next = nowMin + 2;
+var times = [next - 600, next - 300, next, next + 120, next + 240].map(function (m) { return Math.max(1, Math.min(1438, m)); });
+for (var i = 1; i < 5; i++) if (times[i] <= times[i - 1]) times[i] = times[i - 1] + 1;
+var conf = {name: 'مسجد التجربة', times: times.map(hm), shuruq: hm(times[0] + 90), jumua: '13:30', latitude: '49.24', longitude: '6.99',
+    hijriAdjustment: 0, iqamaCalendar: [], calendar: []};
+var mosque = '<!doctype html><html><body style="margin:0;background:#0b3d2e;color:#fff;font:60px sans-serif;display:flex;align-items:center;'
+    + 'justify-content:center;height:100vh">صفحة Mawaqit (وهمية للاختبار)<script>var confData = ' + JSON.stringify(conf) + ';</script></body></html>';
+var weather = {current: {temperature_2m: 7.4, relative_humidity_2m: 81, weather_code: 3, apparent_temperature: 4.1, wind_speed_10m: 14, is_day: 1},
+    daily: {time: ['2026-11-30', '2026-12-01', '2026-12-02'], weather_code: [3, 61, 0], temperature_2m_max: [8, 6, 9],
+        temperature_2m_min: [2, 1, -1], precipitation_probability_max: [20, 80, 5]}};
+var mp3 = fs.readFileSync(path.join(ROOT, 'audio', 'Madinah_1.mp3'));
+var ayahs = {data: {ayahs: [{text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ٱلْحَمْدُ لِلَّهِ'}, {text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ'}, {text: 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'}]}};
+
+var server = http.createServer(function (req, res) {
+    var p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
+    if (p.indexOf(ROOT) !== 0 || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; }
+    var ext = path.extname(p);
+    res.writeHead(200, {'Content-Type': {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+        '.mp3': 'audio/mpeg', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf'}[ext] || 'application/octet-stream'});
+    fs.createReadStream(p).pipe(res);
+});
+
+server.listen(0, async function () {
+    var base = 'http://127.0.0.1:' + server.address().port + '/';
+    var browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
+    var page = await browser.newPage({viewport: {width: 1920, height: 1080}});
+    var errors = [];
+    page.on('pageerror', function (e) { errors.push(String(e)); });
+    page.on('console', function (m) { if (/ E \[/.test(m.text())) errors.push(m.text()); });
+    await page.route('**/*', function (route) {
+        var u = route.request().url();
+        if (u.indexOf(base) === 0) return route.continue();
+        if (/mawaqit\.net/.test(u)) return route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: mosque});
+        if (/open-meteo/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(weather)});
+        if (/ipwho/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({success: true, latitude: 49.2, longitude: 7, city: 'Saarbrücken'})});
+        if (/alquran\.cloud/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(ayahs)});
+        if (/\.mp3/.test(u)) return route.fulfill({status: 200, contentType: 'audio/mpeg', body: mp3});
+        return route.fulfill({status: 404, body: ''});
+    });
+    var shot = async function (n) { await page.screenshot({path: path.join(OUT, n + '.png')}); console.log('shot ' + n); };
+    var key = async function (code) {
+        await page.evaluate(function (c) {
+            document.dispatchEvent(new KeyboardEvent('keydown', {keyCode: c, bubbles: true}));
+            document.dispatchEvent(new KeyboardEvent('keyup', {keyCode: c, bubbles: true}));
+        }, code);
+        await page.waitForTimeout(250);
+    };
+    var mode = function () { return page.evaluate(function () { return Player.mode; }); };
+    var check = function (c, msg) { if (!c) { errors.push('FAIL: ' + msg); console.log('FAIL: ' + msg); } else console.log('ok - ' + msg); };
+
+    await page.goto(base + 'index.html');
+    await page.waitForFunction(function () { return document.getElementById('splash').classList.contains('gone'); }, null, {timeout: 15000});
+    await page.waitForTimeout(800);
+    var pd = await page.evaluate(function () { return App.prayerData(); });
+    check(pd && pd.times[2] === times[2], 'prayer times read from the Mawaqit page (confData)');
+    check(await page.evaluate(function () { return !document.getElementById('weather').classList.contains('off'); }), 'weather card shown');
+    await shot('01-main');
+
+    await key(40);                                              // arrow: bottom strip
+    await shot('02-strip');
+    await key(403);                                             // red: settings
+    check(await page.evaluate(function () { return Menu.isOpen(); }), 'settings open with the red key');
+    await shot('03-settings');
+    await key(13);                                              // adhan settings
+    await shot('04-adhan-settings');
+    await key(10009); await key(10009);
+
+    // built-in board
+    await page.evaluate(function () { Store.set('bg_mode', 'own'); });
+    await key(406);
+    await page.waitForTimeout(700);
+    await shot('05-board');
+    await page.evaluate(function () { Store.set('bg_mode', 'live'); });
+
+    // adhan -> du'a -> iqama, sped up
+    await page.evaluate(function () {
+        Store.set('iq_on', true); Store.set('iq_src', 'manual'); Store.set('iq_2', 1);
+        Player.announce(2, Date.now() + 1500, false);
+    });
+    await page.waitForTimeout(300);
+    check(await mode() === 'ann', 'announcement banner before the adhan');
+    await shot('06-announce');
+    await page.waitForTimeout(1700);
+    check(await mode() === 'adhan', 'adhan playing');
+    await page.evaluate(function () { document.getElementById('aMain').dispatchEvent(new Event('ended')); });
+    await page.waitForTimeout(1500);
+    check(await mode() === 'dua', 'du\'a after the adhan');
+    await shot('07-dua');
+    await page.evaluate(function () { document.getElementById('aDua').dispatchEvent(new Event('ended')); });
+    await page.waitForTimeout(3600);
+    check(await mode() === 'iqama', 'iqama countdown after the du\'a');
+    await shot('08-iqama');
+    await key(10009);
+    check(await mode() === null, 'Back cancels the iqama');
+
+    // Quran
+    await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
+    await page.waitForTimeout(1500);
+    check(await mode() === 'quran', 'Quran reading started');
+    await shot('09-quran');
+    await key(10009);
+
+    // adhkar
+    await page.evaluate(function () { Player.azkar({z: 'ms', zt: 'أذكار الصباح'}, true); });
+    await page.waitForTimeout(1500);
+    check(await mode() === 'azkar', 'adhkar started');
+    await shot('10-azkar');
+    await key(10009);
+
+    // the real trigger: wait for the next prayer minute from the fake page (max ~2 min)
+    var at = await page.evaluate(function () { var p = App.prayerData(); return MHCore.atMinute(p.times[2]); });
+    var wait = at - Date.now() - 4000;
+    if (!process.env.QUICK && wait > 0 && wait < 130000) {
+        console.log('waiting ' + Math.round(wait / 1000) + ' s for the scheduled adhan…');
+        await page.evaluate(function () { Store.set('adhan_last', ''); });
+        await page.waitForTimeout(wait + 2500);
+        var m = await mode();
+        check(m === 'ann' || m === 'adhan', 'scheduled adhan fires on time (' + m + ')');
+        await page.waitForTimeout(3000);
+        check(await mode() === 'adhan', 'adhan playing at the prayer minute');
+    }
+
+    console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no errors');
+    await browser.close();
+    server.close();
+    process.exit(errors.filter(function (e) { return /FAIL|Error/.test(e); }).length ? 1 : 0);
+});
