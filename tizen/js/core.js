@@ -309,7 +309,39 @@
         return 'cloud';
     }
 
+    /**
+     * Sky colour phase for the board: night, dawn, morning, day, golden (afternoon), sunset.
+     * m = minute of day; shuruq may be -1 (then fajr + 90).
+     */
+    function skyPhase(times, shuruq, m) {
+        if (!times) return 'day';
+        var sh = shuruq >= 0 ? shuruq : times[0] + 90;
+        if (m < times[0] || m >= times[4]) return 'night';
+        if (m < sh + 20) return 'dawn';
+        if (m < times[1]) return 'morning';
+        if (m < times[2]) return 'day';
+        if (m < times[3] - 35) return 'golden';
+        if (m < times[3] + 30) return 'sunset';
+        return 'night';
+    }
+
+    /** {prev, next} prayer moments (ms) around now, for the progress bar. */
+    function prayerSpan(times, now) {
+        now = now || Date.now();
+        var u = upcoming(times, 31, now);
+        if (!u) return null;
+        var prev = 0;
+        for (var k = 0; k < 5; k++) {
+            for (var o = -1; o <= 0; o++) {
+                var t = atMinute(times[k], now + o * DAY);
+                if (t <= now && t > prev) prev = t;
+            }
+        }
+        return {idx: u.idx, at: u.at, prev: prev, frac: prev ? Math.max(0, Math.min(1, (now - prev) / (u.at - prev))) : 0};
+    }
+
     var api = {
+        skyPhase: skyPhase, prayerSpan: prayerSpan,
         DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, timesFromArray: timesFromArray,
         parseConf: parseConf, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,

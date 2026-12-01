@@ -84,7 +84,7 @@ server.listen(0, async function () {
     await key(406);
     await page.waitForTimeout(700);
     await shot('05-board');
-    await page.evaluate(function () { Store.set('bg_mode', 'live'); });
+    await page.evaluate(function () { Store.set('bg_mode', 'own'); UI.placeAll(); });
 
     // adhan -> du'a -> iqama, sped up
     await page.evaluate(function () {

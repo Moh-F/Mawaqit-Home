@@ -140,4 +140,22 @@ t('wordAt and digits', function () {
     assert.strictEqual(C.weatherKind(63, true), 'rain');
 });
 
+t('sky phase and prayer span', function () {
+    var times = [300, 720, 900, 1020, 1140];
+    assert.strictEqual(C.skyPhase(times, 420, 200), 'night');
+    assert.strictEqual(C.skyPhase(times, 420, 330), 'dawn');
+    assert.strictEqual(C.skyPhase(times, 420, 500), 'morning');
+    assert.strictEqual(C.skyPhase(times, 420, 800), 'day');
+    assert.strictEqual(C.skyPhase(times, 420, 950), 'golden');
+    assert.strictEqual(C.skyPhase(times, 420, 1010), 'sunset');
+    assert.strictEqual(C.skyPhase(times, 420, 1100), 'night');
+    var now = new Date(2026, 10, 30, 13, 30).getTime();
+    var sp = C.prayerSpan(times, now);
+    assert.strictEqual(sp.idx, 2);
+    assert.ok(Math.abs(sp.frac - 0.5) < 0.001, 'frac ' + sp.frac);
+    var early = C.prayerSpan(times, new Date(2026, 10, 30, 2, 0).getTime());   // after isha yesterday
+    assert.strictEqual(early.idx, 0);
+    assert.ok(early.frac > 0.5 && early.frac < 1);
+});
+
 console.log(n + ' tests passed');

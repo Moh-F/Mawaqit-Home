@@ -5,7 +5,7 @@
     // Same keys and defaults as the Android app where the feature exists, so the two behave alike.
     var DEFAULTS = {
         url: 'https://mawaqit.net/ar/byty-saarbrucken-66115-germany',
-        bg_mode: 'live',            // live = the Mawaqit page itself, own = built-in prayer board
+        bg_mode: 'own',             // own = built-in prayer board; live = the Mawaqit page (mawaqit.net refuses to be framed)
         adhan_on: true,
         adhan_url: 'Makkah.mp3',
         adhan_fajr_url: 'Umm_Al_Quwain_Fajr.mp3',
@@ -50,7 +50,8 @@
         fav_apps: [],
         sounds_click: false,
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
-        q_now_s: 18
+        q_now_s: 18,
+        alarm_test_at: 0
     };
 
     var PFX = 'mh.';
