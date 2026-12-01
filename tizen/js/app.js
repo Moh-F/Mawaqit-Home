@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.0.0';
+    var VERSION = '1.1.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -168,6 +168,8 @@
                 if (n && n - now < 2 * C.DAY) list.push({at: n - 30000, kind: 'item', arg: o.id});
             });
         }
+        var ta = Store.get('alarm_test_at');
+        if (ta && ta > now) list.push({at: ta - 15000, kind: 'test', arg: 0});
         list = list.filter(function (a) { return a.at > now + 5000; });
         var n = TV.setAlarms(list);
         if (TV.tizen) Log.info('ALARM', n + ' alarm(s) set');
@@ -284,12 +286,12 @@
             {ic: '۞', name: 'استمع للقرآن', act: quranNow},
             {ic: '❁', name: 'الأذكار', act: azkarNow},
             {ic: '◷', name: 'أوقات اليوم', act: showStatus},
-            {ic: '↻', name: 'تحديث الصفحة', act: function () { loadPage(); fetchPrayer(); fetchWeather(); UI.bubble('جاري التحديث…'); }}
+            {ic: '◴', name: 'تجربة الفتح التلقائي', act: alarmTest},
+            {ic: '↻', name: 'تحديث الأوقات', act: function () { loadPage(); fetchPrayer(); fetchWeather(); UI.bubble('جاري التحديث…'); }}
         ];
         (Store.get('fav_apps') || []).forEach(function (a) {
             t.push({img: a.icon, name: a.name, app: a.id, act: function () { TV.launch(a.id); }});
         });
-        t.push({ic: '+', name: 'إضافة تطبيق', act: showApps});
         st.tiles = t;
         var h = '';
         t.forEach(function (x, i) {
@@ -328,7 +330,7 @@
         clearTimeout(stripTimer);
         stripTimer = setTimeout(hideStrip, 25000);
         var n = st.tiles.length;
-        var favStart = 5, favEnd = n - 1;              // favourite apps sit between the fixed tiles and "+"
+        var favStart = 6;              // favourite apps sit between the fixed tiles and "+"
         if (code === K.LEFT || code === K.RIGHT) {
             var dir = code === K.LEFT ? 1 : -1;        // RTL row: left moves forward
             if (st.moving >= 0) {
@@ -364,7 +366,7 @@
         if (!a) return;
         Menu.open(a.name, [
             {label: 'فتح', act: function () { Menu.close(); TV.launch(a.id); }},
-            {label: 'تحريك', act: function () { Menu.close(); st.moving = 5 + i; st.tileSel = st.moving; showStrip(); }},
+            {label: 'تحريك', act: function () { Menu.close(); st.moving = 6 + i; st.tileSel = st.moving; showStrip(); }},
             {label: 'إزالة من المفضلة', act: function () {
                 Store.set('fav_apps', favs.filter(function (x) { return x.id !== a.id; }));
                 Menu.close(); st.tileSel = 0; showStrip();
@@ -434,7 +436,6 @@
             {label: 'العدّادات والمناسبات', act: function () { showCountdown(); }},
             {label: 'حماية الشاشة والتعتيم الليلي', act: function () { showSaver(); }},
             {label: 'الطقس والموقع', act: function () { showWeather(); }},
-            {label: 'التطبيقات المفضلة', act: showApps},
             {label: 'فحص أوقات الصلاة والتنبيهات', act: showStatus},
             {label: 'نسخ احتياطي واستعادة', act: showBackup},
             {label: 'سجل الأحداث', act: function () { Menu.info('سجل الأحداث', Log.lines().slice(-80).reverse().join('\n') || '—', back, true); }},
@@ -493,10 +494,35 @@
         items.push(tog('الرجوع لما كان يُعرض بعد الأذان', 'adhan_return'));
         items.push(num('شارة العدّ قبل الأذان: تظهر قبل', 'pre_min', 1, 120, 1, ' د', back));
         items.push(tog('شارة العدّ قبل الأذان', 'pre_on'));
+        items.push({label: 'تجربة الفتح التلقائي: أذان تجريبي بعد دقيقتين', act: alarmTest});
         D.PRAYERS.forEach(function (p, k) {
             items.push({label: 'تجربة أذان ' + p, act: function () { Menu.close(); Player.adhan(k, true); }});
         });
         Menu.open('الأذان والدعاء', items, showSettings);
+    }
+
+    /** Hide the app and let the Tizen alarm bring it back in 2 minutes with a test adhan. */
+    function alarmTest() {
+        var at = Date.now() + 120000;
+        Store.set('alarm_test_at', at);
+        scheduleAlarms();
+        Menu.close();
+        hideStrip();
+        Log.info('ALARM', 'test at ' + new Date(at).toTimeString().slice(0, 8));
+        if (!TV.tizen) { UI.bubble('هذه التجربة تعمل على التلفزيون فقط', 4000); return; }
+        UI.bubble('سيُغلق التطبيق الآن. افتح قناة أو تطبيقاً آخر، وخلال دقيقتين يجب أن يظهر التطبيق وحده ويرفع أذاناً تجريبياً.', 0);
+        setTimeout(function () { UI.hideBubble(); TV.hide(); }, 6000);
+    }
+
+    function checkAlarmTest(now) {
+        var at = Store.get('alarm_test_at');
+        if (!at || now < at) return;
+        Store.set('alarm_test_at', 0);
+        var ok = st.alarmAt > 0 && now - st.alarmAt < 5 * 60000;
+        Log.info('ALARM', 'test due; brought forward by the alarm: ' + ok);
+        if (at < now - 10 * 60000) return;                  // much too late: skip silently
+        if (!Player.busy()) Player.adhan(1, true);
+        UI.bubble(ok ? 'نجحت التجربة: المنبّه فتح التطبيق في وقته' : 'لم يفتح المنبّه التطبيق (التطبيق كان مفتوحاً أصلاً أو التلفزيون لا يدعم المنبّه)', 10000);
     }
 
     function maskNames(m) {
@@ -675,8 +701,8 @@
                         back();
                     }, back, 'مثال: https://mawaqit.net/ar/اسم-المسجد');
                 }},
-            {label: 'الخلفية', value: function () { return Store.get('bg_mode') === 'live' ? 'صفحة Mawaqit الحيّة' : 'لوحة الأوقات المدمجة'; },
-                act: function () { Store.set('bg_mode', Store.get('bg_mode') === 'live' ? 'own' : 'live'); loadPage(); }},
+            {label: 'الخلفية', value: function () { return Store.get('bg_mode') === 'live' ? 'صفحة Mawaqit (قد يمنعها الموقع)' : 'لوحة الأوقات'; },
+                act: function () { Store.set('bg_mode', Store.get('bg_mode') === 'live' ? 'own' : 'live'); UI.placeAll(); loadPage(); }},
             {label: 'تحديث الصفحة الآن', act: function () { loadPage(); fetchPrayer(); UI.bubble('جاري التحديث…'); }},
             num('إعادة تحميل الصفحة كل', 'reload_h', 1, 24, 1, ' س', back),
             tog('الساعة والتاريخ', 'clock_on', UI.clock),
@@ -883,6 +909,7 @@
         UI.pre(st.pd && st.pd.times, Player.busy());
         if (now - lastMoon > 600000) { lastMoon = now; UI.moon(); }
         checkAdhan(now);
+        checkAlarmTest(now);
         checkItems(now);
         occRemind(now);
         saverTick(now);
@@ -959,6 +986,7 @@
         TV.screenSaver(false);
         document.addEventListener('keydown', onKey);
         document.addEventListener('keyup', onKeyUp);
+        if (!Store.get('mig_11')) { Store.set('mig_11', true); Store.set('bg_mode', 'own'); }   // mawaqit.net refuses the frame
         UI.placeAll();
         Log.info('APP', 'start v' + VERSION + ' on ' + (TV.tizen ? 'Tizen' : 'browser'));
         var cc = Store.cacheGet('conf');

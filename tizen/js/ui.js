@@ -133,6 +133,48 @@
         // ---------------------------------------------------------------- moon (texture + terminator shadow)
         moonImg: null,
         moonDrawn: '',
+        moonWait: [],
+        loadMoonImg: function (cb) {
+            if (UI.moonImg && UI.moonImg.complete) return;
+            UI.moonWait.push(cb);
+            if (UI.moonImg) return;
+            UI.moonImg = new Image();
+            UI.moonImg.onload = function () { UI.moonWait.forEach(function (f) { f(); }); UI.moonWait = []; };
+            UI.moonImg.src = 'img/moon_tex.jpg';
+        },
+        /** Moon with its real phase: texture, dark limb and terminator, optional glow. */
+        drawMoon: function (cv, age, glow) {
+            var g = cv.getContext('2d'), W = cv.width, r = W * (glow > 0 ? 0.38 : 0.48), cx = W / 2, cy = W / 2;
+            g.clearRect(0, 0, W, W);
+            var lit = C.moonLit(age);
+            if (glow > 0) {
+                var gr = g.createRadialGradient(cx, cy, r, cx, cy, W / 2);
+                gr.addColorStop(0, 'rgba(255,244,214,' + (0.55 * glow * (0.25 + 0.75 * lit)) + ')');
+                gr.addColorStop(1, 'rgba(255,244,214,0)');
+                g.fillStyle = gr;
+                g.fillRect(0, 0, W, W);
+            }
+            g.save();
+            g.beginPath();
+            g.arc(cx, cy, r, 0, Math.PI * 2);
+            g.clip();
+            if (UI.moonImg && UI.moonImg.complete && UI.moonImg.naturalWidth) g.drawImage(UI.moonImg, cx - r, cy - r, 2 * r, 2 * r);
+            else { g.fillStyle = '#d8d8d0'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); }
+            var waxing = age < C.SYNODIC / 2;                        // waxing: lit on the right
+            var k = Math.cos(2 * Math.PI * age / C.SYNODIC);         // 1 new moon, -1 full moon
+            var sgn = waxing ? 1 : -1;
+            g.fillStyle = 'rgba(0,0,0,0.86)';
+            g.beginPath();
+            g.moveTo(cx, cy - r);
+            g.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, waxing);     // along the dark limb, top -> bottom
+            for (var i = 0; i <= 40; i++) {                          // terminator, bottom -> top
+                var a = Math.PI / 2 - Math.PI * i / 40;
+                g.lineTo(cx + Math.cos(a) * r * k * sgn, cy + Math.sin(a) * r);
+            }
+            g.closePath();
+            g.fill();
+            g.restore();
+        },
         moon: function (force) {
             var el = $('moon');
             if (!Store.get('moon_on')) { el.classList.add('off'); return; }
@@ -144,44 +186,8 @@
             var sz = Math.round(150 * Math.max(40, Math.min(250, Store.get('moon_size'))) / 100);
             var cv = $('moonCv');
             cv.style.width = cv.style.height = sz + 'px';
-            var draw = function () {
-                var g = cv.getContext('2d'), W = cv.width, r = W * 0.38, cx = W / 2, cy = W / 2;
-                g.clearRect(0, 0, W, W);
-                var lit = C.moonLit(age), glow = Store.get('moon_glow') / 100;
-                if (glow > 0) {
-                    var gr = g.createRadialGradient(cx, cy, r, cx, cy, W / 2);
-                    gr.addColorStop(0, 'rgba(255,244,214,' + (0.55 * glow * (0.25 + 0.75 * lit)) + ')');
-                    gr.addColorStop(1, 'rgba(255,244,214,0)');
-                    g.fillStyle = gr;
-                    g.fillRect(0, 0, W, W);
-                }
-                g.save();
-                g.beginPath();
-                g.arc(cx, cy, r, 0, Math.PI * 2);
-                g.clip();
-                if (UI.moonImg && UI.moonImg.complete && UI.moonImg.naturalWidth) g.drawImage(UI.moonImg, cx - r, cy - r, 2 * r, 2 * r);
-                else { g.fillStyle = '#d8d8d0'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); }
-                // shadow over the unlit part: the dark limb plus the terminator (a half ellipse)
-                var waxing = age < C.SYNODIC / 2;                        // waxing: lit on the right
-                var k = Math.cos(2 * Math.PI * age / C.SYNODIC);         // 1 new moon, -1 full moon
-                var sgn = waxing ? 1 : -1;
-                g.fillStyle = 'rgba(0,0,0,0.86)';
-                g.beginPath();
-                g.moveTo(cx, cy - r);
-                g.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, waxing);     // along the dark limb, top -> bottom
-                for (var i = 0; i <= 40; i++) {                          // terminator, bottom -> top
-                    var a = Math.PI / 2 - Math.PI * i / 40;
-                    g.lineTo(cx + Math.cos(a) * r * k * sgn, cy + Math.sin(a) * r);
-                }
-                g.closePath();
-                g.fill();
-                g.restore();
-            };
-            if (!UI.moonImg) {
-                UI.moonImg = new Image();
-                UI.moonImg.onload = draw;
-                UI.moonImg.src = 'img/moon_tex.jpg';
-            }
+            var draw = function () { UI.drawMoon(cv, age, Store.get('moon_glow') / 100); };
+            UI.loadMoonImg(draw);
             draw();
             var h = C.gregToHijri(new Date(), App.hijriAdj());
             $('moonTxt').textContent = C.moonPhaseName(age) + ' • ' + h[2] + ' ' + D.HIJRI_MONTHS[h[1] - 1];
@@ -199,30 +205,137 @@
             el.innerHTML = '<span class="n">' + esc(prayerName(u.idx, u.at)) + '</span><span class="a">بعد</span><span class="t">' + tm + '</span>';
         },
 
-        /** Built-in prayer board (when the Mawaqit page cannot be shown). */
-        board: function (p) {
+        // ---------------------------------------------------------------- the prayer board (main screen)
+        b: null,
+        boardBuild: function () {
             var el = $('board');
-            var d = new Date();
-            var t = p && p.times, html = '';
-            html += '<div class="b-name">' + esc(p && p.name || 'Mawaqit Home') + '</div>';
-            html += '<div class="b-clock">' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()) + '<small>:' + C.pad2(d.getSeconds()) + '</small></div>';
-            html += '<div class="b-date">' + esc(gregText()) + '  •  ' + esc(hijriText(App.hijriAdj())) + '</div>';
-            if (t) {
-                var u = C.upcoming(t, 31);
-                html += '<div class="b-row">';
-                for (var i = 0; i < 5; i++) {
-                    var iq = p.iqama && p.iqama[i] >= 0 ? p.iqama[i] : -1;
-                    html += '<div class="b-p' + (u && u.idx === i ? ' next' : '') + '"><div class="n">' + esc(prayerName(i)) + '</div><div class="t">'
-                        + C.hm(t[i]) + '</div><div class="i">' + (iq >= 0 ? C.hm(iq) : '&nbsp;') + '</div></div>';
-                }
-                html += '</div>';
-                var ex = [];
-                if (p.shuruq >= 0) ex.push('الشروق ' + C.hm(p.shuruq));
-                if (p.jumua >= 0) ex.push('الجمعة ' + C.hm(p.jumua));
-                if (ex.length) html += '<div class="b-extra">' + esc(ex.join('   •   ')) + '</div>';
-                if (u) html += '<div class="b-next">' + esc(prayerName(u.idx, u.at)) + ' بعد ' + C.remaining(u.at, false) + '</div>';
-            } else html += '<div class="b-extra">بانتظار أوقات الصلاة…</div>';
-            el.innerHTML = html;
+            var stars = '';
+            for (var i = 0; i < 70; i++) {
+                var x = (i * 137.5) % 100, y = (i * 61.8 + (i % 7) * 9) % 62;    // spread without randomness
+                stars += '<i style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%;-webkit-animation-delay:' + (i % 9) * 0.7
+                    + 's;animation-delay:' + (i % 9) * 0.7 + 's;' + (i % 5 === 0 ? 'width:4px;height:4px;' : '') + '"></i>';
+            }
+            var cards = '';
+            var keys = [['p0', 'الفجر'], ['sh', 'الشروق'], ['p1', 'الظهر'], ['p2', 'العصر'], ['p3', 'المغرب'], ['p4', 'العشاء']];
+            keys.forEach(function (k) {
+                cards += '<div class="b-p" id="b_' + k[0] + '"><div class="n">' + k[1] + '</div><div class="t">--:--</div><div class="i"></div></div>';
+            });
+            el.innerHTML = '<div id="sky"><div class="sky-l" id="skyA"></div><div class="sky-l" id="skyB"></div>'
+                + '<div class="glow g1"></div><div class="glow g2"></div><div id="stars">' + stars + '</div><div class="pattern"></div></div>'
+                + '<div class="b-head"><div class="b-name" id="bName"></div><div class="b-sub" id="bSub"></div></div>'
+                + '<div class="b-center"><div class="b-clock"><span id="bHM"></span><small id="bS"></small></div>'
+                + '<div class="b-date" id="bDate"></div>'
+                + '<div class="b-hijri"><canvas id="bMoon" width="96" height="96"></canvas><span id="bHijri"></span></div></div>'
+                + '<div class="b-next" id="bNext"><div class="b-nl">الصلاة القادمة</div><div class="b-nn" id="bNN"></div>'
+                + '<div class="b-nt" id="bNT"></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div>'
+                + '<div class="b-ticker" id="bTick"></div>'
+                + '<div class="b-row" id="bRow">' + cards + '</div>';
+            UI.b = {phase: '', sky: 0, tick: 0, tickAt: 0, moonKey: '', day: -1};
+        },
+
+        SKY: {
+            night: 'radial-gradient(ellipse at 70% 10%, #1c2a63 0%, #0a1233 45%, #03061a 100%)',
+            dawn: 'linear-gradient(to bottom, #1d1b4a 0%, #5a3f78 55%, #c27a7f 100%)',
+            morning: 'linear-gradient(to bottom, #0f4c6e 0%, #2b86a0 60%, #8fd0d6 100%)',
+            day: 'linear-gradient(to bottom, #0b5a54 0%, #13826e 60%, #5cb89a 100%)',
+            golden: 'linear-gradient(to bottom, #4a3110 0%, #94601e 60%, #e0a24a 100%)',
+            sunset: 'linear-gradient(to bottom, #2c1240 0%, #8c2f45 55%, #ef8a4c 100%)'
+        },
+
+        setSky: function (ph) {
+            var B = UI.b;
+            if (B.phase === ph) return;
+            var first = !B.phase;
+            B.phase = ph;
+            document.body.setAttribute('data-sky', ph);
+            var top = B.sky ? $('skyA') : $('skyB'), bot = B.sky ? $('skyB') : $('skyA');
+            top.style.background = UI.SKY[ph];
+            if (first) { top.style.transition = 'none'; }
+            top.style.opacity = 1;
+            bot.style.opacity = 0;
+            if (first) setTimeout(function () { top.style.transition = ''; }, 50);
+            B.sky = 1 - B.sky;
+        },
+
+        board: function (p) {
+            if (!UI.b) UI.boardBuild();
+            var B = UI.b, d = new Date(), now = d.getTime(), t = p && p.times;
+            var m = d.getHours() * 60 + d.getMinutes();
+            UI.setSky(C.skyPhase(t, p ? p.shuruq : -1, m));
+            $('bHM').textContent = C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes());
+            $('bS').textContent = C.pad2(d.getSeconds());
+            if (B.day !== d.getDate() || !B.dateSet) {
+                B.day = d.getDate();
+                B.dateSet = true;
+                $('bDate').textContent = gregText();
+                $('bName').textContent = p && p.name ? p.name : 'Mawaqit Home';
+                $('bSub').textContent = p && p.jumua >= 0 ? 'الجمعة ' + C.hm(p.jumua) : '';
+            }
+            $('bHijri').textContent = hijriText(App.hijriAdj());
+            var age = C.moonAge(now), mk = age.toFixed(1);
+            if (mk !== B.moonKey) {
+                B.moonKey = mk;
+                var cv = $('bMoon');
+                var draw = function () { UI.drawMoon(cv, age, 0); };
+                UI.loadMoonImg(draw);
+                draw();
+            }
+            if (!t) {
+                $('bNN').textContent = '…';
+                $('bNT').textContent = 'بانتظار أوقات الصلاة';
+                return;
+            }
+            if (p !== B.p) {                                          // new data: names and times on the cards
+                B.p = p;
+                B.dateSet = false;
+                var set = function (id, name, tm, iq) {
+                    var c = $('b_' + id);
+                    c.children[0].textContent = name;
+                    c.children[1].textContent = tm >= 0 ? C.hm(tm) : '--:--';
+                    c.children[2].textContent = iq >= 0 ? 'الإقامة ' + C.hm(iq) : '';
+                };
+                var fri = d.getDay() === 5;
+                set('p0', 'الفجر', t[0], p.iqama[0]);
+                set('sh', 'الشروق', p.shuruq, -1);
+                set('p1', fri ? 'الجمعة' : 'الظهر', fri && p.jumua >= 0 ? p.jumua : t[1], fri ? -1 : p.iqama[1]);
+                set('p2', 'العصر', t[2], p.iqama[2]);
+                set('p3', 'المغرب', t[3], p.iqama[3]);
+                set('p4', 'العشاء', t[4], p.iqama[4]);
+                UI.show($('b_sh'), p.shuruq >= 0);
+            }
+            var sp = C.prayerSpan(t, now);
+            var ids = ['p0', 'p1', 'p2', 'p3', 'p4'];
+            for (var i = 0; i < 5; i++) {
+                var c = $('b_' + ids[i]);
+                var past = t[i] <= m && !(sp && sp.idx === i);
+                c.className = 'b-p' + (sp && sp.idx === i ? ' next' : past ? ' past' : '');
+            }
+            $('b_sh').className = 'b-p sh' + (p.shuruq >= 0 && p.shuruq <= m ? ' past' : '');
+            if (sp) {
+                $('bNN').textContent = prayerName(sp.idx, sp.at) + '  ' + C.hm(t[sp.idx]);
+                var rem = sp.at - now, s = Math.ceil(rem / 1000);
+                $('bNT').textContent = 'بعد ' + C.pad2(Math.floor(s / 3600)) + ':' + C.pad2(Math.floor(s / 60) % 60) + ':' + C.pad2(s % 60);
+                $('bFill').style.width = (sp.frac * 100).toFixed(2) + '%';
+                $('bNext').className = 'b-next' + (rem < 10 * 60000 ? ' soon' : '');
+            }
+            // ticker: countdowns and occasions, one at a time
+            if (now - B.tickAt > 8000) {
+                B.tickAt = now;
+                var rows = Store.get('cd_on') ? UI.cdRows(t) : [];
+                var el = $('bTick');
+                if (!rows.length) { el.className = 'b-ticker'; el.textContent = ''; return; }
+                B.tick = (B.tick + 1) % rows.length;
+                B.rowIdx = B.tick;
+                el.className = 'b-ticker';
+                setTimeout(function () {
+                    var r = UI.cdRows(t)[B.rowIdx] || rows[0];
+                    el.innerHTML = '<b>' + esc(r[0]) + '</b>  ' + esc(r[1].replace('\n', '  '));
+                    el.className = 'b-ticker on';
+                }, 450);
+            } else if (B.rowIdx !== undefined && $('bTick').className === 'b-ticker on') {
+                var rr = UI.cdRows(t)[B.rowIdx];
+                if (rr) $('bTick').innerHTML = '<b>' + esc(rr[0]) + '</b>  ' + esc(rr[1].replace('\n', '  '));
+            }
         },
 
         bubbleTimer: 0,
@@ -251,6 +364,8 @@
                 UI.POS.forEach(function (p) { el.classList.remove(p[0]); });
                 el.classList.add(want);
             });
+            var own = Store.get('bg_mode') !== 'live';
+            document.body.classList[own ? 'add' : 'remove']('own');
             var s = Math.max(60, Math.min(160, Store.get('ui_size'))) / 100;
             ['clock', 'weather', 'cd', 'moon', 'pre'].forEach(function (id) { $(id).style.zoom = s; });
         }
