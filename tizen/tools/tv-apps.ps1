@@ -13,11 +13,13 @@
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50          # list only
 #   powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50 -Apply   # remove tv-remove.txt
+#   add -Yes to skip the YES question (piping "YES" into powershell -File does not answer it)
 param(
   [Parameter(Mandatory = $true)][string]$TvIp,
   [string]$Sdb = "C:\tizen-studio\tools\sdb.exe",
   [string]$RemoveFile = "tv-remove.txt",
-  [switch]$Apply
+  [switch]$Apply,
+  [switch]$Yes               # skip the YES question (for unattended runs)
 )
 $ErrorActionPreference = "Continue"   # sdb writes progress to stderr
 
@@ -86,8 +88,10 @@ if (-not $todo) { Write-Host "Nothing to remove."; return }
 Write-Host ""
 Write-Host "Will remove:"
 foreach ($t in $todo) { $n = ($before.Apps | Where-Object { $_.PkgId -eq $t } | Select-Object -First 1).Name; Write-Host "  $t  $n" }
-$ans = Read-Host "Remove these apps and their data from the TV? Type YES to continue"
-if ($ans -ne "YES") { Write-Host "Cancelled."; return }
+if (-not $Yes) {
+  $ans = Read-Host "Remove these apps and their data from the TV? Type YES to continue"
+  if ($ans -ne "YES") { Write-Host "Cancelled."; return }
+}
 
 foreach ($t in $todo) {
   $res = (& $Sdb -s $dev uninstall $t 2>&1 | ForEach-Object { "$_" }) -join "`n"
