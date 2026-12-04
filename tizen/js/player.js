@@ -84,6 +84,7 @@
             P.idx = idx; P.test = !!test; P.at = Date.now();
             P.ret = App.shouldReturn();
             App.wake(true);
+            TV.volumeBoost(Store.get('tv_min_vol'));
             var pick = '';
             if (idx === 1 && new Date().getDay() === 5) pick = Store.get('adhan_fri_url');
             if (!pick && idx === 0) pick = Store.get('adhan_fajr_url');
@@ -152,6 +153,7 @@
             UI.show($('ann'), false);
             P.mode = null;
             clearTimers();
+            TV.volumeRestore();
             if (P.iqama()) return;
             P.finish(P.ret);
         },
@@ -240,7 +242,7 @@
             if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann' || P.mode === 'iqama') return;
             if (P.mode) P.stop(false);
             var s = Math.max(1, Math.min(114, item.s || 1));
-            var rec = item.r || Store.get('q_reciter');
+            var rec = D.reciter(item.r || Store.get('q_reciter'));
             P.mode = 'quran';
             P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test};
@@ -327,6 +329,12 @@
                 Log.info(q.kind.toUpperCase(), 'audio error ' + u);
                 later(P.qNext, 4000);                         // the text stays a moment, then the next one
             };
+            // Tizen's player sometimes neither plays nor reports an error for a missing file: treat 12 s of silence as an error
+            var started = false, err = aMain.onerror;
+            aMain.onplaying = function () { started = true; };
+            later(function () {
+                if (P.q === q && !started && !q.paused && aMain.onerror === err) { Log.info('QURAN', 'no sound after 12 s'); err(); }
+            }, 12000);
             aMain.src = u;
             if (!q.paused) { var pr = aMain.play(); if (pr && pr.catch) pr.catch(function (e) { Log.err('PLAY', e); }); }
         },
@@ -378,6 +386,7 @@
             ['ann', 'dua', 'iq', 'player'].forEach(function (id) { UI.show($(id), false); });
             P.mode = null;
             P.q = null;
+            TV.volumeRestore();
             if (m) Log.info('PLAYER', 'stop ' + m + (natural ? ' (done)' : ''));
             if (m && natural) P.finish(P.ret);
         },

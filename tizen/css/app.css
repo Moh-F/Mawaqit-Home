@@ -177,22 +177,59 @@ body.own #weather { background: rgba(0, 0, 0, .25); border-color: rgba(255, 255,
 #plInfo { font-size: 26px; opacity: .8; text-align: center; margin-top: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- menu (settings) */
-#menu { position: absolute; z-index: 80; top: 60px; bottom: 60px; right: 60px; width: 980px; background: #06120d;
-    border: 2px solid rgba(244, 201, 93, .6); border-radius: 30px; padding: 26px 0 16px; display: flex; flex-direction: column;
-    box-shadow: 0 10px 80px rgba(0, 0, 0, .8); }
-#menuTitle { font-size: 38px; font-weight: 700; color: #F4C95D; padding: 0 40px 14px; border-bottom: 1px solid rgba(255, 255, 255, .15); }
-#menuList { flex: 1; overflow: hidden; padding: 10px 20px; position: relative; }
-.mi { font-size: 30px; padding: 16px 24px; border-radius: 18px; margin: 4px 0; display: flex; justify-content: space-between;
-    border: 2px solid transparent; }
-.mi > span:first-child { margin-left: 20px; }
-.mi .v { color: #F4C95D; white-space: nowrap; direction: rtl; }
-.mi.sel { background: rgba(244, 201, 93, .22); border-color: #F4C95D; }
-.mi.dis { opacity: .5; }
-.mi.info { font-size: 25px; opacity: .9; white-space: pre-wrap; display: block; direction: rtl; }
+/* a calm glass panel on the right (RTL start): breadcrumb + title, rows with icon / subtitle / value or switch, key chips */
+#menu { position: absolute; z-index: 80; top: 36px; bottom: 36px; right: 36px; width: 1000px; border-radius: 34px; overflow: hidden;
+    background: #0a1712; background: linear-gradient(160deg, rgba(16, 38, 29, .98) 0%, rgba(6, 16, 12, .985) 60%);
+    border: 1px solid rgba(255, 255, 255, .10); box-shadow: 0 30px 90px rgba(0, 0, 0, .75), 0 0 0 4000px rgba(0, 0, 0, .35);
+    display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+    -webkit-animation: menuIn .22s ease-out; animation: menuIn .22s ease-out; }
+@-webkit-keyframes menuIn { from { opacity: 0; -webkit-transform: translateX(30px); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes menuIn { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+#menuHead { padding: 30px 48px 20px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+#menuCrumb { font-size: 21px; color: rgba(255, 255, 255, .5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 26px; }
+#menuTitle { font-size: 40px; font-weight: 700; color: #fff; margin-top: 2px; }
+#menuTitle:after { content: ''; display: block; width: 56px; height: 4px; border-radius: 3px; background: #F4C95D; margin-top: 12px; }
+#menuBody { position: relative; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-height: 0; }
+#menuList { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; padding: 14px 28px 20px 36px; }
+#menuScroll { position: absolute; left: 14px; top: 18px; bottom: 18px; width: 5px; border-radius: 4px; background: rgba(255, 255, 255, .08); display: none; }
+#menuScrollFill { position: absolute; left: 0; right: 0; border-radius: 4px; background: rgba(244, 201, 93, .7); }
+
+.msec { font-size: 21px; font-weight: 700; color: #F4C95D; opacity: .85; padding: 22px 24px 8px; letter-spacing: .5px; }
+.msec:first-child { padding-top: 6px; }
+.mi { position: relative; font-size: 29px; min-height: 76px; padding: 12px 24px; border-radius: 18px; margin: 3px 0;
+    display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    background: rgba(255, 255, 255, .035); border: 2px solid transparent; -webkit-transition: background .12s, border-color .12s; transition: background .12s, border-color .12s; }
+.mi.big { min-height: 96px; }
+.mi .mic { width: 58px; height: 58px; border-radius: 16px; margin-left: 20px; background: rgba(244, 201, 93, .12); color: #F4C95D;
+    display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.mi .mic svg { width: 32px; height: 32px; }
+.mi .mt { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; }
+.mi .ml { display: block; line-height: 1.3; }
+.mi .ms { display: block; font-size: 21px; color: rgba(255, 255, 255, .55); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mi .v { color: #F4C95D; white-space: nowrap; direction: rtl; margin-right: 20px; font-size: 27px; max-width: 430px; overflow: hidden; text-overflow: ellipsis; }
+.mi .v.lr:before { content: '\25C2  '; opacity: 0; } .mi .v.lr:after { content: '  \25B8'; opacity: 0; }
+.mi.sel .v.lr:before, .mi.sel .v.lr:after { opacity: .7; }
+.mi .chev { width: 30px; height: 30px; margin-right: 14px; opacity: .45; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.mi .sw { position: relative; width: 74px; height: 40px; border-radius: 22px; background: rgba(255, 255, 255, .18); margin-right: 20px;
+    -webkit-flex-shrink: 0; flex-shrink: 0; -webkit-transition: background .15s; transition: background .15s; }
+.mi .sw i { position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; border-radius: 50%; background: #fff;
+    -webkit-transition: right .15s; transition: right .15s; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
+.mi .sw.on { background: #2FA36B; } .mi .sw.on i { right: 39px; }
+.mi.sel { background: rgba(244, 201, 93, .16); border-color: #F4C95D; }
+.mi.sel .chev { opacity: 1; color: #F4C95D; }
+.mi.sel .mic { background: #F4C95D; color: #0a1712; }
+.mi.dis { opacity: .45; }
+.mi.danger .ml { color: #ff8f7a; }
+.mi.info { font-size: 25px; line-height: 1.55; opacity: .9; white-space: pre-wrap; display: block; direction: rtl; background: transparent; min-height: 0; padding: 8px 24px; }
 .mi.mono { font-family: monospace; font-size: 20px; direction: ltr; text-align: left; white-space: pre-wrap; display: block; }
-.mi input { font: inherit; font-size: 30px; width: 100%; padding: 10px 16px; border-radius: 12px; border: 2px solid #F4C95D;
+.mi input { font: inherit; font-size: 30px; width: 100%; padding: 12px 18px; border-radius: 14px; border: 2px solid #F4C95D;
     background: #000; color: #fff; direction: ltr; }
-#menuHint { font-size: 21px; opacity: .65; padding: 10px 40px 0; border-top: 1px solid rgba(255, 255, 255, .12); }
+#menuHint { padding: 16px 40px 20px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 20px; color: rgba(255, 255, 255, .7);
+    background: rgba(0, 0, 0, .18); line-height: 2; }
+#menuHint .hk { display: inline-block; margin-left: 26px; white-space: nowrap; }
+#menuHint .hk b { display: inline-block; min-width: 36px; padding: 0 10px; margin-left: 8px; border-radius: 8px; text-align: center;
+    background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; line-height: 32px; }
 
 #bubble { position: absolute; z-index: 90; left: 50%; bottom: 190px; transform: translateX(-50%); max-width: 1500px;
     background: rgba(8, 21, 16, .95); border: 2px solid #F4C95D; border-radius: 40px; padding: 18px 40px; font-size: 32px;
