@@ -31,6 +31,7 @@
         pre_on: true, pre_min: 10, pre_secs: true, pre_mask: 31,
         w_on: true, w_city: '', w_lat: null, w_lon: null,
         clock_on: true,
+        dev_name: true,             // small "current device" label at the top centre (same key as Android)
         cd_on: true, cd_ramadan: true, cd_fitr: true, cd_adha: true, cd_fajr: true, cd_maghrib: true, cd_pray_ramadan: true,
         cd_events: [],
         occ_rows: true, occ_rem: true, occ_win: 10, occ_monthu: false,
@@ -132,6 +133,7 @@
 
     // ---------------------------------------------------------------- Tizen / Samsung helpers (no-ops in a browser)
     var hasTizen = typeof root.tizen !== 'undefined';
+    var devName = '';
     var TV = {
         tizen: hasTizen,
         appId: function () {
@@ -196,6 +198,15 @@
         },
         launch: function (id) {
             try { tizen.application.launch(id, null, function (e) { Log.err('APPS', e); }); } catch (e) { Log.err('APPS', e); }
+        },
+        // Samsung does not let apps read the name given to the TV, so show make + model, e.g. "Samsung UE55TU7000"
+        deviceName: function () {
+            if (devName) return devName;
+            var m = '';
+            try { m = webapis.productinfo.getRealModel() || ''; } catch (e) { /* not a Samsung TV */ }
+            if (!m) { try { m = webapis.productinfo.getModel() || ''; } catch (e) { /* not a Samsung TV */ } }
+            devName = m ? 'Samsung ' + m : (TV.tizen ? 'Samsung Smart TV' : 'Browser');
+            return devName;
         },
         model: function () {
             try { return webapis.productinfo.getRealModel() + ' / ' + webapis.productinfo.getFirmware(); } catch (e) { return navigator.userAgent; }
