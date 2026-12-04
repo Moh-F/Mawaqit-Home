@@ -267,7 +267,7 @@ var MHData = {
    "أبو بكر الشاطري"
   ],
   [
-   "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaab",
+   "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaab.net",
    "أحمد بن علي العجمي"
   ],
   [
@@ -298,9 +298,12 @@ MHData.REPO_RAW = 'https://raw.githubusercontent.com/Moh-F/Mawaqit-Home/main/aud
 /* sounds shipped inside the .wgt (work offline); the rest stream from the repository */
 MHData.BUNDLED = {'Makkah.mp3': 1, 'Madinah_1.mp3': 1, 'Umm_Al_Quwain_Fajr.mp3': 1, 'Dua_Afasy.mp3': 1};
 MHData.RECITER_ALT = {
-    'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaab': ['Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaab.net', 'Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com'],
+    'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaab.net': ['Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com'],
     'MaherAlMuaiqly128kbps': ['Maher_AlMuaiqly_64kbps']
 };
+/* reciter keys saved by older versions -> the everyayah folder that exists */
+MHData.RECITER_ALIAS = {'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaab': 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaab.net'};
+MHData.reciter = function (k) { return (k && MHData.RECITER_ALIAS[k]) || k; };
 /* key, countdown label, hijri month, day, reminder the evening before */
 MHData.OCC = [
     ['dhul10', 'باقي على العشر من ذي الحجة', 12, 1, 'غداً أول أيام العشر من ذي الحجة — أفضل أيام الدنيا'],

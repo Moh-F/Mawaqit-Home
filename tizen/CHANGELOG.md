@@ -1,5 +1,15 @@
 # Mawaqit Home for Samsung TV
 
+## 1.3.0
+- Settings redesigned: grouped sections, icons, a one-line summary under each entry, on/off switches, a breadcrumb, key hints, a scroll bar.
+- Scheduled Quran at a fixed hour: the time can now be set and saved (new time picker: left/right or type 2130 for 21:30). Unsaved edits are dropped by "back without saving".
+- Reciter Ahmed al-Ajamy plays again (correct everyayah folder; a reading that stays silent for 12 s moves on to the next source).
+- New "TV & remote" section: Back keeps the app on screen (it stays the TV's last app); TV volume and mute; optional minimum TV volume for the adhan, restored afterwards. Volume and mute keys always reach the TV, also inside menus.
+- إعادة تصميم الإعدادات: أقسام واضحة وأيقونات وسطر ملخّص تحت كل خيار ومفاتيح تشغيل/إيقاف ومسار القائمة وتلميحات الأزرار.
+- القراءة المجدولة بساعة محددة: أصبح ضبط الوقت وحفظه يعمل (منتقي وقت جديد: يمين/يسار أو اكتب 2130 لـ 21:30).
+- القارئ أحمد العجمي يعمل من جديد.
+- قسم جديد «التلفاز والريموت»: زر الرجوع لا يغلق التطبيق فيبقى «آخر تطبيق»، صوت التلفاز والكتم، وحد أدنى لصوت التلفاز وقت الأذان يعود بعده كما كان. أزرار الصوت تعمل دائماً حتى داخل القوائم.
+
 ## 1.2.0
 - Current device: a small, quiet label at the top centre with the TV's make and model (Samsung does not let apps read the TV's own name). On by default; Settings > Page and display > "Device name at the top" hides it. It fades with the icons when the screen saver starts.
 - الجهاز الحالي: شارة صغيرة هادئة بأعلى منتصف الشاشة فيها نوع التلفاز وموديله (سامسونغ لا تسمح للتطبيقات بقراءة اسم التلفاز). مفعّلة افتراضياً، وتُخفى من الإعدادات > الصفحة والعرض > «اسم الجهاز بأعلى الشاشة». تختفي مع الأيقونات عند بدء حافظ الشاشة.

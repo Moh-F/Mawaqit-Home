@@ -79,6 +79,49 @@ server.listen(0, async function () {
     await shot('04-adhan-settings');
     await key(10009); await key(10009);
 
+    // scheduled Quran reading at a fixed hour: the time can be changed and is saved
+    var selText = function () { return page.evaluate(function () { var e = document.querySelector('#menuList .mi.sel .ml'); return e ? e.textContent : ''; }); };
+    var goRow = async function (t) {
+        for (var g = 0; g < 40; g++) { if ((await selText()) === t) return true; await key(40); }
+        return false;
+    };
+    await page.evaluate(function () { Store.set('quran_items', []); });
+    await key(403);
+    await goRow('القرآن الكريم'); await key(13);
+    await shot('04b-quran-settings');
+    await goRow('+ إضافة قراءة مجدولة'); await key(13);
+    await goRow('نوع التوقيت'); await key(13);
+    await goRow('ساعة محددة'); await key(13);
+    check(await goRow('الساعة'), 'fixed-hour row shown');
+    await shot('04c-new-reading');
+    await key(13);                                              // time picker
+    for (var dg of [0, 6, 4, 5]) await key(48 + dg);            // 06:45
+    await shot('04d-time-picker');
+    await key(13);
+    var shown = await page.evaluate(function () { return document.getElementById('menuList').textContent; });
+    check(shown.indexOf('06:45') >= 0, 'time picker sets 06:45');
+    await goRow('حفظ'); await key(13);
+    var items = await page.evaluate(function () { return Store.get('quran_items'); });
+    check(items.length === 1 && items[0].t === 'fix' && items[0].h === 405, 'scheduled reading saved at 06:45 (' + JSON.stringify(items) + ')');
+    await shot('04e-quran-saved');
+    // reopen it: the time is still there, and "back without saving" keeps the saved one
+    await goRow('سورة الكهف'); await key(13);
+    await goRow('الساعة'); await key(39); await key(39);       // +10 min, not saved
+    await goRow('رجوع بدون حفظ'); await key(13);
+    items = await page.evaluate(function () { return Store.get('quran_items'); });
+    check(items[0].h === 405, 'unsaved edits are dropped');
+    await key(403);
+
+    // TV section + Back stays
+    await key(403);
+    await goRow('التلفاز والريموت');
+    await shot('04f-settings-bottom');
+    await key(13);
+    await shot('04g-tv-settings');
+    await key(403);
+    await key(10009);
+    check(await page.evaluate(function () { return !!document.getElementById('bubble') && !document.getElementById('bubble').classList.contains('hidden'); }), 'Back keeps the app open and explains why');
+
     // built-in board
     await page.evaluate(function () { Store.set('bg_mode', 'own'); });
     await key(406);
