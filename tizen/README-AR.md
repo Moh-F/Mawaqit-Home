@@ -107,6 +107,18 @@ $sdb = "C:\tizen-studio\tools\sdb.exe"
 3. الأحمر ← **فحص أوقات الصلاة والتنبيهات**: يجب أن يظهر المصدر «صفحة Mawaqit (confData)».
 4. الأحمر ← **الأذان والدعاء** ← «تجربة أذان الظهر».
 
+### يفتح تلقائياً عند تشغيل التلفزيون
+سامسونغ لا تسمح باختيار تطبيق معيّن للإقلاع على التلفزيونات المنزلية، لكن هذا يوصل لنفس النتيجة:
+1. الإعدادات ← خيارات شاشة البدء (2022 وأحدث) أو عام ← الميزات الذكية (2017–2021): أطفئ «Autorun Samsung TV Plus» و«Start with Smart Hub Home»، وشغّل «Autorun Last App» إن وُجد.
+2. أطفئ التلفزيون وMawaqit Home مفتوح. يعود إليه عند التشغيل التالي.
+
+### قائمة التطبيقات على التلفزيون (sdb)
+```powershell
+powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50                 # قائمة فقط ← tv-apps.txt
+powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50 -Uninstall <appId>  # يطلب تأكيد YES
+```
+تطبيقات المصنع (Netflix، TV Plus…) لا تُحذف بهذه الطريقة، التلفزيون يرفض. أخفها من الشاشة الرئيسية وامسح بياناتها من الدعم ← العناية بالجهاز ← إدارة التخزين.
+
 ## الاختبارات (للمطوّر)
 ```bash
 node tizen-test/core.test.js      # منطق الأوقات والهجري والقمر والجدولة
