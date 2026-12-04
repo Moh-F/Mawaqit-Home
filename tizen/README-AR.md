@@ -112,12 +112,16 @@ $sdb = "C:\tizen-studio\tools\sdb.exe"
 1. الإعدادات ← خيارات شاشة البدء (2022 وأحدث) أو عام ← الميزات الذكية (2017–2021): أطفئ «Autorun Samsung TV Plus» و«Start with Smart Hub Home»، وشغّل «Autorun Last App» إن وُجد.
 2. أطفئ التلفزيون وMawaqit Home مفتوح. يعود إليه عند التشغيل التالي.
 
-### قائمة التطبيقات على التلفزيون (sdb)
+### حذف تطبيقات المصنع (زر الحذف رمادي) عبر sdb
 ```powershell
-powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50                 # قائمة فقط ← tv-apps.txt
-powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50 -Uninstall <appId>  # يطلب تأكيد YES
+powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50          # قائمة فقط، لا يغيّر شيئاً
+# اكتب معرّفات (PkgId) التطبيقات المراد حذفها في tv-remove.txt (انظر tv-remove.example.txt)
+powershell -ExecutionPolicy Bypass -File tizen\tools\tv-apps.ps1 -TvIp 192.168.1.50 -Apply   # يحذف ما في الملف فقط بعد YES
 ```
-تطبيقات المصنع (Netflix، TV Plus…) لا تُحذف بهذه الطريقة، التلفزيون يرفض. أخفها من الشاشة الرئيسية وامسح بياناتها من الدعم ← العناية بالجهاز ← إدارة التخزين.
+- يحذف فقط ما تكتبه في `tv-remove.txt`؛ تطبيقاتك لا تُلمس إلا إذا كتبتها أنت.
+- يرفض حزم النظام (`org.tizen.*`، `com.samsung.*`، خدمات سامسونغ) وMawaqit Home وFA IPTV.
+- يتحقق بعد الحذف بقائمة جديدة: بعض الحزم قد يرفضها التلفزيون.
+- الرجوع: نزّل التطبيق من المتجر، أو «إعادة ضبط Smart Hub» (ترجع كل تطبيقات المصنع وتحذف تطبيقاتك).
 
 ## الاختبارات (للمطوّر)
 ```bash

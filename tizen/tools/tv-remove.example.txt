@@ -1,0 +1,10 @@
+# Copy to tv-remove.txt next to where you run tv-apps.ps1, then keep only the apps you want removed.
+# One PkgId per line (first column of the tv-apps.ps1 list). Lines starting with # are ignored.
+# Only apps whose Delete button is greyed out on the TV. Apps you installed yourself: delete them on the TV.
+#
+# Examples of ids seen on other Samsung TVs (check they are in YOUR list before using them):
+# OjBS9h5ZF9   # e-Manual
+# MCmYXNxgcu   # Disney+
+# Jz7aUrV2Q4   # Twitch
+# RN1MCdNq8t   # Netflix
+# evKhCgZelL   # Prime Video
