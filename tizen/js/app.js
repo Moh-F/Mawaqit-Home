@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.1.0';
+    var VERSION = '1.2.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -706,6 +706,7 @@
             {label: 'تحديث الصفحة الآن', act: function () { loadPage(); fetchPrayer(); UI.bubble('جاري التحديث…'); }},
             num('إعادة تحميل الصفحة كل', 'reload_h', 1, 24, 1, ' س', back),
             tog('الساعة والتاريخ', 'clock_on', UI.clock),
+            tog('اسم الجهاز بأعلى الشاشة', 'dev_name', UI.devName),
             posItem('clock', 'الساعة'),
             tog('بطاقة الطقس', 'w_on', function () { UI.weather(st.weather); }),
             posItem('weather', 'الطقس'),

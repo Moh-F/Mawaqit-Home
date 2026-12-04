@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.2.0
+- Current device: a small, quiet label at the top centre with the TV's make and model (Samsung does not let apps read the TV's own name). On by default; Settings > Page and display > "Device name at the top" hides it. It fades with the icons when the screen saver starts.
+- الجهاز الحالي: شارة صغيرة هادئة بأعلى منتصف الشاشة فيها نوع التلفاز وموديله (سامسونغ لا تسمح للتطبيقات بقراءة اسم التلفاز). مفعّلة افتراضياً، وتُخفى من الإعدادات > الصفحة والعرض > «اسم الجهاز بأعلى الشاشة». تختفي مع الأيقونات عند بدء حافظ الشاشة.
+
 ## 1.1.0
 - New main screen: the prayer board is the default (mawaqit.net refuses to be shown inside apps). A sky that changes with the prayer time (dawn, morning, day, golden afternoon, sunset, night with stars), slow moving light, a subtle Islamic pattern, a big clock, Gregorian and Hijri date with the real moon, the next prayer with a live countdown and progress bar, six prayer cards with iqama times, and a ticker for Ramadan, Eid and occasions.
 - "Auto-open test": a test adhan 2 minutes later that the TV alarm must bring to the front.
