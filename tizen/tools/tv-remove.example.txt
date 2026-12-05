@@ -1,0 +1,14 @@
+# Copy to tv-remove.txt next to where you run tv-apps.ps1, then keep only the apps you want removed.
+# One PkgId per line (first column of the tv-apps.ps1 list). Lines starting with # are ignored.
+# Only apps whose Delete button is greyed out on the TV. Apps you installed yourself: delete them on the TV.
+# Ids differ between models and regions: always take them from YOUR list.
+#
+# Seen on a 2017 UE50MU6170 (Germany), all removed or removable with sdb uninstall:
+# AGJFlEOkBo   # e-Manual (removed and confirmed on Tizen 3.0)
+# bDDv6kviVw   # Epop-2017UHD (shop demo)
+# Y6A54cEa22   # Apple TV+
+# vbUQClczfR   # Rakuten TV
+# Mo5FtpAjGy   # WOW
+# Kbeo5u275B   # maxdome
+# WzRWFxovpO   # McAfee
+# Do not list: jLU2jKvbyN (PrivacyChoices), w2VwCK465D (Samsung TV Plus privacy settings)
