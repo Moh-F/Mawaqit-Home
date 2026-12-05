@@ -1,0 +1,74 @@
+# CLAUDE.md — Mawaqit Home
+
+> ذاكرة المشروع لـ Claude. اقرأها كاملة قبل أي عمل، وحدّثها في نهاية كل مهمة (انظر «قاعدة التحديث» بالأسفل).
+> آخر تحديث: 2026-12-05 · Android `2.1.76` (رقم البناء من CI) · Samsung TV `tizen 1.3.0`
+> 🗺️ **المرجع الشامل لكل التطبيقات:** `Moh-F/App-Template/docs/PROJECTS_OVERVIEW.md` (المصدر الوحيد). عند أي تغيير في هذا التطبيق (إصدار، ميزة، قرار، مشكلة مفتوحة) حدّث سطره هناك أيضاً بـ PR صغير على App-Template.
+
+## قواعد العمل الثابتة (متفق عليها مع Moh)
+- الرد دائماً بالعربية. الكود و commits و PRs بالإنجليزية، ونصوص الواجهة ar (أساسية) + en + de.
+- لا تطلب ولا تعرض أي مفتاح أو كلمة مرور. ما لا يستطيع Claude فعله (secrets، شهادات Samsung، التثبيت على الأجهزة) → أعطِ Moh أوامر PowerShell جاهزة للنسخ مع شكل النتيجة الصحيحة.
+- لا يوجد Android SDK في بيئة Claude: CI هو المترجم. ادفع، اقرأ سجل CI، أصلح.
+- قل بوضوح ما تم اختباره وما لم يُختبر (مثلاً: «بُني أخضر على CI؛ لم يُجرَّب على جهاز»).
+- كل تغيير عبر PR إلى `main`، ونهاية كل PR قسم `Tested` / `Not tested`.
+- كل تغيير بصري يُضاف كخيار في الإعدادات (يُعدّل من الريموت أو صفحة الجوال بدون بناء جديد).
+
+## ما هو التطبيق
+شاشة رئيسية (Launcher) حيّة لأوقات الصلاة لأجهزة Fire TV / Google TV / شاشات Android:
+صفحة mawaqit.net للمسجد في الخلفية (WebView) + مربعات تطبيقات + ساعة + طقس + أذان + إقامة + أذكار + قرآن + حافظ شاشة.
+ونسخة منفصلة لتلفزيونات Samsung (Tizen) في `tizen/` بلوحة أوقات مرسومة بالكامل.
+
+## التقنية والبنية
+- **Android:** Java (ليس Kotlin، وليس مبنياً من App-Template). `app/src/main/java/com/moh/mawaqithome/`
+  - `MainActivity.java` (ضخم، كل الواجهة والقوائم والإعدادات)، `AdhanReceiver`/`WakeScheduler` (منبّهات دقيقة)، `QuranPlayer`/`QuranSched`،
+    `HomeWatch` (Accessibility لالتقاط زر Home)، `SaverDream` (DreamService)، `MiniAdb`/`AdbShell` (عميل ADB خاص على الجهاز نفسه)،
+    `SleepUtil`/`WakeUtil` (HDMI-CEC + Alexa)، `HaHook` (Home Assistant webhook)، `RemoteSync` (مزامنة الإعدادات عبر GitHub)،
+    `LogCloud` (رفع السجل)، `Stats` (لوحة التحكم المشتركة)، `Redact` (حذف البيانات الحساسة قبل الإرسال)، `Updater`، `PhoneServer` (صفحة الجوال على LAN).
+  - `applicationId com.moh.mawaqithome` · `minSdk 22` · `targetSdk 28` (مقصود: تثبيت جانبي على Fire OS 6).
+  - `versionName = 2.1.<run_number>` و `versionCode = 100 + run` — الرقم يأتي تلقائياً من رقم تشغيل CI.
+- **Samsung TV (Tizen 3.0+, Chromium 47):** `tizen/` تطبيق ويب `.wgt` بـ ES5 فقط (لا `let`/arrow/CSS variables/flex gap).
+  `tizen/js/{app,core,data,menu,player,store,ui}.js`، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
+  اختبارات: `node tizen-test/core.test.js` و `QUICK=1 node tizen-test/e2e.js` (Playwright/Chromium).
+- **صفحات GitHub Pages:** `docs/remote/` (لوحة تحكم عن بُعد للإعدادات)، `docs/logs/` (عارض السجلات).
+- `audio/` مكتبة أذان/دعاء/أذكار مدمجة. `tools/stamp_icon.py` يطبع رقم الإصدار على الأيقونة، `tools/moon_texture.py`.
+
+## البناء والإصدار
+- `build.yml`: كل push إلى `main` (ما عدا `tizen/**`) → APK موقّع → يحذف ويعيد إنشاء release باسم **`latest`** (ملاحظاته فيها `versionCode=N`) والتحديث الداخلي يقرأه.
+  الأسرار: `KEYSTORE_B64`, `KEYSTORE_PASSWORD`. بدونها: compile check فقط. تغيير `CLAUDE.md` وحده لا يبني APK جديداً.
+- `pr-check.yml`: يبني debug لكل PR.
+- `tizen.yml` + `tizen-release.yml`: كل دمج يغيّر `tizen/` ورقم `config.xml` بدون release → يختبر ويوقّع وينشر `tizen-vX.Y.Z` (لا يُعلَّم latest).
+  ⚠️ **حتى 2026-12-04 لم تُضف شهادات Samsung** (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64` + كلمات المرور) فلم يُنشر أي `tizen-v*` بعد. التثبيت: `tizen/tools/install-tv.ps1 -TvIp <ip>`.
+
+## ما تم إنجازه (مختصر زمني)
+- **2026-11-19 → 11-22 (v2.2–2.6):** Launcher حي، CI موقّع، دايلوجات خاصة (إصلاح القص على Fire OS)، عميل ADB خاص بدل dadb، شاشة بداية بتقدم، خلفيات فيديو/صور (Pixabay/Wikimedia/Pexels)، بطاقة طقس مفصلة، ملفات شخصية ونسخ احتياطي، 9 خطوط عربية.
+- **11-24 → 11-25:** أذان بمنبّه دقيق ومكتبة أصوات offline، دعاء بعد الأذان مع تتبع الكلمات، أذان الفجر والجمعة، قرآن مجدول آية آية، بطاقة العدّ التنازلي، مزامنة الإعدادات عبر GitHub + لوحة ويب.
+- **11-26 → 11-27:** شارة ما قبل الأذان، إيقاظ الشاشة، Home watch (Accessibility)، الإقامة (معطّلة افتراضياً)، أذكار الصباح/المساء/النوم بالصوت، مناسبات هجرية، Home Assistant webhook، تعتيم ليلي، العودة للتطبيق السابق بعد الأذان.
+- **11-28 → 11-29:** تلاوة بلا فجوات، سجل أخطاء أونلاين (GitHub) + عارض، تحديث ذاتي على Android 14 عبر `/data/local/tmp`، Alexa route (Virtual Smart Home) قبل كل صلاة، HDMI-CEC، كشف المنصة ووضع تلفاز محلي لكل جهاز (لا يُزامَن).
+- **11-30:** حافظ شاشة DreamService، لوحة التحكم المشتركة (إحصاءات مجهولة + رسالة/تحديث إجباري/حظر)، تقارير الأخطاء + feature flags (#1)، نسخة Samsung Tizen (#2) وإصدارها التلقائي (#3).
+- **12-01:** Tizen 1.1.0 — لوحة صلاة متحركة جديدة كافتراضي (mawaqit.net يرفض العرض داخل iframe على التلفاز)، اختبار الفتح التلقائي (#4).
+- **12-04:** اسم الجهاز الحالي أعلى الشاشة (Android + Tizen 1.2.0, #6)؛ Tizen 1.3.0: إعادة تصميم الإعدادات، وقت القرآن الثابت، إصلاح العجمي، قسم «التلفاز والريموت» (#7).
+
+## قرارات متفق عليها
+- أوقات الصلاة من `confData.times` في صفحة mawaqit، والبديل Aladhan (طريقة Diyanet).
+- لا تعتيم ولا سواد حول الأذان (من 5 د قبل إلى 20 د بعد). تحريك بكسل لحماية OLED.
+- وضع التلفاز (none / HDMI-CEC / Alexa / both) **محلي لكل جهاز ولا يُزامن أبداً**.
+- بعد الأذان/القرآن: العودة للتطبيق السابق الحقيقي، لا لشاشة النظام.
+- الأرقام: أرقام بعرض ثابت (tabular) وفرض LTR داخل النص العربي لمنع انعكاس الأرقام.
+- أخطاء الشبكة (IOException) تبقى في السجل المحلي فقط ولا تُرسل للوحة.
+- Tizen: زر Back يُبقي التطبيق ظاهراً افتراضياً (ليبقى «آخر تطبيق» عند تشغيل التلفاز). أزرار الصوت/القنوات لا تُبتلع أبداً.
+- Tizen لا يمكنه: استبدال Launcher، ADB/CEC، إيقاظ التلفاز، Alexa، قراءة قائمة التطبيقات، التحديث الذاتي (حتى الآن).
+
+## مفتوح / معروف
+- PR #5 مفتوح: سكربت `tizen/tools/tv-apps.ps1` لحذف تطبيقات سامسونغ المثبتة مسبقاً + ملاحظات التشغيل التلقائي (لم يُجرَّب على التلفاز).
+- إضافة شهادات Samsung كأسرار حتى يُنشر `tizen-v*` تلقائياً.
+- Tizen 1.3.0: لم يُجرَّب على التلفاز الحقيقي (API الصوت، بث العجمي).
+- لا يوجد `CHANGELOG.md` لنسخة Android (الإصدار يُرقَّم تلقائياً).
+
+## العلاقة بالتطبيقات الأخرى
+- `Moh-F/mawaqit-sync` (خاص): ملف `sync/settings.json` للإعدادات المشتركة + `logs/<اسم الجهاز>.txt` (السجلات المرفوعة).
+- لوحة التحكم المشتركة في `Moh-F/FA-IPTV/dashboard` (`/v1/ping`, `/v1/report`).
+- `Moh-F/Mawaqit-Alathan` تطبيق أوقات منفصل (Kotlin) بنفس الفكرة لكن مرسوم بالكامل.
+- `Moh-F/Device-Agent` نقل `MiniAdb` من هذا المستودع.
+- الأجهزة: Fire TV Stick 4K (AFTMM, Fire OS 6)، Skyworth UHD Google TV Stick (Android 14)، Galaxy S24+ (SM-S926B)، Samsung UE50MU6170 (2017, Tizen 3.0).
+
+## قاعدة التحديث (إلزامية)
+في نهاية كل مهمة/PR: حدّث «آخر تحديث» والإصدار، أضف سطراً في «ما تم إنجازه»، وانقل أي قرار جديد اتفقنا عليه إلى «قرارات متفق عليها»، وحدّث «مفتوح / معروف». التعديل يكون ضمن نفس الـ PR.

@@ -2,60 +2,134 @@
 (function (root) {
     'use strict';
     var K = {LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, ESC: 27, BS: 8};
+    // TV volume / mute / channel keys: never swallowed, the TV handles them (even while a menu is open)
+    var PASS = {447: 1, 448: 1, 449: 1, 427: 1, 428: 1, 175: 1, 174: 1, 173: 1};
 
-    var cur = null;          // {title, items, sel, back, kind, ...}
+    var cur = null;          // {title, items, sel, back, ...}
     var mem = {};            // last selected row per menu title (so "back" lands where you were)
-    var box, list, title, hint;
+    var trail = [];          // titles of the menus above this one (breadcrumb)
+    var box, list, title, crumb, hint, scr, scrFill;
+
+    // small line icons (inline SVG: old TVs have no colour emoji)
+    var ICONS = {
+        adhan: '<path d="M6 14v-4h3l5-4v12l-5-4H6z"/><path d="M17 8.5a4.5 4.5 0 0 1 0 7M19.5 6a8 8 0 0 1 0 12"/>',
+        iqama: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2.5M9.5 3h5"/>',
+        quran: '<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/>',
+        azkar: '<circle cx="12" cy="5" r="1.8"/><circle cx="17" cy="8" r="1.8"/><circle cx="18" cy="13.5" r="1.8"/><circle cx="7" cy="8" r="1.8"/><circle cx="6" cy="13.5" r="1.8"/><path d="M12 16v5M9.5 21h5"/>',
+        display: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/>',
+        events: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+        saver: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+        weather: '<path d="M7 18h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18z"/>',
+        tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M8 2l4 3 4-3"/>',
+        status: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+        backup: '<path d="M4 7h16v13H4zM3 4h18v3H3zM10 11h4"/>',
+        log: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+        about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+        close: '<path d="M6 6l12 12M18 6L6 18"/>'
+    };
+    function icon(k) {
+        return ICONS[k] ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>' : '';
+    }
+    var CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 
     function init() {
         box = UI.$('menu');
         list = UI.$('menuList');
         title = UI.$('menuTitle');
+        crumb = UI.$('menuCrumb');
         hint = UI.$('menuHint');
+        scr = UI.$('menuScroll');
+        scrFill = UI.$('menuScrollFill');
     }
 
     function val(v) { return typeof v === 'function' ? v() : v; }
+    function selectable(it) { return it && !it.info && !it.section; }
+
+    /** "OK: اختيار   •   رجوع: للخلف" -> key chips */
+    function hintHtml(t) {
+        return String(t).split('•').map(function (p) {
+            p = p.trim();
+            var i = p.indexOf(':');
+            if (i < 0) return '<span class="hk">' + UI.esc(p) + '</span>';
+            return '<span class="hk"><b>' + UI.esc(p.slice(0, i).trim()) + '</b>' + UI.esc(p.slice(i + 1).trim()) + '</span>';
+        }).join('');
+    }
+
+    function row(it, i) {
+        if (it.section) return '<div class="msec">' + UI.esc(val(it.section)) + '</div>';
+        var cls = 'mi' + (i === cur.sel ? ' sel' : '') + (it.info ? ' info' : '') + (it.mono ? ' mono' : '') + (it.dis ? ' dis' : '')
+            + (it.icon ? ' big' : '') + (it.danger ? ' danger' : '');
+        if (it.input !== undefined) {
+            return '<div class="' + cls + '"><input id="menuInput" type="text" value="' + UI.esc(it.input) + '"></div>';
+        }
+        if (it.info) return '<div class="' + cls + '">' + UI.esc(val(it.label)) + '</div>';
+        var h = '<div class="' + cls + '">';
+        if (it.icon) h += '<span class="mic">' + icon(it.icon) + '</span>';
+        var sub = it.sub !== undefined ? val(it.sub) : '';
+        h += '<span class="mt"><span class="ml">' + UI.esc(val(it.label)) + '</span>' + (sub ? '<span class="ms">' + UI.esc(sub) + '</span>' : '') + '</span>';
+        if (it.sw) {
+            h += '<span class="sw' + (val(it.sw) ? ' on' : '') + '"><i></i></span>';
+        } else {
+            var v = it.value !== undefined ? val(it.value) : '';
+            if (v !== '' && v !== null) h += '<span class="v' + (it.lr || cur.adjust ? ' lr' : '') + '">' + UI.esc(v) + '</span>';
+            if (it.go) h += CHEV;
+        }
+        return h + '</div>';
+    }
 
     function render() {
         if (!cur) return;
         title.textContent = cur.title;
+        crumb.textContent = trail.length ? trail.join('  ‹  ') : 'Mawaqit Home';
         mem[cur.title] = cur.sel;
+        var inp = document.getElementById('menuInput');
+        if (inp && cur.items[0] && cur.items[0].input !== undefined) cur.items[0].input = inp.value;    // keep what was typed
         var h = '';
-        cur.items.forEach(function (it, i) {
-            var cls = 'mi' + (i === cur.sel ? ' sel' : '') + (it.info ? ' info' : '') + (it.mono ? ' mono' : '') + (it.dis ? ' dis' : '');
-            if (it.input) {
-                h += '<div class="' + cls + '"><input id="menuInput" type="text" value="' + UI.esc(it.input) + '"></div>';
-                return;
-            }
-            var v = it.value !== undefined ? val(it.value) : '';
-            h += '<div class="' + cls + '"><span>' + UI.esc(val(it.label)) + '</span>' + (v !== '' ? '<span class="v">' + UI.esc(v) + '</span>' : '') + '</div>';
-        });
+        for (var i = 0; i < cur.items.length; i++) h += row(cur.items[i], i);
         list.innerHTML = h;
-        hint.textContent = cur.hint || 'OK: اختيار   •   رجوع: للخلف   •   الأحمر: إغلاق';
+        hint.innerHTML = hintHtml(cur.hint || 'OK: اختيار   •   رجوع: للخلف   •   الأحمر: إغلاق');
         var el = list.children[cur.sel];
-        if (el) {
+        if (el && !cur.scrollOnly) {
             var top = el.offsetTop, bottom = top + el.offsetHeight;
-            if (top < list.scrollTop + 10) list.scrollTop = Math.max(0, top - 10);
-            else if (bottom > list.scrollTop + list.clientHeight - 10) list.scrollTop = bottom - list.clientHeight + 10;
+            if (cur.sel <= firstSelectable(cur.items, 0)) list.scrollTop = 0;
+            else if (top < list.scrollTop + 10) list.scrollTop = Math.max(0, top - 60);
+            else if (bottom > list.scrollTop + list.clientHeight - 10) list.scrollTop = bottom - list.clientHeight + 30;
         }
+        scrollBar();
+    }
+
+    function scrollBar() {
+        var sh = list.scrollHeight, ch = list.clientHeight;
+        if (sh <= ch + 2) { scr.style.display = 'none'; return; }
+        scr.style.display = 'block';
+        var hgt = Math.max(8, ch / sh * 100);
+        scrFill.style.height = hgt + '%';
+        scrFill.style.top = (list.scrollTop / (sh - ch)) * (100 - hgt) + '%';
     }
 
     function firstSelectable(items, s) {
         s = Math.max(0, Math.min(items.length - 1, s || 0));
-        for (var i = s; i < items.length; i++) if (!items[i].info) return i;
+        for (var i = s; i < items.length; i++) if (selectable(items[i])) return i;
+        for (var j = s; j >= 0; j--) if (selectable(items[j])) return j;
         return s;
     }
 
     var Menu = {
         K: K,
+        icon: icon,
         isOpen: function () { return !!cur; },
 
         /**
-         * items: [{label, value?, act?, info?, mono?}]  (label/value may be functions so rows refresh after an action)
+         * items: [{label, sub?, value?, sw?, go?, icon?, act?, lr?, info?, section?, mono?, dis?}]
+         * label/sub/value/sw may be functions so rows refresh after an action.
          */
         open: function (t, items, back, sel, hintText) {
             if (!box) init();
             if (sel === undefined || sel === null) sel = mem[t] || 0;
+            var ti = trail.indexOf(t);
+            if (!cur) trail = [];
+            else if (ti >= 0) trail = trail.slice(0, ti);               // going back up
+            else if (cur.title !== t) trail = trail.concat([cur.title]); // one level deeper
             cur = {title: t, items: items, back: back || Menu.close, sel: firstSelectable(items, sel), hint: hintText};
             UI.show(box, true);
             list.scrollTop = 0;
@@ -67,6 +141,7 @@
 
         close: function () {
             cur = null;
+            trail = [];
             if (box) UI.show(box, false);
             App.onMenu(false);
         },
@@ -74,8 +149,8 @@
         /** Pick one entry; the current one is marked. */
         choice: function (t, labels, selected, onPick, back) {
             Menu.open(t, labels.map(function (l, i) {
-                return {label: (i === selected ? '● ' : '○ ') + l, act: function () { onPick(i); }};
-            }), back, selected);
+                return {label: l, value: i === selected ? '✓' : '', act: function () { onPick(i); }};
+            }), back, selected, 'OK: اختيار   •   رجوع: للخلف');
         },
 
         /** Number with left/right (and digits). */
@@ -83,13 +158,12 @@
             var v = Store.get(key);
             if (typeof v !== 'number') v = min;
             var typed = '';
-            var it = {
-                label: 'القيمة (يسار/يمين للتغيير، أو أرقام الريموت)',
-                value: function () { return '◀  ' + v + (unit || '') + '  ▶'; },
-                act: function () { Store.set(key, v); if (after) after(v); back(); }
-            };
-            Menu.open(t, [it, {label: 'حفظ', act: it.act}, {label: 'إلغاء', act: back}], back, 0,
-                'يمين/يسار: تغيير   •   OK: حفظ   •   رجوع: إلغاء');
+            var save = function () { Store.set(key, v); if (after) after(v); back(); };
+            Menu.open(t, [
+                {label: 'القيمة', sub: 'من ' + min + ' إلى ' + max + (unit || ''), value: function () { return v + (unit || ''); }, act: save},
+                {label: 'حفظ', act: save},
+                {label: 'إلغاء', act: back}
+            ], back, 0, 'يمين/يسار: تغيير   •   الأرقام: كتابة مباشرة   •   OK: حفظ   •   رجوع: إلغاء');
             cur.adjust = function (dir) { v = Math.max(min, Math.min(max, v + dir * (step || 1))); typed = ''; render(); };
             cur.digit = function (d) {
                 typed = (typed + d).slice(-4);
@@ -98,80 +172,122 @@
             };
         },
 
+        /**
+         * Clock time (minutes after midnight) without the on-screen keyboard:
+         * left/right change the hour or the minute row, digits type HHMM directly.
+         */
+        time: function (t, minutes, onOk, back) {
+            var m = ((+minutes || 0) % 1440 + 1440) % 1440, typed = '';
+            var hh = function () { return Math.floor(m / 60); }, mm = function () { return m % 60; };
+            var pad = MHCore.pad2;
+            var save = function () { onOk(m); };
+            Menu.open(t, [
+                {label: 'الوقت', value: function () { return MHCore.hm(m); }, act: save},
+                {label: 'الساعة', value: function () { return pad(hh()); }, act: save,
+                    lr: function (d) { m = ((hh() + d + 24) % 24) * 60 + mm(); typed = ''; render(); }},
+                {label: 'الدقيقة', value: function () { return pad(mm()); }, act: save,
+                    lr: function (d) { m = hh() * 60 + (mm() + d + 60) % 60; typed = ''; render(); }},
+                {label: 'حفظ', act: save},
+                {label: 'إلغاء', act: back}
+            ], back, 1, 'يمين/يسار: تغيير   •   الأرقام: اكتب 2130 لـ 21:30   •   OK: حفظ   •   رجوع: إلغاء');
+            cur.digit = function (d) {
+                typed = (typed + d).slice(-4);
+                var n = parseInt(typed, 10);
+                var h = typed.length <= 2 ? n : Math.floor(n / 100), mi = typed.length <= 2 ? 0 : n % 100;
+                if (h <= 23 && mi <= 59) m = h * 60 + mi;
+                render();
+            };
+            // the first row adjusts in 5-minute steps
+            cur.items[0].lr = function (d) { m = (m + d * 5 + 1440) % 1440; typed = ''; render(); };
+        },
+
         /** Free text through the TV's on-screen keyboard. */
         text: function (t, initial, onOk, back, note) {
-            var items = [{input: initial || ' '}, {label: 'حفظ', act: function () { done(); }}, {label: 'إلغاء', act: back}];
+            var items = [{input: initial || ''}, {label: 'حفظ', act: function () { done(); }}, {label: 'إلغاء', act: back}];
             if (note) items.push({label: note, info: true});
             function done() {
                 var inp = document.getElementById('menuInput');
-                var v = inp ? inp.value.trim() : '';
+                var v = inp ? inp.value.trim() : String(items[0].input || '').trim();
                 if (inp) inp.blur();
                 onOk(v);
             }
             Menu.open(t, items, back, 0, 'OK على الحقل: لوحة المفاتيح   •   الأسفل: حفظ');
-            var inp = document.getElementById('menuInput');
-            if (inp) {
-                inp.value = initial || '';
+            var mine = cur;
+            var wire = function () {
+                var inp = document.getElementById('menuInput');
+                if (!inp || inp._wired) return;
+                inp._wired = true;
+                inp.addEventListener('input', function () { items[0].input = inp.value; });
                 inp.addEventListener('keydown', function (e) {
-                    if (e.keyCode === 65376 || e.keyCode === K.OK) { e.preventDefault(); inp.blur(); }  // IME "Done"
-                    if (e.keyCode === K.DOWN || e.keyCode === 65377) { inp.blur(); cur.sel = 1; render(); }
+                    if (cur !== mine) return;
+                    if (e.keyCode === 65376 || e.keyCode === K.OK) { e.preventDefault(); items[0].input = inp.value; inp.blur(); }  // IME "Done"
+                    if (e.keyCode === K.DOWN || e.keyCode === 65377) { items[0].input = inp.value; inp.blur(); cur.sel = 1; render(); wire(); }
                 });
-            }
+            };
+            wire();
+            cur.after = wire;          // re-attach after every render (the row is rebuilt)
             cur.typing = true;
         },
 
         info: function (t, text, back, mono) {
             Menu.open(t, String(text).split('\n\n').map(function (p) { return {label: p, info: true, mono: !!mono}; })
-                .concat([{label: 'رجوع', act: back || Menu.close}]), back, 0);
+                .concat([{label: 'رجوع', act: back || Menu.close}]), back, 0, 'أعلى/أسفل: تمرير   •   OK أو رجوع: للخلف');
             cur.sel = cur.items.length - 1;
             cur.scrollOnly = true;
             render();
+            list.scrollTop = 0;
+            scrollBar();
         },
 
         key: function (code) {
             if (!cur) return false;
+            if (PASS[code]) return false;                                    // volume, mute, channel: the TV's
             var inp = document.getElementById('menuInput');
             if (inp && document.activeElement === inp) return false;     // the keyboard has it
-            var n = cur.items.length;
+            var n = cur.items.length, before = cur;
             switch (code) {
                 case K.UP:
-                    if (cur.scrollOnly) { list.scrollTop -= 120; return true; }
-                    for (var i = cur.sel - 1; i >= 0; i--) if (!cur.items[i].info) { cur.sel = i; break; }
+                    if (cur.scrollOnly) { list.scrollTop -= 160; scrollBar(); return true; }
+                    for (var i = cur.sel - 1; i >= 0; i--) if (selectable(cur.items[i])) { cur.sel = i; break; }
+                    if (i < 0) for (var w = n - 1; w > cur.sel; w--) if (selectable(cur.items[w])) { cur.sel = w; break; }   // wrap
                     render();
-                    return true;
+                    break;
                 case K.DOWN:
-                    if (cur.scrollOnly) { list.scrollTop += 120; return true; }
-                    for (var j = cur.sel + 1; j < n; j++) if (!cur.items[j].info) { cur.sel = j; break; }
+                    if (cur.scrollOnly) { list.scrollTop += 160; scrollBar(); return true; }
+                    for (var j = cur.sel + 1; j < n; j++) if (selectable(cur.items[j])) { cur.sel = j; break; }
+                    if (j >= n) cur.sel = firstSelectable(cur.items, 0);                                              // wrap
                     render();
-                    return true;
+                    break;
                 case K.LEFT:
                 case K.RIGHT:
-                    // RTL: right = smaller, left = bigger feels odd on a number; keep right = +
-                    if (cur.adjust) cur.adjust(code === K.RIGHT ? 1 : -1);
-                    else if (cur.items[cur.sel] && cur.items[cur.sel].lr) cur.items[cur.sel].lr(code === K.RIGHT ? 1 : -1);
-                    return true;
+                    var d = code === K.RIGHT ? 1 : -1;
+                    var r = cur.items[cur.sel];
+                    if (r && r.lr) r.lr(d);
+                    else if (cur.adjust) cur.adjust(d);
+                    break;
                 case K.OK:
                     var it = cur.items[cur.sel];
-                    if (it && it.input && inp) { inp.focus(); return true; }
-                    if (it && it.act) {
+                    if (it && it.input !== undefined && inp) { inp.focus(); return true; }
+                    if (it && it.act && !it.dis) {
                         App.click();
-                        var before = cur;
                         it.act();
                         if (cur === before) render();
                     }
-                    return true;
+                    break;
                 case K.BACK:
                 case K.ESC:
                 case K.BS:
                     cur.back();
-                    return true;
+                    break;
                 case 403:                                                    // red: close everything
                     Menu.close();
                     return true;
                 default:
-                    if (code >= 48 && code <= 57 && cur.digit) { cur.digit(code - 48); return true; }
+                    if (code >= 48 && code <= 57 && cur.digit) { cur.digit(code - 48); break; }
                     return true;                                             // swallow everything else while open
             }
+            if (cur && cur.after) cur.after();
+            return true;
         }
     };
 

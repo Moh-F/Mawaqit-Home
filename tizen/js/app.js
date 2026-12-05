@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.1.0';
+    var VERSION = '1.3.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -396,9 +396,16 @@
             case 457: showStatus(); break;                                   // info
             case K.BACK:
             case K.ESC:
+                if (Store.get('back_stay')) {                                 // the app stays on screen (and the TV's "last app")
+                    if (now - st.backAt > 60000) UI.bubble('زر الرجوع لا يغلق التطبيق — للخروج استعمل زر Home، والخيار في الإعدادات ← التلفاز والريموت', 5000);
+                    st.backAt = now;
+                    break;
+                }
                 if (now - st.backAt < 2500) { st.backAt = 0; UI.hideBubble(); TV.hide(); }
                 else { st.backAt = now; UI.bubble('اضغط رجوع مرة أخرى لإخفاء التطبيق (يبقى يعمل للأذان)'); }
                 break;
+            case 447: case 448: case 449:                                    // volume / mute: the TV handles them
+                return;
             case K.LEFT: case K.RIGHT: case K.UP: case K.DOWN: case K.OK:
                 showStrip();
                 break;
@@ -417,31 +424,78 @@
     }
 
     // ---------------------------------------------------------------- settings
-    function onOff(k) { return function () { return Store.get(k) ? 'مفعّل' : 'متوقف'; }; }
-    function tog(label, k, after) { return {label: label, value: onOff(k), act: function () { Store.toggle(k); if (after) after(); }}; }
-    function num(label, k, min, max, step, unit, back, after) {
-        return {label: label, value: function () { return Store.get(k) + (unit || ''); },
+    function onOff(k) { return function () { return !!Store.get(k); }; }
+    function tog(label, k, after, sub) { return {label: label, sub: sub, sw: onOff(k), act: function () { Store.toggle(k); if (after) after(); }}; }
+    function num(label, k, min, max, step, unit, back, after, sub) {
+        return {label: label, sub: sub, value: function () { return Store.get(k) + (unit || ''); },
+            lr: function (d) { Store.set(k, Math.max(min, Math.min(max, Store.get(k) + d * (step || 1)))); if (after) after(Store.get(k)); Menu.refresh(); },
             act: function () { Menu.number(label, k, min, max, step, unit, back, after); }};
     }
+    function sec(t) { return {section: t}; }
+    function go(icon, label, sub, fn) { return {icon: icon, label: label, sub: sub, go: true, act: fn}; }
 
     function showSettings() {
         hideStrip();
         var back = showSettings;
-        Menu.open('إعدادات Mawaqit Home', [
-            {label: 'الأذان والدعاء', act: function () { showAdhan(); }},
-            {label: 'وضع الإقامة', act: function () { showIqama(); }},
-            {label: 'الأذكار', act: function () { showAzkar(); }},
-            {label: 'القرآن الكريم', act: function () { showQuran(); }},
-            {label: 'الصفحة والعرض', act: function () { showDisplay(); }},
-            {label: 'العدّادات والمناسبات', act: function () { showCountdown(); }},
-            {label: 'حماية الشاشة والتعتيم الليلي', act: function () { showSaver(); }},
-            {label: 'الطقس والموقع', act: function () { showWeather(); }},
-            {label: 'فحص أوقات الصلاة والتنبيهات', act: showStatus},
-            {label: 'نسخ احتياطي واستعادة', act: showBackup},
-            {label: 'سجل الأحداث', act: function () { Menu.info('سجل الأحداث', Log.lines().slice(-80).reverse().join('\n') || '—', back, true); }},
-            {label: 'حول التطبيق', act: showAbout},
-            {label: 'إغلاق', act: Menu.close}
-        ], Menu.close);
+        var on = function (k, yes, no) { return Store.get(k) ? yes : no; };
+        Menu.open('الإعدادات', [
+            sec('الصلاة'),
+            go('adhan', 'الأذان والدعاء', function () {
+                return on('adhan_on', 'مفعّل', 'متوقف') + '  •  ' + Player.soundLabel(Store.get('adhan_url')) + '  •  ' + maskNames(Store.get('adhan_mask'));
+            }, function () { showAdhan(); }),
+            go('iqama', 'وضع الإقامة', function () {
+                return on('iq_on', Store.get('iq_src') === 'mosque' ? 'مفعّل  •  أوقات المسجد' : 'مفعّل  •  يدوي', 'متوقف');
+            }, function () { showIqama(); }),
+            sec('التلاوة والذكر'),
+            go('quran', 'القرآن الكريم', function () {
+                var n = (Store.get('quran_items') || []).length;
+                return reciterName(Store.get('q_reciter')) + '  •  ' + (n ? n + ' قراءة مجدولة' : 'لا قراءات مجدولة');
+            }, function () { showQuran(); }),
+            go('azkar', 'الأذكار', function () {
+                var r = [];
+                if (Store.get('azk_m_on')) r.push('الصباح'); if (Store.get('azk_e_on')) r.push('المساء'); if (Store.get('azk_s_on')) r.push('النوم');
+                return r.length ? 'تلقائياً: ' + r.join('، ') : 'بدون أذكار تلقائية';
+            }, function () { showAzkar(); }),
+            sec('الشاشة'),
+            go('display', 'الشاشة والبطاقات', function () {
+                return (Store.get('bg_mode') === 'live' ? 'صفحة Mawaqit' : 'لوحة الأوقات') + '  •  حجم البطاقات ' + Store.get('ui_size') + '%';
+            }, function () { showDisplay(); }),
+            go('events', 'العدّادات والمناسبات', 'رمضان، العيدان، المناسبات الهجرية والتذكير', function () { showCountdown(); }),
+            go('saver', 'حماية الشاشة والتعتيم الليلي', function () {
+                return 'تعتيم بعد ' + Store.get('st_1') + ' د  •  ليلي ' + on('nd_on', Store.get('nd_level') + '%', 'متوقف');
+            }, function () { showSaver(); }),
+            go('weather', 'الطقس والموقع', function () { return on('w_on', location().city || 'تلقائي', 'البطاقة مخفية'); }, function () { showWeather(); }),
+            sec('التلفاز'),
+            go('tv', 'التلفاز والريموت', function () {
+                var v = TV.volume();
+                return (Store.get('back_stay') ? 'الرجوع لا يغلق التطبيق' : 'الرجوع مرتين يخفي التطبيق') + (v !== null ? '  •  الصوت ' + v : '');
+            }, function () { showTv(); }),
+            go('status', 'أوقات اليوم والتنبيهات', st.source, showStatus),
+            go('backup', 'نسخ احتياطي واستعادة', 'نسخة تلقائية كل يوم', showBackup),
+            go('log', 'سجل الأحداث', 'للتشخيص عند وجود مشكلة', function () { Menu.info('سجل الأحداث', Log.lines().slice(-80).reverse().join('\n') || '—', back, true); }),
+            go('about', 'حول التطبيق', 'الإصدار ' + VERSION, showAbout)
+        ], Menu.close, null, 'OK: فتح   •   رجوع أو الأحمر: إغلاق');
+    }
+
+    /** TV: Back behaviour, speaker volume and a minimum volume for the adhan. */
+    function showTv() {
+        var back = showTv;
+        var hasVol = TV.volume() !== null;
+        var items = [
+            sec('زر الرجوع'),
+            {label: 'إبقاء التطبيق ظاهراً', sub: function () {
+                return Store.get('back_stay') ? 'الرجوع لا يغلق ولا يخفي التطبيق، فيبقى «آخر تطبيق» عند تشغيل التلفاز' : 'الرجوع مرتين يخفي التطبيق (يبقى يعمل للأذان)';
+            }, sw: onOff('back_stay'), act: function () { Store.toggle('back_stay'); }},
+            sec('الصوت'),
+            {label: 'صوت التلفاز', sub: hasVol ? 'يمين/يسار للتغيير، وأزرار الصوت في الريموت تعمل دائماً' : 'أزرار الصوت في الريموت تعمل دائماً داخل التطبيق',
+                value: function () { var v = TV.volume(); return v === null ? 'غير متاح' : (TV.muted() ? 'صامت  ' : '') + v; },
+                lr: hasVol ? function (d) { var v = TV.volume(); if (v !== null) TV.setVolume(v + d); Menu.refresh(); } : undefined,
+                act: hasVol ? function () { TV.setMute(!TV.muted()); } : undefined},
+            num('حد أدنى لصوت التلفاز وقت الأذان', 'tv_min_vol', 0, 60, 1, '', back, null,
+                'يلغي الكتم ويرفع الصوت لهذا الحد ثم يعيده كما كان. 0 = لا تغيير'),
+            {label: 'تجربة الأذان الآن', sub: 'للتأكد من مستوى الصوت', act: function () { Menu.close(); Player.adhan(1, true); }}
+        ];
+        Menu.open('التلفاز والريموت', items, showSettings);
     }
 
     /** Sound chooser: library, bundled, custom URL; plays a short preview. */
@@ -449,55 +503,60 @@
         var cat = kind === 'dua' ? D.DUA_CATALOG : D.ADHAN_CATALOG;
         var cur = Store.get(key), fx = $('aFx');
         var items = [];
-        if (allowNone) items.push({label: (cur ? '○ ' : '● ') + (allowNone === true ? 'بدون' : allowNone), act: function () { Store.set(key, ''); fx.pause(); back(); }});
+        if (allowNone) items.push({label: allowNone === true ? 'بدون' : allowNone, value: cur ? '' : '✓', act: function () { Store.set(key, ''); fx.pause(); back(); }});
         cat.forEach(function (c) {
             items.push({
-                label: (cur === c[0] ? '● ' : '○ ') + c[1] + (D.BUNDLED[c[0]] ? '' : '  (من الإنترنت)'),
+                label: c[1], sub: D.BUNDLED[c[0]] ? 'داخل التطبيق (بدون إنترنت)' : 'من الإنترنت', value: cur === c[0] ? '✓' : '',
                 act: function () { Store.set(key, c[0]); fx.pause(); back(); },
                 lr: function () { fx.src = Player.soundUrl(c[0]); fx.volume = 0.6; fx.play(); }
             });
         });
-        items.push({label: 'رابط ملف صوت مخصص (https)…', act: function () {
+        items.push({label: 'رابط ملف صوت مخصص (https)…', value: /^https?:/.test(cur) ? '✓' : '', act: function () {
             Menu.text('رابط ملف الصوت المباشر', /^https?:/.test(cur) ? cur : 'https://', function (v) {
                 if (/^https?:\/\/.+/.test(v)) Store.set(key, v);
                 back();
             }, back);
         }});
-        Menu.open(title, items, function () { fx.pause(); back(); }, 0, 'OK: اختيار   •   يمين/يسار: تجربة الصوت   •   رجوع');
+        Menu.open(title, items, function () { fx.pause(); back(); }, Math.max(0, cat.map(function (c) { return c[0]; }).indexOf(cur)) + (allowNone ? 1 : 0),
+            'OK: اختيار   •   يمين/يسار: تجربة الصوت   •   رجوع');
+    }
+
+    function soundRow(label, key, sameText, back, kind) {
+        return {label: label, go: true, value: function () { return Store.get(key) ? Player.soundLabel(Store.get(key)) : sameText || 'بدون'; },
+            act: function () { pickSound(label, key, kind || 'adhan', sameText ? 'نفس صوت الأذان' : false, back); }};
     }
 
     function showAdhan() {
         var back = showAdhan;
         var items = [
             tog('الأذان', 'adhan_on', scheduleAlarms),
-            {label: 'صوت الأذان', value: function () { return Player.soundLabel(Store.get('adhan_url')); }, act: function () { pickSound('صوت الأذان', 'adhan_url', 'adhan', false, back); }},
-            {label: 'صوت أذان الفجر', value: function () { return Store.get('adhan_fajr_url') ? Player.soundLabel(Store.get('adhan_fajr_url')) : 'نفس الأذان'; },
-                act: function () { pickSound('صوت أذان الفجر', 'adhan_fajr_url', 'adhan', 'نفس صوت الأذان', back); }},
-            {label: 'صوت أذان الجمعة', value: function () { return Store.get('adhan_fri_url') ? Player.soundLabel(Store.get('adhan_fri_url')) : 'نفس الأذان'; },
-                act: function () { pickSound('صوت أذان الجمعة', 'adhan_fri_url', 'adhan', 'نفس صوت الأذان', back); }}
+            {label: 'الصلوات التي يُرفع لها الأذان', go: true, value: function () { return maskNames(Store.get('adhan_mask')); },
+                act: function () { pickMask('الصلوات التي يُرفع لها الأذان', 'adhan_mask', back); }},
+            sec('الصوت'),
+            soundRow('صوت الأذان', 'adhan_url', '', back),
+            soundRow('صوت أذان الفجر', 'adhan_fajr_url', 'نفس الأذان', back),
+            soundRow('صوت أذان الجمعة', 'adhan_fri_url', 'نفس الأذان', back)
         ];
-        [1, 2, 3, 4].forEach(function (k) {
-            items.push({label: 'صوت أذان ' + D.PRAYERS[k], value: function () { return Store.get('adhan_p' + k) ? Player.soundLabel(Store.get('adhan_p' + k)) : 'نفس الأذان'; },
-                act: function () { pickSound('صوت أذان ' + D.PRAYERS[k], 'adhan_p' + k, 'adhan', 'نفس صوت الأذان', back); }});
-        });
-        items.push({label: 'الصلوات التي يُرفع لها الأذان', value: function () { return maskNames(Store.get('adhan_mask')); },
-            act: function () { pickMask('الصلوات التي يُرفع لها الأذان', 'adhan_mask', back); }});
-        items.push(num('مستوى الصوت', 'adhan_vol', 5, 100, 5, '%', back));
-        items.push(num('صوت الفجر (نسبة من المستوى)', 'adhan_vol_fajr', 10, 100, 5, '%', back));
-        items.push(num('إعلان «سيُرفع الآن الأذان» قبل الأذان بـ', 'adhan_pre_secs', 0, 10, 1, ' ث', back));
-        items.push(tog('عرض دعاء ما بعد الأذان', 'adhan_dua_show'));
-        items.push({label: 'صوت الدعاء', value: function () { return Player.soundLabel(Store.get('adhan_dua_url')); },
-            act: function () { pickSound('صوت دعاء ما بعد الأذان', 'adhan_dua_url', 'dua', 'نص فقط بدون صوت', back); }});
-        items.push(num('مدة عرض الدعاء (بدون صوت)', 'adhan_dua_secs', 5, 120, 5, ' ث', back));
-        items.push(num('انتظار بعد الدعاء', 'adhan_wait', 0, 60, 1, ' ث', back));
-        items.push(tog('فتح التطبيق تلقائياً وقت الأذان (التلفزيون يعمل)', 'adhan_autoopen', scheduleAlarms));
-        items.push(tog('الرجوع لما كان يُعرض بعد الأذان', 'adhan_return'));
-        items.push(num('شارة العدّ قبل الأذان: تظهر قبل', 'pre_min', 1, 120, 1, ' د', back));
+        [1, 2, 3, 4].forEach(function (k) { items.push(soundRow('صوت أذان ' + D.PRAYERS[k], 'adhan_p' + k, 'نفس الأذان', back)); });
+        items.push(num('مستوى الصوت', 'adhan_vol', 5, 100, 5, '%', back, null, 'نسبة من صوت التلفاز'));
+        items.push(num('صوت الفجر', 'adhan_vol_fajr', 10, 100, 5, '%', back, null, 'نسبة من مستوى الأذان'));
+        items.push(sec('قبل الأذان'));
+        items.push(num('إعلان «سيُرفع الآن الأذان» قبله بـ', 'adhan_pre_secs', 0, 10, 1, ' ث', back));
         items.push(tog('شارة العدّ قبل الأذان', 'pre_on'));
-        items.push({label: 'تجربة الفتح التلقائي: أذان تجريبي بعد دقيقتين', act: alarmTest});
-        D.PRAYERS.forEach(function (p, k) {
-            items.push({label: 'تجربة أذان ' + p, act: function () { Menu.close(); Player.adhan(k, true); }});
-        });
+        items.push(num('تظهر الشارة قبل الأذان بـ', 'pre_min', 1, 120, 1, ' د', back));
+        items.push(sec('دعاء ما بعد الأذان'));
+        items.push(tog('عرض الدعاء', 'adhan_dua_show'));
+        items.push(soundRow('صوت الدعاء', 'adhan_dua_url', '', back, 'dua'));
+        items.push(num('مدة عرض الدعاء بدون صوت', 'adhan_dua_secs', 5, 120, 5, ' ث', back));
+        items.push(num('انتظار بعد الدعاء', 'adhan_wait', 0, 60, 1, ' ث', back));
+        items.push(sec('فتح التطبيق والرجوع'));
+        items.push(tog('فتح التطبيق تلقائياً وقت الأذان', 'adhan_autoopen', scheduleAlarms, 'والتلفاز يعمل، عبر منبّه سامسونغ'));
+        items.push(tog('الرجوع لما كان يُعرض بعد الأذان', 'adhan_return', null, 'يكمل الفيديو أو القناة من حيث توقّف'));
+        items.push(sec('تجربة'));
+        items.push({label: 'تجربة الفتح التلقائي', sub: 'أذان تجريبي بعد دقيقتين والتطبيق مخفي', act: alarmTest});
+        items.push({label: 'تجربة أذان صلاة…', go: true, act: function () {
+            Menu.choice('تجربة أذان', D.PRAYERS, -1, function (k) { Menu.close(); Player.adhan(k, true); }, back);
+        }});
         Menu.open('الأذان والدعاء', items, showSettings);
     }
 
@@ -532,7 +591,7 @@
 
     function pickMask(title, key, back) {
         var items = D.PRAYERS.map(function (p, k) {
-            return {label: p, value: function () { return Store.get(key) & (1 << k) ? '✓' : '✗'; },
+            return {label: p, sw: function () { return !!(Store.get(key) & (1 << k)); },
                 act: function () { Store.set(key, Store.get(key) ^ (1 << k)); scheduleAlarms(); }};
         });
         items.push({label: 'تم', act: back});
@@ -542,15 +601,18 @@
     function showIqama() {
         var back = showIqama;
         var items = [
-            tog('وضع الإقامة (عدّاد بعد الأذان)', 'iq_on'),
-            {label: 'وقت الإقامة', value: function () { return Store.get('iq_src') === 'mosque' ? 'من المسجد (Mawaqit)' : 'يدوي (دقائق بعد الأذان)'; },
-                act: function () { Store.set('iq_src', Store.get('iq_src') === 'mosque' ? 'manual' : 'mosque'); }}
+            tog('وضع الإقامة', 'iq_on', null, 'عدّاد بعد الأذان، ثم «أُقيمت الصلاة»'),
+            {label: 'وقت الإقامة', value: function () { return Store.get('iq_src') === 'mosque' ? 'من المسجد' : 'يدوي'; },
+                sub: function () { return Store.get('iq_src') === 'mosque' ? 'من إعدادات المسجد في Mawaqit' : 'دقائق بعد الأذان (بالأسفل)'; },
+                act: function () { Store.set('iq_src', Store.get('iq_src') === 'mosque' ? 'manual' : 'mosque'); }},
+            sec('دقائق بعد الأذان (يدوي، أو احتياطي إذا لم يحدّدها المسجد)')
         ];
         D.PRAYERS.forEach(function (p, k) {
-            items.push(num(p + ': الإقامة بعد الأذان بـ (يدوي/احتياطي)', 'iq_' + k, 0, 60, 1, ' د', back));
+            items.push(num(p, 'iq_' + k, 0, 60, 1, ' د', back));
         });
+        items.push(sec('بعد الإقامة'));
         items.push(num('مدّة الصلاة بعد الإقامة', 'iq_pray', 1, 60, 1, ' د', back));
-        items.push(tog('بدون عدّاد يوم الجمعة (الخطبة)', 'iq_skip_fri'));
+        items.push(tog('بدون عدّاد يوم الجمعة', 'iq_skip_fri', null, 'وقت الخطبة'));
         items.push(tog('الأذكار بعد الصلاة تلقائياً', 'iq_azk'));
         Menu.open('وضع الإقامة', items, showSettings);
     }
@@ -558,16 +620,20 @@
     function showAzkar() {
         var back = showAzkar;
         Menu.open('الأذكار', [
-            tog('أذكار الصباح (بعد الفجر)', 'azk_m_on', scheduleAlarms),
-            num('أذكار الصباح بعد الفجر بـ', 'azk_m_off', 0, 300, 5, ' د', back, scheduleAlarms),
-            tog('أذكار المساء (بعد العصر)', 'azk_e_on', scheduleAlarms),
-            num('أذكار المساء بعد العصر بـ', 'azk_e_off', 0, 300, 5, ' د', back, scheduleAlarms),
-            tog('أذكار النوم (بعد العشاء)', 'azk_s_on', scheduleAlarms),
-            num('أذكار النوم بعد العشاء بـ', 'azk_s_off', 0, 400, 5, ' د', back, scheduleAlarms),
+            sec('تلقائياً كل يوم'),
+            tog('أذكار الصباح', 'azk_m_on', scheduleAlarms, 'بعد الفجر'),
+            num('بعد الفجر بـ', 'azk_m_off', 0, 300, 5, ' د', back, scheduleAlarms),
+            tog('أذكار المساء', 'azk_e_on', scheduleAlarms, 'بعد العصر'),
+            num('بعد العصر بـ', 'azk_e_off', 0, 300, 5, ' د', back, scheduleAlarms),
+            tog('أذكار النوم', 'azk_s_on', scheduleAlarms, 'بعد العشاء'),
+            num('بعد العشاء بـ', 'azk_s_off', 0, 400, 5, ' د', back, scheduleAlarms),
+            sec('القراءة'),
             num('أقصى تكرار للذكر الواحد', 'azk_rep', 1, 100, 1, '', back),
             num('فاصل بين الأذكار', 'azk_gap', 0, 30, 1, ' ث', back),
-            {label: 'الرجوع لما كان يُعرض بعد الانتهاء', value: function () { return Store.get('quran_after') === 1 ? 'نعم' : 'لا'; },
+            {label: 'الرجوع لما كان يُعرض بعد الانتهاء', sub: 'للأذكار والقرآن المجدول',
+                sw: function () { return Store.get('quran_after') === 1; },
                 act: function () { Store.set('quran_after', Store.get('quran_after') === 1 ? 0 : 1); }},
+            sec('استمع الآن'),
             {label: 'استمع الآن: أذكار الصباح والمساء', act: function () { Menu.close(); Player.azkar({z: 'ms', zt: 'أذكار الصباح والمساء'}, true); }},
             {label: 'استمع الآن: الأذكار بعد الصلاة', act: function () { Menu.close(); Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة'}, true); }},
             {label: 'استمع الآن: أذكار النوم', act: function () { Menu.close(); Player.azkar({z: 'sleep', zt: 'أذكار النوم'}, true); }}
@@ -582,7 +648,7 @@
     }
 
     // ---- Quran
-    function reciterName(k) { return (D.RECITERS.filter(function (r) { return r[0] === k; })[0] || [0, k || 'الافتراضي'])[1]; }
+    function reciterName(k) { k = D.reciter(k); return (D.RECITERS.filter(function (r) { return r[0] === k; })[0] || [0, k || 'الافتراضي'])[1]; }
 
     function quranNow() {
         hideStrip();
@@ -614,75 +680,95 @@
     function showQuran() {
         var back = showQuran;
         var items = [
-            {label: 'استمع الآن', act: quranNow},
-            tog('القراءة المجدولة', 'quran_on', scheduleAlarms),
-            {label: 'القارئ الافتراضي', value: function () { return reciterName(Store.get('q_reciter')); },
+            {label: 'استمع الآن', sub: 'اختر سورة وتبدأ التلاوة', go: true, act: quranNow},
+            {label: 'القارئ الافتراضي', go: true, value: function () { return reciterName(Store.get('q_reciter')); },
                 act: function () { pickReciter(Store.get('q_reciter'), function (k) { Store.set('q_reciter', k); back(); }, back); }},
             num('حجم خط الآيات', 'q_size', 50, 160, 5, '%', back),
+            sec('القراءات المجدولة'),
+            tog('تشغيل القراءات المجدولة', 'quran_on', scheduleAlarms),
             {label: '+ إضافة قراءة مجدولة', act: function () {
                 editItem({id: Date.now(), s: 18, a: 0, b: 0, r: '', t: 'pre', p: 1, h: 30, d: 32, on: true}, true);
             }}
         ];
         (Store.get('quran_items') || []).forEach(function (o) {
             items.push({label: (o.on === false ? '⏸ ' : '') + 'سورة ' + D.SURAHS[o.s - 1] + (o.a || o.b ? ' (' + (o.a || 1) + '–' + (o.b || 'النهاية') + ')' : ''),
-                value: whenLabel(o) + ' • ' + daysLabel(o.d), act: function () { editItem(o, false); }});
+                sub: whenLabel(o) + '  •  ' + daysLabel(o.d) + (o.r ? '  •  ' + reciterName(o.r) : ''), go: true, act: function () { editItem(JSON.parse(JSON.stringify(o)), false); }});
         });
         Menu.open('القرآن الكريم', items, showSettings);
     }
 
     function pickReciter(cur, ok, back) {
         Menu.choice('القارئ', D.RECITERS.map(function (r) { return r[1]; }),
-            Math.max(0, D.RECITERS.map(function (r) { return r[0]; }).indexOf(cur)), function (i) { ok(D.RECITERS[i][0]); }, back);
+            Math.max(0, D.RECITERS.map(function (r) { return r[0]; }).indexOf(D.reciter(cur))), function (i) { ok(D.RECITERS[i][0]); }, back);
     }
 
     function editItem(o, isNew) {
         var back = function () { editItem(o, isNew); };
-        var ints = function (k, t, min, max, unit) {
-            return {label: t, value: function () { return o[k] + (unit || ''); }, lr: function (d) { o[k] = Math.max(min, Math.min(max, o[k] + d)); Menu.refresh(); },
+        var ints = function (t, k, min, max, unit) {
+            return {label: t, value: function () { return o[k] ? o[k] + (unit || '') : (k === 'a' ? 'البداية' : 'النهاية'); },
+                lr: function (d) { o[k] = Math.max(min, Math.min(max, o[k] + d)); Menu.refresh(); },
                 act: function () { Store.set('_tmp', o[k]); Menu.number(t, '_tmp', min, max, 1, unit, back, function (v) { o[k] = v; }); }};
         };
+        var TYPES = [['fix', 'ساعة محددة'], ['pre', 'قبل صلاة'], ['post', 'بعد صلاة']];
+        var typeIdx = function () { return Math.max(0, TYPES.map(function (x) { return x[0]; }).indexOf(o.t)); };
         var items = [
-            {label: 'السورة', value: function () { return o.s + '. ' + D.SURAHS[o.s - 1]; }, act: function () {
+            sec('ماذا'),
+            {label: 'السورة', go: true, value: function () { return o.s + '. ' + D.SURAHS[o.s - 1]; }, act: function () {
                 Menu.choice('السورة', D.SURAHS.map(function (s, i) { return (i + 1) + '. ' + s; }), o.s - 1, function (i) { o.s = i + 1; o.a = 0; o.b = 0; back(); }, back);
             }},
-            ints('من الآية (0 = البداية)', 'a', 0, 286),
-            ints('إلى الآية (0 = النهاية)', 'b', 0, 286),
-            {label: 'القارئ', value: function () { return o.r ? reciterName(o.r) : 'الافتراضي'; }, act: function () { pickReciter(o.r, function (k) { o.r = k; back(); }, back); }},
-            {label: 'نوع التوقيت', value: function () { return o.t === 'fix' ? 'ساعة محددة' : o.t === 'pre' ? 'قبل صلاة' : 'بعد صلاة'; },
-                act: function () { o.t = o.t === 'fix' ? 'pre' : o.t === 'pre' ? 'post' : 'fix'; if (o.t === 'fix') o.h = 21 * 60; else o.h = 30; }},
-            {label: 'الصلاة', value: function () { return o.t === 'fix' ? '—' : D.PRAYERS[o.p]; }, act: function () { o.p = (o.p + 1) % 5; }},
-            {label: 'الوقت', value: function () { return o.t === 'fix' ? C.hm(o.h) : o.h + ' د'; },
+            ints('من الآية', 'a', 0, 286),
+            ints('إلى الآية', 'b', 0, 286),
+            {label: 'القارئ', go: true, value: function () { return o.r ? reciterName(o.r) : 'الافتراضي'; }, act: function () { pickReciter(o.r, function (k) { o.r = k; back(); }, back); }},
+            sec('متى'),
+            {label: 'نوع التوقيت', go: true, value: function () { return TYPES[typeIdx()][1]; }, act: function () {
+                Menu.choice('نوع التوقيت', TYPES.map(function (x) { return x[1]; }), typeIdx(), function (i) {
+                    var t = TYPES[i][0];
+                    if (t !== o.t) {                                  // keep a time that was already set for this type
+                        if (t === 'fix') o.h = o.t === 'fix' ? o.h : (typeof o.hFix === 'number' ? o.hFix : 21 * 60);
+                        else if (o.t === 'fix') { o.hFix = o.h; o.h = 30; }
+                        o.t = t;
+                    }
+                    back();
+                }, back);
+            }},
+            {label: 'الصلاة', dis: o.t === 'fix', go: o.t !== 'fix', value: function () { return o.t === 'fix' ? '—' : D.PRAYERS[o.p]; }, act: function () {
+                if (o.t === 'fix') return;
+                Menu.choice('الصلاة', D.PRAYERS, o.p, function (i) { o.p = i; back(); }, back);
+            }},
+            {label: function () { return o.t === 'fix' ? 'الساعة' : (o.t === 'pre' ? 'قبل الصلاة بـ' : 'بعد الصلاة بـ'); },
+                value: function () { return o.t === 'fix' ? C.hm(o.h) : o.h + ' د'; },
                 lr: function (d) { o.h = o.t === 'fix' ? (o.h + d * 5 + 1440) % 1440 : Math.max(0, Math.min(600, o.h + d * 5)); Menu.refresh(); },
                 act: function () {
-                    if (o.t === 'fix') {
-                        Menu.text('الوقت (مثل 21:30)', C.hm(o.h), function (v) { var m = C.parseHm(v); if (m >= 0) o.h = m; back(); }, back);
-                    } else { Store.set('_tmp', o.h); Menu.number('دقائق', '_tmp', 0, 600, 5, ' د', back, function (v) { o.h = v; }); }
+                    if (o.t === 'fix') Menu.time('وقت القراءة', o.h, function (m) { o.h = m; back(); }, back);
+                    else { Store.set('_tmp', o.h); Menu.number('دقائق', '_tmp', 0, 600, 5, ' د', back, function (v) { o.h = v; }); }
                 }},
-            {label: 'الأيام', value: function () { return daysLabel(o.d); }, act: function () {
+            {label: 'الأيام', go: true, value: function () { return daysLabel(o.d); }, act: function () {
                 var di = D.DAY_NAMES.map(function (n, i) {
-                    return {label: n, value: function () { return o.d & (1 << i) ? '✓' : '✗'; }, act: function () { o.d ^= (1 << i); }};
+                    return {label: n, sw: function () { return !!(o.d & (1 << i)); }, act: function () { o.d ^= (1 << i); }};
                 });
                 di.push({label: 'كل يوم', act: function () { o.d = 127; }});
                 di.push({label: 'تم', act: back});
                 Menu.open('الأيام', di, back);
             }},
-            {label: 'مفعّلة', value: function () { return o.on !== false ? 'نعم' : 'لا'; }, act: function () { o.on = o.on === false; }},
-            {label: 'حفظ', act: function () { saveItem(o); showQuran(); }},
+            {label: 'مفعّلة', sw: function () { return o.on !== false; }, act: function () { o.on = o.on === false; }},
+            sec(''),
+            {label: 'حفظ', sub: function () { return 'سورة ' + D.SURAHS[o.s - 1] + '  •  ' + whenLabel(o) + '  •  ' + daysLabel(o.d); },
+                act: function () { delete o.hFix; saveItem(o); UI.bubble('تم حفظ القراءة: ' + whenLabel(o), 3000); showQuran(); }},
             {label: 'تجربة الآن', act: function () { Menu.close(); Player.quran(o, true); }}
         ];
-        if (!isNew) items.push({label: 'حذف', act: function () {
+        if (!isNew) items.push({label: 'حذف هذه القراءة', danger: true, act: function () {
             Store.set('quran_items', (Store.get('quran_items') || []).filter(function (x) { return x.id !== o.id; }));
             scheduleAlarms();
             showQuran();
         }});
         items.push({label: 'رجوع بدون حفظ', act: showQuran});
-        Menu.open(isNew ? 'قراءة جديدة' : 'قراءة مجدولة', items, showQuran, 0, 'OK: تغيير   •   يمين/يسار: تعديل سريع للأرقام');
+        Menu.open(isNew ? 'قراءة جديدة' : 'قراءة مجدولة', items, showQuran, null, 'OK: تغيير   •   يمين/يسار: تعديل سريع   •   رجوع: بدون حفظ');
     }
 
     function showDisplay() {
         var back = showDisplay;
         var posItem = function (id, name) {
-            return {label: 'موضع ' + name, value: function () {
+            return {label: 'موضع ' + name, go: true, value: function () {
                 var p = Store.get('pos_' + id);
                 return (UI.POS.filter(function (x) { return x[0] === p; })[0] || [0, 'الافتراضي'])[1];
             }, act: function () {
@@ -692,8 +778,9 @@
                     }, back);
             }};
         };
-        Menu.open('الصفحة والعرض', [
-            {label: 'رابط صفحة المسجد (Mawaqit)', value: function () { return Store.get('url').replace(/^https:\/\/(www\.)?mawaqit\.net\//, ''); },
+        Menu.open('الشاشة والبطاقات', [
+            sec('المسجد والخلفية'),
+            {label: 'رابط صفحة المسجد (Mawaqit)', go: true, value: function () { return Store.get('url').replace(/^https:\/\/(www\.)?mawaqit\.net\//, ''); },
                 act: function () {
                     Menu.text('رابط صفحة المواقيت', Store.get('url'), function (v) {
                         if (/^https:\/\//.test(v)) { Store.set('url', v); Store.cachePut('conf', null); st.conf = null; loadPage(); fetchPrayer(); }
@@ -701,11 +788,14 @@
                         back();
                     }, back, 'مثال: https://mawaqit.net/ar/اسم-المسجد');
                 }},
-            {label: 'الخلفية', value: function () { return Store.get('bg_mode') === 'live' ? 'صفحة Mawaqit (قد يمنعها الموقع)' : 'لوحة الأوقات'; },
+            {label: 'الخلفية', value: function () { return Store.get('bg_mode') === 'live' ? 'صفحة Mawaqit' : 'لوحة الأوقات'; },
+                sub: function () { return Store.get('bg_mode') === 'live' ? 'قد يمنع الموقع عرضها داخل التطبيق' : 'لوحة متحركة مدمجة بأوقات المسجد'; },
                 act: function () { Store.set('bg_mode', Store.get('bg_mode') === 'live' ? 'own' : 'live'); UI.placeAll(); loadPage(); }},
             {label: 'تحديث الصفحة الآن', act: function () { loadPage(); fetchPrayer(); UI.bubble('جاري التحديث…'); }},
             num('إعادة تحميل الصفحة كل', 'reload_h', 1, 24, 1, ' س', back),
+            sec('البطاقات'),
             tog('الساعة والتاريخ', 'clock_on', UI.clock),
+            tog('اسم الجهاز بأعلى الشاشة', 'dev_name', UI.devName),
             posItem('clock', 'الساعة'),
             tog('بطاقة الطقس', 'w_on', function () { UI.weather(st.weather); }),
             posItem('weather', 'الطقس'),
@@ -717,6 +807,7 @@
             num('توهّج القمر', 'moon_glow', 0, 100, 5, '%', back, function () { UI.moon(true); }),
             posItem('pre', 'شارة ما قبل الأذان'),
             tog('عدّ بالثواني في الشارة', 'pre_secs'),
+            sec('عام'),
             num('حجم البطاقات', 'ui_size', 60, 160, 5, '%', back, UI.placeAll),
             tog('صوت النقر', 'sounds_click')
         ], showSettings);
@@ -725,17 +816,21 @@
     function showCountdown() {
         var back = showCountdown;
         var items = [
+            sec('العدّادات'),
             tog('رمضان', 'cd_ramadan'), tog('عيد الفطر', 'cd_fitr'), tog('عيد الأضحى', 'cd_adha'),
             tog('باقي للفجر', 'cd_fajr'), tog('باقي للمغرب', 'cd_maghrib'),
-            tog('الفجر/المغرب في رمضان فقط', 'cd_pray_ramadan'),
+            tog('الفجر والمغرب في رمضان فقط', 'cd_pray_ramadan'),
+            sec('المناسبات الهجرية'),
             tog('صفوف المناسبات الهجرية', 'occ_rows'),
             num('تظهر المناسبة قبلها بـ', 'occ_win', 1, 60, 1, ' يوم', back)
         ];
         D.OCC.forEach(function (o) { items.push(tog(o[1].replace('باقي على ', ''), 'occ_' + o[0])); });
         items.push(tog('الأيام البيض', 'occ_white'));
-        items.push(tog('تذكير مساء اليوم السابق (بعد المغرب)', 'occ_rem'));
+        items.push(sec('التذكير'));
+        items.push(tog('تذكير مساء اليوم السابق', 'occ_rem', null, 'بعد المغرب'));
         items.push(tog('تذكير صيام الاثنين والخميس', 'occ_monthu'));
-        items.push({label: 'تصحيح التاريخ الهجري', value: function () {
+        items.push(sec('التاريخ والمناسبات الخاصة'));
+        items.push({label: 'تصحيح التاريخ الهجري', go: true, value: function () {
             return Store.get('hijri_auto') && st.pd && st.pd.hijriAdj !== null ? 'من المسجد (' + st.pd.hijriAdj + ')' : String(Store.get('hijri_adj'));
         }, act: function () {
             Menu.choice('تصحيح التاريخ الهجري', ['من إعدادات المسجد (تلقائي)', '-2', '-1', '0', '+1', '+2'],
@@ -760,7 +855,7 @@
             }, back);
         }});
         (Store.get('cd_events') || []).forEach(function (e) {
-            items.push({label: 'حذف: ' + e.t, value: new Date(e.ts).toLocaleDateString(), act: function () {
+            items.push({label: 'حذف: ' + e.t, danger: true, value: new Date(e.ts).toLocaleDateString(), act: function () {
                 Store.set('cd_events', Store.get('cd_events').filter(function (x) { return x.id !== e.id; }));
                 back();
             }});
@@ -771,12 +866,12 @@
     function showSaver() {
         var back = showSaver;
         Menu.open('حماية الشاشة والتعتيم الليلي', [
-            {label: 'بدون ضغط أي زر:', info: true},
+            sec('بدون ضغط أي زر (0 = أبداً)'),
             num('إخفاء البطاقات بعد', 'st_0', 0, 120, 1, ' د', back),
             num('تعتيم الشاشة بعد', 'st_1', 0, 120, 1, ' د', back),
-            num('شاشة سوداء بعد (الصفحة والأذان يعملان خلفها)', 'st_2', 0, 240, 1, ' د', back),
-            {label: 'حول كل أذان (5 د قبله إلى 20 د بعده) لا تعتيم ولا سواد. 0 = أبداً.', info: true},
-            tog('تحريك بكسل كل دقيقة (حماية من الحرق)', 'shift_on'),
+            num('شاشة سوداء بعد', 'st_2', 0, 240, 1, ' د', back, null, 'الأذان يعمل خلفها، ولا تعتيم من 5 د قبل الأذان إلى 20 د بعده'),
+            tog('تحريك بكسل كل دقيقة', 'shift_on', null, 'حماية الشاشة من الحرق'),
+            sec('التعتيم الليلي'),
             tog('التعتيم الليلي التلقائي', 'nd_on'),
             num('مقدار التعتيم الليلي', 'nd_level', 10, 90, 5, '%', back),
             num('يبدأ بعد أذان العشاء بـ', 'nd_after', 0, 360, 10, ' د', back),
@@ -789,7 +884,7 @@
         var back = showWeather;
         Menu.open('الطقس والموقع', [
             tog('بطاقة الطقس', 'w_on', function () { UI.weather(st.weather); }),
-            {label: 'الموقع', value: function () {
+            {label: 'الموقع', go: true, value: function () {
                 return Store.get('w_lat') !== null ? Store.get('w_city') || (Store.get('w_lat') + ', ' + Store.get('w_lon')) : 'تلقائي (' + (location().city || 'المسجد') + ')';
             }, act: function () {
                 Menu.text('اسم المدينة', Store.get('w_city') || '', function (name) {
@@ -862,7 +957,7 @@
                 if (!b) return;
                 Store.apply(b.s); UI.placeAll(); loadPage(); fetchPrayer(); scheduleAlarms(); UI.bubble('تمت الاستعادة'); back();
             }},
-            {label: 'إعادة كل الإعدادات للوضع الافتراضي', act: function () {
+            {label: 'إعادة كل الإعدادات للوضع الافتراضي', danger: true, act: function () {
                 Menu.open('تأكيد', [{label: 'نعم، أعد الضبط', act: function () {
                     Store.reset(); UI.placeAll(); loadPage(); fetchPrayer(); scheduleAlarms(); Menu.close(); UI.bubble('تمت إعادة الضبط');
                 }}, {label: 'إلغاء', act: back}], back, 1);

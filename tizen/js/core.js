@@ -13,9 +13,15 @@
     function hm(m) { m = ((m % 1440) + 1440) % 1440; return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); }
 
     /** "05:42" (or "5:42 AM"-free strings) -> minutes after midnight, or -1. */
+    /** Arabic-Indic / Persian digits (from the TV keyboard) -> 0-9 */
+    function latinDigits(s) {
+        return String(s).replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+            .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); });
+    }
+
     function parseHm(s) {
         if (typeof s !== 'string') return -1;
-        var m = /^\s*(\d{1,2}):(\d{2})/.exec(s);
+        var m = /^\s*(\d{1,2})\s*[:.\u066B\u060C,]\s*(\d{2})/.exec(latinDigits(s));
         if (!m) return -1;
         var h = +m[1], mi = +m[2];
         if (h > 23 || mi > 59) return -1;
@@ -345,7 +351,7 @@
         DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, timesFromArray: timesFromArray,
         parseConf: parseConf, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
-        mmss: mmss, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, moonAge: moonAge,
+        mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,
         weatherKind: weatherKind
     };

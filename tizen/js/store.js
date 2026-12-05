@@ -31,6 +31,7 @@
         pre_on: true, pre_min: 10, pre_secs: true, pre_mask: 31,
         w_on: true, w_city: '', w_lat: null, w_lon: null,
         clock_on: true,
+        dev_name: true,             // small "current device" label at the top centre (same key as Android)
         cd_on: true, cd_ramadan: true, cd_fitr: true, cd_adha: true, cd_fajr: true, cd_maghrib: true, cd_pray_ramadan: true,
         cd_events: [],
         occ_rows: true, occ_rem: true, occ_win: 10, occ_monthu: false,
@@ -51,6 +52,8 @@
         sounds_click: false,
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,
+        back_stay: true,            // Back never hides the app: it stays the TV's "last app" (Autorun Last App)
+        tv_min_vol: 0,              // raise the TV volume to at least this for the adhan (0 = leave it), restored after
         alarm_test_at: 0
     };
 
@@ -132,6 +135,7 @@
 
     // ---------------------------------------------------------------- Tizen / Samsung helpers (no-ops in a browser)
     var hasTizen = typeof root.tizen !== 'undefined';
+    var devName = '';
     var TV = {
         tizen: hasTizen,
         appId: function () {
@@ -196,6 +200,49 @@
         },
         launch: function (id) {
             try { tizen.application.launch(id, null, function (e) { Log.err('APPS', e); }); } catch (e) { Log.err('APPS', e); }
+        },
+        /** TV speaker volume 0-100 (tizen.tvaudiocontrol); null where not available. */
+        volume: function () {
+            try { return tizen.tvaudiocontrol.getVolume(); } catch (e) { return null; }
+        },
+        setVolume: function (v) {
+            try { tizen.tvaudiocontrol.setVolume(Math.max(0, Math.min(100, Math.round(v)))); return true; } catch (e) { Log.err('VOLUME', e); return false; }
+        },
+        muted: function () {
+            try { return tizen.tvaudiocontrol.isMute(); } catch (e) { return false; }
+        },
+        setMute: function (on) {
+            try { tizen.tvaudiocontrol.setMute(!!on); } catch (e) { Log.err('VOLUME', e); }
+        },
+        /** Before an adhan: unmute and lift the TV volume to the chosen minimum; remembers how it was. */
+        volumeBoost: function (min) {
+            if (!(min > 0) || TV._vol) return;
+            var v = TV.volume();
+            if (v === null) return;
+            var m = TV.muted();
+            TV._vol = {was: v, mute: m, set: Math.max(v, min)};
+            if (m) TV.setMute(false);
+            if (v < min) TV.setVolume(min);
+            Log.info('VOLUME', 'adhan: ' + v + (m ? ' (muted)' : '') + ' -> ' + TV._vol.set);
+        },
+        /** After it: put it back, unless someone changed the volume meanwhile. */
+        volumeRestore: function () {
+            var o = TV._vol;
+            if (!o) return;
+            TV._vol = null;
+            if (TV.volume() === o.set && o.was !== o.set) TV.setVolume(o.was);
+            if (o.mute) TV.setMute(true);
+            Log.info('VOLUME', 'restored ' + o.was);
+        },
+        _vol: null,
+        // Samsung does not let apps read the name given to the TV, so show make + model, e.g. "Samsung UE55TU7000"
+        deviceName: function () {
+            if (devName) return devName;
+            var m = '';
+            try { m = webapis.productinfo.getRealModel() || ''; } catch (e) { /* not a Samsung TV */ }
+            if (!m) { try { m = webapis.productinfo.getModel() || ''; } catch (e) { /* not a Samsung TV */ } }
+            devName = m ? 'Samsung ' + m : (TV.tizen ? 'Samsung Smart TV' : 'Browser');
+            return devName;
         },
         model: function () {
             try { return webapis.productinfo.getRealModel() + ' / ' + webapis.productinfo.getFirmware(); } catch (e) { return navigator.userAgent; }

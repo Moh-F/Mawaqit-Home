@@ -252,6 +252,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout root, shiftLayer;
     private WebView webView;
+    private TextView devLabel;               // small "current device" pill, top centre
     private String url;
 
     // weather card
@@ -608,6 +609,7 @@ public class MainActivity extends Activity {
         buildStrip();
         buildBubble();
         buildRail();
+        buildDevLabel();
 
         overlay = new View(this);
         overlay.setBackgroundColor(Color.BLACK);
@@ -716,6 +718,7 @@ public class MainActivity extends Activity {
         webView.onResume();
         webView.resumeTimers();
         resumeNativeVideo();
+        updateDevLabel();                     // the user may have renamed the device in its settings
         if (resumeSaverPending) {
             resumeSaverPending = false;       // keep the saver running after an update restart
         } else {
@@ -3030,6 +3033,66 @@ public class MainActivity extends Activity {
         maybeShowNotice();
     }
 
+    // ------------------------------------------------------------ Current device label
+
+    /** A tiny, quiet pill at the top centre with the device's name (or make + model). No timers, no work after it is set. */
+    private void buildDevLabel() {
+        devLabel = text(12, false);
+        devLabel.setGravity(Gravity.CENTER);
+        devLabel.setTextColor(0xDDFFFFFF);
+        devLabel.setShadowLayer(0f, 0f, 0f, 0);
+        devLabel.setEllipsize(TextUtils.TruncateAt.END);
+        devLabel.setMaxWidth(dp(280));
+        devLabel.setPadding(dp(10), dp(2), dp(10), dp(3));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        bg.setColor(0x59000000);
+        bg.setStroke(Math.max(1, dp(1)), 0x33F4C95D);
+        devLabel.setBackground(bg);
+        devLabel.setFocusable(false);
+        devLabel.setClickable(false);
+        devLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = dp(6);
+        shiftLayer.addView(devLabel, lp);
+        updateDevLabel();
+    }
+
+    private void updateDevLabel() {
+        if (devLabel == null) return;
+        boolean on = prefs.getBoolean("dev_name", true);
+        if (on) devLabel.setText((isTvDevice(this) ? "📺  " : "📱  ") + deviceName(this));
+        devLabel.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    private void applyDevLabelVis(boolean animate) {
+        if (devLabel == null) return;
+        devLabel.animate().alpha(stage == 0 ? 1f : 0f).setDuration(animate ? ms(600L) : 0L).start();
+    }
+
+    /** The name the owner gave the device (Fire TV / Android settings), else make + model, e.g. "Amazon AFTMM". */
+    static String deviceName(Context c) {
+        String n = null;
+        try {
+            if (Build.VERSION.SDK_INT >= 25)
+                n = android.provider.Settings.Global.getString(c.getContentResolver(), android.provider.Settings.Global.DEVICE_NAME);
+        } catch (Exception ignored) {
+        }
+        if (n == null || n.trim().isEmpty()) {
+            try {
+                n = android.provider.Settings.Secure.getString(c.getContentResolver(), "bluetooth_name");
+            } catch (Exception ignored) {
+            }
+        }
+        if (n != null && !n.trim().isEmpty()) return n.trim();
+        String make = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim();
+        String model = Build.MODEL == null ? "" : Build.MODEL.trim();
+        if (!make.isEmpty()) make = Character.toUpperCase(make.charAt(0)) + make.substring(1);
+        if (model.toLowerCase(java.util.Locale.ROOT).startsWith(make.toLowerCase(java.util.Locale.ROOT))) return model;
+        return (make + " " + model).trim();
+    }
+
     // ------------------------------------------------------------ Strip/tabs
 
     private void loadCats() {
@@ -4382,6 +4445,12 @@ public class MainActivity extends Activity {
         a.add(this::showWeatherSettings);
         l.add("🌙  القمر حسب طوره (الموقع، الحجم، اللون، الإضاءة…):  " + onOff(prefs.getBoolean("moon_show", true)));
         a.add(this::showMoonSettings);
+        l.add("📛  اسم الجهاز الحالي بأعلى الشاشة:  " + onOff(prefs.getBoolean("dev_name", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("dev_name", !prefs.getBoolean("dev_name", true)).apply();
+            updateDevLabel();
+            showGroupScreen();
+        });
         l.add("🎯  تحريك عناصر صفحة المواقيت");
         a.add(this::showPageElements);
         l.add("☰  الشريط والتصنيفات والقائمة");
@@ -11305,6 +11374,7 @@ public class MainActivity extends Activity {
                 .setInterpolator(ip).start();
         if (ui) scheduleStripHide(); else handler.removeCallbacks(stripHideTask);
         applyWeatherVis(animate);
+        applyDevLabelVis(animate);
         applySaverClear();
 
         if (!fillMode) {

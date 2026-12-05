@@ -72,6 +72,14 @@
                 + '<div class="c-h">' + esc(hijriText(App.hijriAdj())) + '</div>';
         },
 
+        devName: function () {
+            var el = $('devname'), on = !!Store.get('dev_name');
+            document.body.classList[on ? 'add' : 'remove']('devname');
+            if (!on) { el.classList.add('off'); return; }
+            el.textContent = '\uD83D\uDCFA  ' + TV.deviceName();     // TV emoji
+            el.classList.remove('off');
+        },
+
         weather: function (w) {
             var el = $('weather');
             if (!Store.get('w_on') || !w) { el.classList.add('off'); return; }
@@ -368,6 +376,7 @@
             document.body.classList[own ? 'add' : 'remove']('own');
             var s = Math.max(60, Math.min(160, Store.get('ui_size'))) / 100;
             ['clock', 'weather', 'cd', 'moon', 'pre'].forEach(function (id) { $(id).style.zoom = s; });
+            UI.devName();
         }
     };
 
