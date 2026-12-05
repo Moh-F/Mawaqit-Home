@@ -36,7 +36,7 @@
   الأسرار: `KEYSTORE_B64`, `KEYSTORE_PASSWORD`. بدونها: compile check فقط. تغيير `CLAUDE.md` وحده لا يبني APK جديداً.
 - `pr-check.yml`: يبني debug لكل PR.
 - `tizen.yml` + `tizen-release.yml`: كل دمج يغيّر `tizen/` ورقم `config.xml` بدون release → يختبر ويوقّع وينشر `tizen-vX.Y.Z` (لا يُعلَّم latest).
-  ⚠️ **حتى 2026-12-04 لم تُضف شهادات Samsung** (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64` + كلمات المرور) فلم يُنشر أي `tizen-v*` بعد. التثبيت: `tizen/tools/install-tv.ps1 -TvIp <ip>`.
+  ⚠️ **حتى 2026-12-05 لم تُضف شهادات Samsung** (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64` + كلمات المرور) فلم يُنشر أي `tizen-v*` بعد. التثبيت: `tizen/tools/install-tv.ps1 -TvIp <ip>`.
 
 ## ما تم إنجازه (مختصر زمني)
 - **2026-11-19 → 11-22 (v2.2–2.6):** Launcher حي، CI موقّع، دايلوجات خاصة (إصلاح القص على Fire OS)، عميل ADB خاص بدل dadb، شاشة بداية بتقدم، خلفيات فيديو/صور (Pixabay/Wikimedia/Pexels)، بطاقة طقس مفصلة، ملفات شخصية ونسخ احتياطي، 9 خطوط عربية.
@@ -45,6 +45,7 @@
 - **11-28 → 11-29:** تلاوة بلا فجوات، سجل أخطاء أونلاين (GitHub) + عارض، تحديث ذاتي على Android 14 عبر `/data/local/tmp`، Alexa route (Virtual Smart Home) قبل كل صلاة، HDMI-CEC، كشف المنصة ووضع تلفاز محلي لكل جهاز (لا يُزامَن).
 - **11-30:** حافظ شاشة DreamService، لوحة التحكم المشتركة (إحصاءات مجهولة + رسالة/تحديث إجباري/حظر)، تقارير الأخطاء + feature flags (#1)، نسخة Samsung Tizen (#2) وإصدارها التلقائي (#3).
 - **12-01:** Tizen 1.1.0 — لوحة صلاة متحركة جديدة كافتراضي (mawaqit.net يرفض العرض داخل iframe على التلفاز)، اختبار الفتح التلقائي (#4).
+- **12-05:** دُمج #5: سكربت `tizen/tools/tv-apps.ps1` (قائمة تطبيقات التلفاز، وحذف تطبيقات المصنع المكتوبة في `tv-remove.txt` فقط بعد YES، يرفض حزم النظام و Mawaqit/FA IPTV) + ملاحظات الفتح التلقائي عند تشغيل التلفاز في `tizen/README-AR.md`.
 - **12-04:** اسم الجهاز الحالي أعلى الشاشة (Android + Tizen 1.2.0, #6)؛ Tizen 1.3.0: إعادة تصميم الإعدادات، وقت القرآن الثابت، إصلاح العجمي، قسم «التلفاز والريموت» (#7).
 
 ## قرارات متفق عليها
@@ -58,8 +59,8 @@
 - Tizen لا يمكنه: استبدال Launcher، ADB/CEC، إيقاظ التلفاز، Alexa، قراءة قائمة التطبيقات، التحديث الذاتي (حتى الآن).
 
 ## مفتوح / معروف
-- PR #5 مفتوح: سكربت `tizen/tools/tv-apps.ps1` لحذف تطبيقات سامسونغ المثبتة مسبقاً + ملاحظات التشغيل التلقائي (لم يُجرَّب على التلفاز).
-- إضافة شهادات Samsung كأسرار حتى يُنشر `tizen-v*` تلقائياً.
+- `tv-apps.ps1`: حذف e-Manual جُرِّب على UE50MU6170؛ بقية الحزم لم تُجرَّب.
+- **خطوة Moh:** إضافة شهادات Samsung كأسرار (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64`, `TIZEN_AUTHOR_PASSWORD`, `TIZEN_DISTRIBUTOR_PASSWORD`) حتى يُنشر `tizen-v*` تلقائياً. الأوامر في `tizen/README-AR.md` قسم 4؛ الأسهل نفس شهادة FA IPTV (`%USERPROFILE%\SamsungCertificate\FA`) لأنها تعمل وتحتوي DUID التلفاز. بعدها `gh workflow run tizen-release.yml` ينشر `tizen-v1.3.0`.
 - Tizen 1.3.0: لم يُجرَّب على التلفاز الحقيقي (API الصوت، بث العجمي).
 - لا يوجد `CHANGELOG.md` لنسخة Android (الإصدار يُرقَّم تلقائياً).
 
