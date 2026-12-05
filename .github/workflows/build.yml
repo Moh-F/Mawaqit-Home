@@ -3,8 +3,9 @@ name: Build APK
 on:
   push:
     branches: [main]
-    # Samsung TV changes are released by tizen-release.yml; they do not need a new Android APK
-    paths-ignore: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen*.yml']
+    # Samsung TV changes are released by tizen-release.yml; they do not need a new Android APK.
+    # CLAUDE.md (project memory for Claude) changes do not need a new APK either.
+    paths-ignore: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen*.yml', 'CLAUDE.md']
   workflow_dispatch:
 
 permissions:
