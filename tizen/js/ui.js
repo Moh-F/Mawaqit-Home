@@ -9,6 +9,19 @@
         return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; });
     }
 
+    /**
+     * Numbers whose digits change every second: each digit in a fixed-width box, so nothing shifts as they tick
+     * (Tajawal has proportional digits and Chromium 47 ignores font-variant-numeric).
+     */
+    function num(str) {
+        return esc(str).replace(/[0-9\u0660-\u0669]/g, '<i class="dg">$&</i>').replace(/:/g, '<i class="dc">:</i>');
+    }
+    function setNum(el, str) {
+        if (el._n === str) return;            // no DOM work when nothing changed
+        el._n = str;
+        el.innerHTML = num(str);
+    }
+
     function show(el, on) { el.classList[on ? 'remove' : 'add']('hidden'); }
 
     /** Friday dhuhr is "الجمعة" */
@@ -60,15 +73,15 @@
 
     // ---------------------------------------------------------------- widgets
     var UI = {
-        $: $, esc: esc, show: show, prayerName: prayerName, hijriText: hijriText,
+        $: $, esc: esc, num: num, setNum: setNum, show: show, prayerName: prayerName, hijriText: hijriText,
 
         clock: function () {
             var el = $('clock');
             if (!Store.get('clock_on') || Store.get('bg_mode') !== 'live') { el.classList.add('off'); return; }   // the board has its own clock
             el.classList.remove('off');
             var d = new Date();
-            el.innerHTML = '<div class="c-t">' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes())
-                + '<small>:' + C.pad2(d.getSeconds()) + '</small></div><div class="c-d">' + esc(gregText()) + '</div>'
+            el.innerHTML = '<div class="c-t num">' + num(C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()))
+                + '<small>' + num(':' + C.pad2(d.getSeconds())) + '</small></div><div class="c-d">' + esc(gregText()) + '</div>'
                 + '<div class="c-h">' + esc(hijriText(App.hijriAdj())) + '</div>';
         },
 
@@ -134,7 +147,7 @@
             if (!rows.length) { el.classList.add('off'); return; }
             el.classList.remove('off');
             el.innerHTML = rows.map(function (x) {
-                return '<div class="r"><div class="l">' + esc(x[0]) + '</div><div class="v">' + esc(x[1]) + '</div></div>';
+                return '<div class="r"><div class="l">' + esc(x[0]) + '</div><div class="v">' + num(x[1]) + '</div></div>';
             }).join('');
         },
 
@@ -210,7 +223,7 @@
             if (!u || rem <= lead || rem > Store.get('pre_min') * 60000) { show(el, false); return; }
             show(el, true);
             var tm = Store.get('pre_secs') ? C.mmss(rem) : Math.ceil(rem / 60000) + ' د';
-            el.innerHTML = '<span class="n">' + esc(prayerName(u.idx, u.at)) + '</span><span class="a">بعد</span><span class="t">' + tm + '</span>';
+            el.innerHTML = '<span class="n">' + esc(prayerName(u.idx, u.at)) + '</span><span class="a">بعد</span><span class="t num">' + num(tm) + '</span>';
         },
 
         // ---------------------------------------------------------------- the prayer board (main screen)
@@ -229,16 +242,18 @@
                 cards += '<div class="b-p" id="b_' + k[0] + '"><div class="n">' + k[1] + '</div><div class="t">--:--</div><div class="i"></div></div>';
             });
             el.innerHTML = '<div id="sky"><div class="sky-l" id="skyA"></div><div class="sky-l" id="skyB"></div>'
+                + '<div class="ph-l" id="phA"></div><div class="ph-l" id="phB"></div><div id="phDim"></div>'
                 + '<div class="glow g1"></div><div class="glow g2"></div><div id="stars">' + stars + '</div><div class="pattern"></div></div>'
                 + '<div class="b-head"><div class="b-name" id="bName"></div><div class="b-sub" id="bSub"></div></div>'
-                + '<div class="b-center"><div class="b-clock"><span id="bHM"></span><small id="bS"></small></div>'
+                + '<div class="b-center"><div class="b-clockrow"><div class="b-side b-sr" id="bSr"></div>'
+                + '<div class="b-clock num"><span id="bHM"></span><small id="bS"></small></div><div class="b-side b-jm" id="bJm"></div></div>'
                 + '<div class="b-date" id="bDate"></div>'
                 + '<div class="b-hijri"><canvas id="bMoon" width="96" height="96"></canvas><span id="bHijri"></span></div></div>'
                 + '<div class="b-next" id="bNext"><div class="b-nl">الصلاة القادمة</div><div class="b-nn" id="bNN"></div>'
                 + '<div class="b-nt" id="bNT"></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div>'
                 + '<div class="b-ticker" id="bTick"></div>'
-                + '<div class="b-row" id="bRow">' + cards + '</div>';
-            UI.b = {phase: '', sky: 0, tick: 0, tickAt: 0, moonKey: '', day: -1};
+                + '<div class="b-row" id="bRow">' + cards + '</div><div id="phCredit"></div>';
+            UI.b = {phase: '', sky: 0, ph: 0, tick: 0, tickAt: 0, moonKey: '', day: -1};
         },
 
         SKY: {
@@ -248,6 +263,30 @@
             day: 'linear-gradient(to bottom, #0b5a54 0%, #13826e 60%, #5cb89a 100%)',
             golden: 'linear-gradient(to bottom, #4a3110 0%, #94601e 60%, #e0a24a 100%)',
             sunset: 'linear-gradient(to bottom, #2c1240 0%, #8c2f45 55%, #ef8a4c 100%)'
+        },
+
+        /** Board photo background: cross-fade to a new picture once it has loaded; keeps the old one on failure. */
+        photoShow: function (url, credit, ok, fail) {
+            if (!UI.b) UI.boardBuild();
+            var img = new Image();
+            img.onload = function () {
+                var B = UI.b, top = B.ph ? $('phA') : $('phB'), bot = B.ph ? $('phB') : $('phA');
+                top.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+                top.style.opacity = 1;
+                bot.style.opacity = 0;
+                B.ph = 1 - B.ph;
+                $('phCredit').textContent = credit || '';
+                if (ok) ok();
+            };
+            img.onerror = function () { if (fail) fail(new Error('image ' + url.split('?')[0])); };
+            img.src = url;
+        },
+
+        photoState: function (on) {
+            if (!UI.b) UI.boardBuild();
+            document.body.classList[on ? 'add' : 'remove']('photo');
+            if (!on) { $('phA').style.opacity = 0; $('phB').style.opacity = 0; $('phCredit').textContent = ''; }
+            $('phDim').style.opacity = on ? Math.max(0, Math.min(85, Store.get('photo_dim'))) / 100 : 0;
         },
 
         setSky: function (ph) {
@@ -270,14 +309,27 @@
             var B = UI.b, d = new Date(), now = d.getTime(), t = p && p.times;
             var m = d.getHours() * 60 + d.getMinutes();
             UI.setSky(C.skyPhase(t, p ? p.shuruq : -1, m));
-            $('bHM').textContent = C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes());
-            $('bS').textContent = C.pad2(d.getSeconds());
+            setNum($('bHM'), C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()));
+            setNum($('bS'), C.pad2(d.getSeconds()));
+            var side = !!Store.get('b_side');
+            if (B.side !== side + '' + (p ? p.shuruq + '/' + p.jumua : '')) {     // sunrise / Jumuah beside the clock, or in their old places
+                B.side = side + '' + (p ? p.shuruq + '/' + p.jumua : '');
+                B.dateSet = false;
+                B.p = null;
+                var chip = function (el, name, tm) {
+                    el.innerHTML = side && tm >= 0 ? '<span class="sn">' + esc(name) + '</span><span class="st num">' + num(C.hm(tm)) + '</span>' : '';
+                    show(el, side && tm >= 0);
+                };
+                chip($('bSr'), 'الشروق', p ? p.shuruq : -1);
+                chip($('bJm'), 'الجمعة', p ? p.jumua : -1);
+                document.body.classList[side ? 'add' : 'remove']('b-sideon');
+            }
             if (B.day !== d.getDate() || !B.dateSet) {
                 B.day = d.getDate();
                 B.dateSet = true;
                 $('bDate').textContent = gregText();
                 $('bName').textContent = p && p.name ? p.name : 'Mawaqit Home';
-                $('bSub').textContent = p && p.jumua >= 0 ? 'الجمعة ' + C.hm(p.jumua) : '';
+                $('bSub').textContent = p && p.jumua >= 0 && !side ? 'الجمعة ' + C.hm(p.jumua) : '';
             }
             $('bHijri').textContent = hijriText(App.hijriAdj());
             var age = C.moonAge(now), mk = age.toFixed(1);
@@ -291,6 +343,7 @@
             if (!t) {
                 $('bNN').textContent = '…';
                 $('bNT').textContent = 'بانتظار أوقات الصلاة';
+                $('bNT')._n = null;
                 return;
             }
             if (p !== B.p) {                                          // new data: names and times on the cards
@@ -309,7 +362,7 @@
                 set('p2', 'العصر', t[2], p.iqama[2]);
                 set('p3', 'المغرب', t[3], p.iqama[3]);
                 set('p4', 'العشاء', t[4], p.iqama[4]);
-                UI.show($('b_sh'), p.shuruq >= 0);
+                UI.show($('b_sh'), p.shuruq >= 0 && !side);
             }
             var sp = C.prayerSpan(t, now);
             var ids = ['p0', 'p1', 'p2', 'p3', 'p4'];
@@ -318,11 +371,11 @@
                 var past = t[i] <= m && !(sp && sp.idx === i);
                 c.className = 'b-p' + (sp && sp.idx === i ? ' next' : past ? ' past' : '');
             }
-            $('b_sh').className = 'b-p sh' + (p.shuruq >= 0 && p.shuruq <= m ? ' past' : '');
+            $('b_sh').className = 'b-p sh' + (p.shuruq >= 0 && p.shuruq <= m ? ' past' : '') + (p.shuruq < 0 || Store.get('b_side') ? ' hidden' : '');
             if (sp) {
                 $('bNN').textContent = prayerName(sp.idx, sp.at) + '  ' + C.hm(t[sp.idx]);
                 var rem = sp.at - now, s = Math.ceil(rem / 1000);
-                $('bNT').textContent = 'بعد ' + C.pad2(Math.floor(s / 3600)) + ':' + C.pad2(Math.floor(s / 60) % 60) + ':' + C.pad2(s % 60);
+                setNum($('bNT'), 'بعد ' + C.pad2(Math.floor(s / 3600)) + ':' + C.pad2(Math.floor(s / 60) % 60) + ':' + C.pad2(s % 60));
                 $('bFill').style.width = (sp.frac * 100).toFixed(2) + '%';
                 $('bNext').className = 'b-next' + (rem < 10 * 60000 ? ' soon' : '');
             }

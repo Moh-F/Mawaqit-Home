@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.3.1';
+    var VERSION = '1.4.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -138,6 +138,74 @@
                 UI.weather(w);
             } catch (e) { Log.err('WEATHER', e); }
         }, function (e) { Log.err('WEATHER', e); });
+    }
+
+    // ---------------------------------------------------------------- photo background on the board (no API keys)
+    var PHOTO_SRC = [['nature', 'طبيعة ومناظر (Wikimedia)'], ['islamic', 'مساجد وعمارة إسلامية (Wikimedia)'],
+        ['bing', 'صورة Bing اليومية'], ['links', 'روابط صوري الخاصة']];
+    var ph = {at: 0, busy: false, fails: 0};
+
+    function wikiPhoto(q, ok, fail) {
+        var off = Math.floor(Math.random() * 120);
+        var u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=40'
+            + '&gsroffset=' + off + '&gsrsearch=' + encodeURIComponent('incategory:"Featured_pictures_on_Wikimedia_Commons" ' + q)
+            + '&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=1920';
+        json(u, function (o) {
+            var pages = o && o.query && o.query.pages, list = [];
+            for (var k in pages) {
+                if (!pages.hasOwnProperty(k) || !pages[k].imageinfo) continue;
+                var ii = pages[k].imageinfo[0], em = ii.extmetadata || {};
+                if (!(ii.width >= 1600 && ii.width > ii.height * 1.2)) continue;
+                var artist = em.Artist ? String(em.Artist.value).replace(/<[^>]*>/g, '').trim() : '';
+                list.push([ii.thumburl || ii.url, 'Wikimedia Commons' + (artist ? ' — ' + artist : '') + (em.LicenseShortName ? ' (' + em.LicenseShortName.value + ')' : '')]);
+            }
+            if (!list.length) { fail(new Error('no wikimedia photo')); return; }
+            var pick = list[Math.floor(Math.random() * list.length)];
+            ok(pick[0], pick[1]);
+        }, fail);
+    }
+
+    function photoPick(ok, fail) {
+        var src = Store.get('photo_src');
+        if (src === 'islamic') wikiPhoto('mosque', ok, fail);
+        else if (src === 'bing') {
+            json('https://www.bing.com/HPImageArchive.aspx?format=js&n=1&mkt=en-US&idx=' + Math.floor(Math.random() * 8), function (o) {
+                var im = o && o.images && o.images[0];
+                if (!im) { fail(new Error('bing')); return; }
+                ok((/^http/.test(im.url) ? '' : 'https://www.bing.com') + im.url, 'Bing — ' + (im.copyright || ''));
+            }, fail);
+        } else if (src === 'links') {
+            var l = String(Store.get('photo_links') || '').split(/[\s,;]+/).filter(function (x) { return /^https?:\/\//.test(x); });
+            if (!l.length) { fail(new Error('no photo links')); return; }
+            ok(l[Math.floor(Math.random() * l.length)], '');
+        } else wikiPhoto('landscape', ok, fail);
+    }
+
+    /** A new picture every photo_min minutes (and right away when turned on); a failure retries after 2 minutes. */
+    function photoTick(now, force) {
+        var on = Store.get('photo_on') && Store.get('bg_mode') !== 'live';
+        if (on !== ph.on) {
+            ph.on = on;
+            UI.photoState(on);
+            if (on) {
+                var last = Store.cacheGet('photo');
+                if (last && last.url) UI.photoShow(last.url, last.credit);
+                ph.at = last && last.at ? last.at : 0;
+            }
+        }
+        if (!on || ph.busy) return;
+        var every = Math.max(1, Store.get('photo_min')) * 60000;
+        if (!force && ph.at && now - ph.at < (ph.fails ? 120000 : every)) return;
+        ph.busy = true;
+        ph.at = now;
+        var fail = function (e) { ph.busy = false; ph.fails++; Log.err('PHOTO', e); };
+        photoPick(function (url, credit) {
+            UI.photoShow(url, credit, function () {
+                ph.busy = false; ph.fails = 0;
+                Store.cachePut('photo', {url: url, credit: credit, at: now});
+                Log.info('PHOTO', 'new background');
+            }, fail);
+        }, fail);
     }
 
     // ---------------------------------------------------------------- page / background
@@ -793,7 +861,27 @@
                 act: function () { Store.set('bg_mode', Store.get('bg_mode') === 'live' ? 'own' : 'live'); UI.placeAll(); loadPage(); }},
             {label: 'تحديث الصفحة الآن', act: function () { loadPage(); fetchPrayer(); UI.bubble('جاري التحديث…'); }},
             num('إعادة تحميل الصفحة كل', 'reload_h', 1, 24, 1, ' س', back),
+            sec('خلفية الصور (على لوحة الأوقات)'),
+            tog('صورة خلفية تتبدّل', 'photo_on', function () { photoTick(Date.now(), true); }, 'بدل السماء المتحركة'),
+            {label: 'مصدر الصور', go: true, value: function () {
+                return (PHOTO_SRC.filter(function (x) { return x[0] === Store.get('photo_src'); })[0] || PHOTO_SRC[0])[1];
+            }, act: function () {
+                Menu.choice('مصدر الصور', PHOTO_SRC.map(function (x) { return x[1]; }),
+                    PHOTO_SRC.map(function (x) { return x[0]; }).indexOf(Store.get('photo_src')), function (i) {
+                        Store.set('photo_src', PHOTO_SRC[i][0]);
+                        if (PHOTO_SRC[i][0] === 'links' && !Store.get('photo_links')) { editPhotoLinks(back); return; }
+                        photoTick(Date.now(), true); back();
+                    }, back);
+            }},
+            {label: 'روابط صوري', sub: 'روابط https لصور، مفصولة بمسافة أو فاصلة', go: true,
+                value: function () { var n = String(Store.get('photo_links') || '').split(/[\s,;]+/).filter(function (x) { return /^https?:/.test(x); }).length; return n ? n + ' رابط' : 'لا شيء'; },
+                act: function () { editPhotoLinks(back); }},
+            num('تتبدّل كل', 'photo_min', 5, 720, 5, ' د', back),
+            num('تعتيم الصورة', 'photo_dim', 0, 85, 5, '%', back, function () { UI.photoState(Store.get('photo_on') && Store.get('bg_mode') !== 'live'); },
+                'حتى تبقى الأوقات واضحة'),
+            {label: 'صورة جديدة الآن', act: function () { if (Store.get('photo_on')) { photoTick(Date.now(), true); UI.bubble('جاري تحميل صورة…', 3000); } else UI.bubble('فعّل «صورة خلفية تتبدّل» أولاً', 3000); }},
             sec('البطاقات'),
+            tog('الشروق والجمعة بجانب الساعة', 'b_side', null, 'الشروق يمين الساعة، والجمعة يسارها'),
             tog('الساعة والتاريخ', 'clock_on', UI.clock),
             tog('اسم الجهاز بأعلى الشاشة', 'dev_name', UI.devName),
             posItem('clock', 'الساعة'),
@@ -811,6 +899,14 @@
             num('حجم البطاقات', 'ui_size', 60, 160, 5, '%', back, UI.placeAll),
             tog('صوت النقر', 'sounds_click')
         ], showSettings);
+    }
+
+    function editPhotoLinks(back) {
+        Menu.text('روابط الصور', Store.get('photo_links') || 'https://', function (v) {
+            Store.set('photo_links', v === 'https://' ? '' : v);
+            if (Store.get('photo_src') === 'links') photoTick(Date.now(), true);
+            back();
+        }, back, 'مثال: https://example.com/1.jpg https://example.com/2.jpg');
     }
 
     function showCountdown() {
@@ -1014,6 +1110,7 @@
         var now = Date.now(), d = new Date(now);
         UI.clock();
         if (Store.get('bg_mode') !== 'live') UI.board(st.pd);
+        photoTick(now);
         UI.countdown(st.pd && st.pd.times);
         UI.pre(st.pd && st.pd.times, Player.busy());
         if (now - lastMoon > 600000) { lastMoon = now; UI.moon(); }

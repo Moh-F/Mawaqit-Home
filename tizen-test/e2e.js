@@ -22,6 +22,7 @@ var mosque = '<!doctype html><html><body style="margin:0;background:#0b3d2e;colo
 var weather = {current: {temperature_2m: 7.4, relative_humidity_2m: 81, weather_code: 3, apparent_temperature: 4.1, wind_speed_10m: 14, is_day: 1},
     daily: {time: ['2026-11-30', '2026-12-01', '2026-12-02'], weather_code: [3, 61, 0], temperature_2m_max: [8, 6, 9],
         temperature_2m_min: [2, 1, -1], precipitation_probability_max: [20, 80, 5]}};
+var photo = fs.readFileSync(path.join(ROOT, 'img', 'moon_tex.jpg'));
 var mp3 = fs.readFileSync(path.join(ROOT, 'audio', 'Madinah_1.mp3'));
 var ayahs = {data: {ayahs: [{text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ٱلْحَمْدُ لِلَّهِ'}, {text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ'}, {text: 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'}]}};
 
@@ -48,6 +49,9 @@ server.listen(0, async function () {
         if (/open-meteo/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(weather)});
         if (/ipwho/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({success: true, latitude: 49.2, longitude: 7, city: 'Saarbrücken'})});
         if (/alquran\.cloud/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(ayahs)});
+        if (/commons\.wikimedia\.org/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({query: {pages: {1: {imageinfo: [
+            {thumburl: 'https://upload.wikimedia.org/test/photo.jpg', width: 1920, height: 1080, extmetadata: {Artist: {value: 'Tester'}, LicenseShortName: {value: 'CC BY-SA 4.0'}}}]}}}})});
+        if (/upload\.wikimedia\.org/.test(u)) return route.fulfill({status: 200, contentType: 'image/jpeg', body: photo});
         if (/\.mp3/.test(u)) return route.fulfill({status: 200, contentType: 'audio/mpeg', body: mp3});
         return route.fulfill({status: 404, body: ''});
     });
@@ -127,6 +131,18 @@ server.listen(0, async function () {
     await key(406);
     await page.waitForTimeout(700);
     await shot('05-board');
+    check(await page.evaluate(function () { return !document.getElementById('bSr').classList.contains('hidden') && document.getElementById('b_sh').classList.contains('hidden'); }),
+        'sunrise beside the clock (not in the row)');
+    check(await page.evaluate(function () { return document.querySelectorAll('#bS i.dg').length === 2; }), 'seconds in fixed-width digit boxes');
+    // photo background
+    await page.evaluate(function () { Store.set('photo_on', true); });
+    await page.waitForTimeout(1500);
+    check(await page.evaluate(function () {
+        return /photo\.jpg/.test(document.getElementById('phA').style.backgroundImage + document.getElementById('phB').style.backgroundImage);
+    }), 'photo background loaded');
+    await shot('05b-board-photo');
+    await page.evaluate(function () { Store.set('photo_on', false); });
+    await page.waitForTimeout(600);
     await page.evaluate(function () { Store.set('bg_mode', 'own'); UI.placeAll(); });
 
     // adhan -> du'a -> iqama, sped up
@@ -175,6 +191,9 @@ server.listen(0, async function () {
     await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(1500);
     check(await mode() === 'quran', 'Quran reading started');
+    await page.waitForTimeout(1500);
+    check(await page.evaluate(function () { return /\d\d:\d\d/.test(document.getElementById('plT1').textContent) && /\d\d:\d\d/.test(document.getElementById('plKT').textContent); }),
+        'player shows total and the time at the marker');
     await shot('09-quran');
     await key(10009);
 

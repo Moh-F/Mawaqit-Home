@@ -52,6 +52,10 @@
         sounds_click: false,
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,
+        b_side: true,               // board: sunrise right of the clock, Jumuah left of it (else sunrise card + Jumuah under the name)
+        photo_on: false,            // board: photo background that changes every photo_min minutes
+        photo_src: 'nature',        // nature | islamic | bing | links
+        photo_min: 30, photo_dim: 45, photo_links: '',
         back_stay: true,            // Back never hides the app: it stays the TV's "last app" (Autorun Last App)
         tv_min_vol: 0,              // raise the TV volume to at least this for the adhan (0 = leave it), restored after
         alarm_test_at: 0
