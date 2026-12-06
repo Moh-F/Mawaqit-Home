@@ -29,11 +29,14 @@ jobs:
           npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/player.js
           npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/app.js
           npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/data.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/sync.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/crypto.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tizen/js/qrcode.js
           python3 -c "import json; json.load(open('tizen/data/azkar.json', encoding='utf-8'))"
           python3 -c "import xml.dom.minidom as m; m.parse('tizen/config.xml')"
 
       - name: Unit tests
-        run: node tizen-test/core.test.js
+        run: node tizen-test/core.test.js && node tizen-test/sync.test.js
 
       # The .wgt must be signed with YOUR Samsung certificate on your PC (see tizen/README-AR.md).
       # This zip is the ready project folder, to download and build without cloning.

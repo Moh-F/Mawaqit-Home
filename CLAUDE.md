@@ -1,7 +1,7 @@
 # CLAUDE.md — Mawaqit Home
 
 > ذاكرة المشروع لـ Claude. اقرأها كاملة قبل أي عمل، وحدّثها في نهاية كل مهمة (انظر «قاعدة التحديث» بالأسفل).
-> آخر تحديث: 2026-12-06 · Android `2.1.76` (رقم البناء من CI) · Samsung TV `tizen 1.3.0`
+> آخر تحديث: 2026-12-06 · Android `2.1.76` (رقم البناء من CI) · Samsung TV `tizen 1.4.0`
 > 🗺️ **المرجع الشامل لكل التطبيقات:** `Moh-F/App-Template/docs/PROJECTS_OVERVIEW.md` (المصدر الوحيد). عند أي تغيير في هذا التطبيق (إصدار، ميزة، قرار، مشكلة مفتوحة) حدّث سطره هناك أيضاً بـ PR صغير على App-Template.
 
 ## قواعد العمل الثابتة (متفق عليها مع Moh)
@@ -26,8 +26,8 @@
   - `applicationId com.moh.mawaqithome` · `minSdk 22` · `targetSdk 28` (مقصود: تثبيت جانبي على Fire OS 6).
   - `versionName = 2.1.<run_number>` و `versionCode = 100 + run` — الرقم يأتي تلقائياً من رقم تشغيل CI.
 - **Samsung TV (Tizen 3.0+, Chromium 47):** `tizen/` تطبيق ويب `.wgt` بـ ES5 فقط (لا `let`/arrow/CSS variables/flex gap).
-  `tizen/js/{app,core,data,menu,player,store,ui}.js`، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
-  اختبارات: `node tizen-test/core.test.js` و `QUICK=1 node tizen-test/e2e.js` (Playwright/Chromium).
+  `tizen/js/{app,core,data,menu,player,store,ui,sync}.js` (+ `crypto.js`, `qrcode.js` منقولان من FA IPTV)، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
+  اختبارات: `node tizen-test/core.test.js` و `node tizen-test/sync.test.js` و `QUICK=1 node tizen-test/e2e.js` و `node tizen-test/sync-e2e.js` (Playwright/Chromium).
 - **صفحات GitHub Pages:** `docs/remote/` (لوحة تحكم عن بُعد للإعدادات)، `docs/logs/` (عارض السجلات).
 - `audio/` مكتبة أذان/دعاء/أذكار مدمجة. `tools/stamp_icon.py` يطبع رقم الإصدار على الأيقونة، `tools/moon_texture.py`.
 
@@ -47,6 +47,7 @@
 - **12-01:** Tizen 1.1.0 — لوحة صلاة متحركة جديدة كافتراضي (mawaqit.net يرفض العرض داخل iframe على التلفاز)، اختبار الفتح التلقائي (#4).
 - **12-05:** دُمج #5: سكربت `tizen/tools/tv-apps.ps1` (قائمة تطبيقات التلفاز، وحذف تطبيقات المصنع المكتوبة في `tv-remove.txt` فقط بعد YES، يرفض حزم النظام و Mawaqit/FA IPTV) + ملاحظات الفتح التلقائي عند تشغيل التلفاز في `tizen/README-AR.md`.
 - **12-06:** أُضيفت شهادات Samsung كأسرار؛ إصلاح قراءة الإصدار في `tizen-release.yml` → أول إصدار `tizen-v1.3.0`.
+- **12-06:** Tizen 1.4.0 — التلفاز ينضم لمزامنة GitHub نفسها (`sync/settings.json` + أوامر `sync/cmds.json` من `docs/remote`)، ربط بـ QR (المستودع والمفتاح مشفّران AES-GCM عبر relay لوحة `apps-dashboard`).
 - **12-04:** اسم الجهاز الحالي أعلى الشاشة (Android + Tizen 1.2.0, #6)؛ Tizen 1.3.0: إعادة تصميم الإعدادات، وقت القرآن الثابت، إصلاح العجمي، قسم «التلفاز والريموت» (#7).
 
 ## قرارات متفق عليها
@@ -57,12 +58,14 @@
 - الأرقام: أرقام بعرض ثابت (tabular) وفرض LTR داخل النص العربي لمنع انعكاس الأرقام.
 - أخطاء الشبكة (IOException) تبقى في السجل المحلي فقط ولا تُرسل للوحة.
 - Tizen: زر Back يُبقي التطبيق ظاهراً افتراضياً (ليبقى «آخر تطبيق» عند تشغيل التلفاز). أزرار الصوت/القنوات لا تُبتلع أبداً.
-- Tizen لا يمكنه: استبدال Launcher، ADB/CEC، إيقاظ التلفاز، Alexa، قراءة قائمة التطبيقات، التحديث الذاتي (حتى الآن).
+- Tizen لا يمكنه: استبدال Launcher، ADB/CEC، إيقاظ التلفاز، Alexa، قراءة قائمة التطبيقات، التحديث الذاتي (حتى الآن)، **ولا فتح خادم على الشبكة المحلية** (لذلك التحكم من الجوال يمر عبر مستودع المزامنة).
+- مزامنة Tizen ↔ Android: تُزامن فقط المفاتيح بنفس النوع والمعنى (قائمة `LOCAL` و `RENAME` في `tizen/js/sync.js`). التلفاز لا يغيّر نوع JSON لمفتاح يملكه Android (وإلا `ClassCastException` في `SharedPreferences`)، ويُبقي مفاتيح Android كما هي عند الكتابة.
 
 ## مفتوح / معروف
 - `tv-apps.ps1`: حذف e-Manual جُرِّب على UE50MU6170؛ بقية الحزم لم تُجرَّب.
 - الإصدار يُقرأ من `tizen/config.xml` بـ node (وسم `<widget>` على عدة أسطر؛ grep السابق أعاد رقماً فارغاً).
 - Tizen 1.3.0: لم يُجرَّب على التلفاز الحقيقي (API الصوت، بث العجمي).
+- Tizen 1.4.0: الربط والمزامنة جُرّبا في Chromium فقط (GitHub والـ relay وهميان)؛ لم يُجرَّب على التلفاز.
 - لا يوجد `CHANGELOG.md` لنسخة Android (الإصدار يُرقَّم تلقائياً).
 
 ## العلاقة بالتطبيقات الأخرى

@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.4.0
+- Phone remote and settings sync: the TV joins the same private GitHub repository as the Android app (`sync/settings.json`, `sync/cmds.json`). The web panel (moh-f.github.io/Mawaqit-Home/remote) can test an adhan, play a surah, stop, show a message, wake the screen and change a setting on the TV; commands arrive within about a minute.
+- Pairing without typing on the remote: Settings > "Phone remote and sync" shows a QR code; the phone sends the repository and token encrypted (AES-256-GCM, key only in the QR code) through the dashboard relay.
+- Only keys both apps read the same way are shared; TV-only things (sizes, positions, TV volume, Back key, favourite apps) never leave the TV. A "receive only" switch and a device name for targeted commands.
+- التحكم من الجوال ومزامنة الإعدادات: التلفاز ينضم لنفس المستودع الخاص الذي يستعمله تطبيق Android. من صفحة التحكم: تجربة أذان، تشغيل سورة، إيقاف، رسالة على الشاشة، إيقاظ الشاشة، وتغيير أي إعداد، ويصل الأمر خلال دقيقة تقريباً.
+- الربط بدون كتابة بالريموت: الإعدادات > «التحكم من الجوال والمزامنة» يعرض رمز QR، والجوال يرسل المستودع والمفتاح مشفّرين.
+- تُزامَن فقط الإعدادات التي يفهمها التطبيقان بنفس المعنى؛ إعدادات التلفاز نفسه (الأحجام والمواقع والصوت وزر الرجوع) لا تخرج منه. خيار «يستقبل فقط» واسم للتلفاز لتوجيه الأوامر له.
+
 ## 1.3.0
 - Settings redesigned: grouped sections, icons, a one-line summary under each entry, on/off switches, a breadcrumb, key hints, a scroll bar.
 - Scheduled Quran at a fixed hour: the time can now be set and saved (new time picker: left/right or type 2130 for 21:30). Unsaved edits are dropped by "back without saving".

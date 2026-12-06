@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.3.0';
+    var VERSION = '1.4.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -470,6 +470,9 @@
                 var v = TV.volume();
                 return (Store.get('back_stay') ? 'الرجوع لا يغلق التطبيق' : 'الرجوع مرتين يخفي التطبيق') + (v !== null ? '  •  الصوت ' + v : '');
             }, function () { showTv(); }),
+            go('phone', 'التحكم من الجوال والمزامنة', function () {
+                return Sync.configured() ? 'مربوط  •  ' + Sync.status() : 'غير مربوط  •  اربطه بالجوال عبر رمز QR';
+            }, showSync),
             go('status', 'أوقات اليوم والتنبيهات', st.source, showStatus),
             go('backup', 'نسخ احتياطي واستعادة', 'نسخة تلقائية كل يوم', showBackup),
             go('log', 'سجل الأحداث', 'للتشخيص عند وجود مشكلة', function () { Menu.info('سجل الأحداث', Log.lines().slice(-80).reverse().join('\n') || '—', back, true); }),
@@ -966,10 +969,126 @@
         ], showSettings);
     }
 
+    // ---------------------------------------------------------------- phone remote and settings sync (sync.js)
+    function showSync() {
+        var back = showSync;
+        var c = Sync.cfg();
+        var items = [
+            {label: 'الحالة', value: function () { return Sync.configured() ? Sync.status() : (c.repo ? 'متوقفة' : 'غير مربوط'); }},
+            {label: 'ربط بالجوال (رمز QR)', sub: 'امسح الرمز بكاميرا الجوال، وصفحة التحكم ترسل المستودع والمفتاح مشفّرين للتلفاز', go: true, act: showPair}
+        ];
+        if (c.repo) {
+            items.push(
+                {label: 'المزامنة والأوامر', sub: 'المستودع ' + c.repo, sw: function () { return Sync.cfg().on; }, act: function () {
+                    Sync.set('on', !Sync.cfg().on); Sync.start(); Menu.refresh();
+                }},
+                {label: 'هذا التلفاز يستقبل فقط', sub: 'يأخذ الإعدادات المشتركة ولا يرسل تغييراته', sw: function () { return Sync.cfg().recv; }, act: function () {
+                    Sync.set('recv', !Sync.cfg().recv); Menu.refresh();
+                }},
+                {label: 'مزامنة الآن', act: function () {
+                    UI.bubble('جاري المزامنة…', 0);
+                    Sync.now(function () { UI.bubble(Sync.status(), 4000); Menu.refresh(); });
+                }},
+                {label: 'اسم هذا التلفاز', sub: 'يظهر في صفحة التحكم، ويمكن توجيه الأوامر له باسمه', value: Sync.deviceName(), go: true, act: function () {
+                    Menu.text('اسم هذا التلفاز', Sync.deviceName(), function (v) { Sync.set('name', v); back(); }, back);
+                }},
+                {label: 'فصل التلفاز وحذف المفتاح منه', danger: true, act: function () {
+                    Menu.open('تأكيد', [{label: 'نعم، افصل', act: function () { Sync.forget(); UI.bubble('تم الفصل وحذف المفتاح من التلفاز'); back(); }},
+                        {label: 'إلغاء', act: back}], back, 1);
+                }}
+            );
+        }
+        items.push({label: 'صفحة التحكم: ' + Sync.PANEL.replace('https://', '') + ' — منها: تجربة أذان، تشغيل سورة، إيقاف، رسالة على الشاشة، '
+            + 'وتغيير أي إعداد. الأمر يصل خلال دقيقة تقريباً. إعدادات هذا التلفاز (الأحجام، المواقع، الصوت، زر الرجوع) لا تُزامن.', info: true});
+        Menu.open('التحكم من الجوال والمزامنة', items, showSettings);
+    }
+
+    function showPair() {
+        var box = $('qr'), done = false;
+        var close = function () { Sync.pairStop(); UI.show(box, false); showSync(); };
+        var p = Sync.pairStart(function (r) {
+            done = true;
+            UI.show(box, false);
+            UI.bubble('✓ تم الربط مع ' + r.repo + ' — المزامنة تعمل الآن', 6000);
+            showSync();
+        }, function () { UI.show(box, false); UI.bubble('انتهت صلاحية الرمز — افتح الربط من جديد', 6000); showSync(); });
+        $('qrCode').innerHTML = '';
+        $('qrCode').appendChild(qrCanvas(p.url, 520));
+        UI.show(box, true);
+        Menu.open('ربط بالجوال', [
+            {label: '1. امسح الرمز بكاميرا الجوال.', info: true},
+            {label: '2. في الصفحة: اكتب المستودع الخاص (مثل Moh-F/mawaqit-sync) ومفتاح GitHub، إن لم يكونا محفوظين على الجوال.', info: true},
+            {label: '3. اضغط «ربط التلفاز». يتصل التلفاز خلال ثوانٍ.', info: true},
+            {label: 'الرمز صالح 15 دقيقة. المفتاح يُشفَّر على الجوال ولا يقرؤه إلا هذا التلفاز.', info: true},
+            {label: 'إلغاء', act: close}
+        ], close, 4);
+        var watch = setInterval(function () {                           // menu closed some other way: stop waiting
+            if (done || !Sync.pairing()) { clearInterval(watch); return; }
+            if (!Menu.isOpen()) { clearInterval(watch); Sync.pairStop(); UI.show(box, false); }
+        }, 1000);
+    }
+
+    function qrCanvas(text, px) {
+        var q = root.qrcode(0, 'M');
+        q.addData(text);
+        q.make();
+        var n = q.getModuleCount(), quiet = 3, cell = Math.max(2, Math.floor(px / (n + quiet * 2)));
+        var size = cell * (n + quiet * 2);
+        var cv = document.createElement('canvas');
+        cv.width = size; cv.height = size;
+        var x = cv.getContext('2d');
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, size, size);
+        x.fillStyle = '#000000';
+        for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+        return cv;
+    }
+
+    /** Settings that arrived from another device or the web panel. */
+    function afterSync(ch, from) {
+        UI.placeAll();
+        scheduleAlarms();
+        if (ch.hasOwnProperty('url')) { st.conf = null; loadPage(); fetchPrayer(); }
+        for (var k in ch) if (ch.hasOwnProperty(k) && /^w_/.test(k)) { fetchWeather(); break; }
+        if (Menu.isOpen()) Menu.refresh();
+        UI.bubble('⟳ وصلت إعدادات جديدة من «' + from + '»', 5000);
+    }
+
+    /** A command from the web panel (same set as the Android app). */
+    function runCommand(c) {
+        var arg = String(c.arg === undefined || c.arg === null ? '' : c.arg).trim();
+        var front = function () { if (document.hidden && TV.tizen) TV.launch(TV.appId()); App.wake(); };
+        switch (c.t) {
+            case 'adhan_test': {
+                var i = /^[0-4]$/.test(arg) ? +arg : 1;
+                front(); Player.adhan(i, true); break;
+            }
+            case 'quran_play': {
+                var s = parseInt(arg, 10);
+                if (s >= 1 && s <= 114) { front(); Player.quran({s: s}, true); }
+                break;
+            }
+            case 'stop': Player.stop(false); App.afterEvent(false); break;
+            case 'reload': loadPage(); fetchPrayer(); fetchWeather(); break;
+            case 'wake': front(); break;
+            case 'msg': if (arg) { front(); UI.bubble('📩 ' + arg, 20000); } break;
+            case 'set': {
+                var k = Sync._.localKey(String(c.k || ''));
+                if (!Store.DEFAULTS.hasOwnProperty(k) || Sync._.shared(Store.DEFAULTS).indexOf(k) < 0) break;
+                var v = Sync._.fromRemote(k, c.v, Store.DEFAULTS[k]);
+                if (v === undefined) { Log.info('SYNC', 'set ' + k + ': value not usable here'); break; }
+                var o = {}; o[k] = v;
+                Store.set(k, v);
+                afterSync(o, 'صفحة التحكم');
+                break;
+            }
+            default:
+        }
+    }
+
     function showAbout() {
         Menu.info('حول Mawaqit Home', 'Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار ' + VERSION
             + '\n\nالجهاز: ' + TV.model()
-            + '\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل محفوظة على التلفزيون فقط.'
+            + '\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.'
             + '\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك (المحتوى لأصحابه)، والبديل Aladhan. الطقس: Open-Meteo (CC BY 4.0). '
             + 'نص القرآن: api.alquran.cloud، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).'
             + '\n\n© 2026 Moh-F. جميع الحقوق محفوظة.', showSettings);
@@ -1116,6 +1235,9 @@
         });
         // never keep the splash longer than 12 s, even offline
         setTimeout(function () { UI.splash(100); }, 12000);
+        Sync.onApplied = afterSync;
+        Sync.onCommand = runCommand;
+        Sync.start();
         tick();
         setInterval(tick, 500);
     }
