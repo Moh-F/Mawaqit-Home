@@ -10,6 +10,12 @@
 - لوحة الأوقات: الشروق يمين الساعة والجمعة يسارها، تحتها بقليل (خيار في الإعدادات).
 - خلفية صور اختيارية تتبدّل كل مدة: طبيعة أو مساجد من Wikimedia، صورة Bing اليومية، أو روابطك، مع تعتيم قابل للضبط.
 
+## 1.3.1
+- The adhan never waits for the network: when the TV is offline (or the chosen sound has not started after 6 s) it plays the built-in adhan / du'a shipped inside the app. Fajr gets the built-in fajr adhan.
+- The network recovers by itself after the TV wakes from standby (checked every 10 s, the "online" event is not always delivered); the "no internet" notice is not shown over the adhan.
+- الأذان لا ينتظر الإنترنت أبداً: إذا كان التلفاز بدون اتصال (أو لم يبدأ الصوت المختار خلال 6 ث) يُشغَّل الأذان/الدعاء المدمج داخل التطبيق، وللفجر أذان الفجر المدمج.
+- الاتصال يعود تلقائياً بعد استيقاظ التلفاز (فحص كل 10 ث)، ولا تظهر رسالة «لا يوجد اتصال» فوق الأذان.
+
 ## 1.3.0
 - Settings redesigned: grouped sections, icons, a one-line summary under each entry, on/off switches, a breadcrumb, key hints, a scroll bar.
 - Scheduled Quran at a fixed hour: the time can now be set and saved (new time picker: left/right or type 2130 for 21:30). Unsaved edits are dropped by "back without saving".

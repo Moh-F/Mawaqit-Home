@@ -166,6 +166,27 @@ server.listen(0, async function () {
     await key(10009);
     check(await mode() === null, 'Back cancels the iqama');
 
+    // offline: a sound from the internet is replaced by the built-in adhan right away (never waits for the network)
+    await page.evaluate(function () { Store.set('adhan_url', 'Islam_Sobhi.mp3'); Store.set('iq_on', false); });
+    // (navigator.onLine is faked: real offline mode would also block this local test server, unlike files inside the .wgt)
+    await page.evaluate(function () { Object.defineProperty(navigator, 'onLine', {get: function () { return false; }, configurable: true}); });
+    await page.evaluate(function () { Player.adhan(2, true); });
+    await page.waitForTimeout(500);
+    var src = await page.evaluate(function () { return document.getElementById('aMain').src; });
+    check(await mode() === 'adhan' && /audio\/Makkah\.mp3$/.test(src), 'offline adhan plays the built-in sound (' + src.split('/').pop() + ')');
+    await page.evaluate(function () { delete navigator.onLine; });
+    await key(10009);
+    await page.waitForTimeout(300);
+    if (await mode()) { await page.evaluate(function () { Player.stop(false); }); }
+
+    // a stream that never starts -> built-in adhan after 6 s
+    await page.route('**/Islam_Sobhi.mp3', function () { /* hang: never answer */ });
+    await page.evaluate(function () { Player.adhan(3, true); });
+    await page.waitForTimeout(6800);
+    src = await page.evaluate(function () { return document.getElementById('aMain').src; });
+    check(await mode() === 'adhan' && /audio\/Makkah\.mp3$/.test(src), 'stalled stream falls back to the built-in adhan (' + src.split('/').pop() + ')');
+    await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); });
+
     // Quran
     await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(1500);

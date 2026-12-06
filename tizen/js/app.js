@@ -1089,6 +1089,20 @@
         json('data/azkar.json', function (a) { azSets = a; pick(); }, function (e) { Log.err('AZKAR', e); ok(null); });
     }
 
+    // ---------------------------------------------------------------- network: recover after standby / a drop
+    var netDown = false, lastNetCheck = 0;
+    function netBack() {
+        netDown = false;
+        loadPage(); fetchPrayer(); fetchWeather();
+        lastWeather = lastPrayerFetch = Date.now();
+    }
+    /** The 'online' event is not always delivered after the TV wakes up: check every 10 s while the network was down. */
+    function netWatch(now) {
+        if (!netDown || now - lastNetCheck < 10000 || Player.busy()) return;
+        lastNetCheck = now;
+        if (navigator.onLine) { Log.info('NET', 'back online -> refreshing'); netBack(); }
+    }
+
     // ---------------------------------------------------------------- main loop
     var lastMoon = 0, lastWeather = Date.now(), lastPrayerFetch = Date.now(), lastShift = 0, lastBackup = '';
 
@@ -1112,6 +1126,7 @@
             var key = d.toDateString();
             if (lastBackup !== key) { lastBackup = key; Store.cachePut('autobackup', {at: now, s: Store.snapshot()}); }
         }
+        netWatch(now);
         if (now - lastWeather > 600000) { lastWeather = now; fetchWeather(); }
         if (now - lastPrayerFetch > 3600000) { lastPrayerFetch = now; fetchPrayer(); }
         if (Store.get('bg_mode') === 'live' && now - st.pageLoadedAt > Store.get('reload_h') * 3600000 && !Player.busy()) loadPage();
@@ -1194,12 +1209,18 @@
             if (document.hidden) { st.hiddenAt = Date.now(); TV.screenSaver(true); return; }
             TV.screenSaver(false);
             Log.info('APP', 'visible again');
+            // the TV may have dropped the network while we were hidden / in standby: reconnect as soon as it is back
+            if (!navigator.onLine || Date.now() - st.hiddenAt > 5 * 60000) netDown = true;
             handleLaunch();
             if (!parseToday()) fetchPrayer();
             tick();
         });
-        window.addEventListener('online', function () { Log.info('NET', 'online'); loadPage(); fetchPrayer(); fetchWeather(); });
-        window.addEventListener('offline', function () { UI.bubble('لا يوجد اتصال بالإنترنت — بانتظار الشبكة…', 8000); });
+        window.addEventListener('online', function () { Log.info('NET', 'online'); netBack(); });
+        window.addEventListener('offline', function () {
+            Log.info('NET', 'offline');
+            netDown = true;
+            if (!Player.busy()) UI.bubble('لا يوجد اتصال بالإنترنت — بانتظار الشبكة…', 8000);   // the adhan plays from the TV anyway
+        });
         ipLookup(function () {
             UI.splash(70);
             fetchPrayer(function () {

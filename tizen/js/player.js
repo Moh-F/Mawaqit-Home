@@ -22,6 +22,15 @@
         return D.REPO_RAW + dir + encodeURIComponent(name);
     }
 
+    /** Built-in adhan / du'a inside the .wgt: used when the chosen sound would need the network and it is not there. */
+    function offlineSound(name, idx, dua) {
+        if (name && D.BUNDLED[name]) return 'audio/' + name;
+        if (dua) return 'audio/Dua_Afasy.mp3';
+        return idx === 0 ? 'audio/Umm_Al_Quwain_Fajr.mp3' : 'audio/Makkah.mp3';
+    }
+
+    function isOnline() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
+
     function soundLabel(name) {
         if (!name) return 'بدون';
         var all = D.ADHAN_CATALOG.concat(D.DUA_CATALOG);
@@ -40,7 +49,7 @@
     var P = {
         mode: null,         // null | ann | adhan | dua | iqama | quran | azkar
         idx: -1, test: false, at: 0, ret: false,
-        soundUrl: soundUrl, soundLabel: soundLabel,
+        soundUrl: soundUrl, soundLabel: soundLabel, offlineSound: offlineSound,
 
         busy: function () { return P.mode !== null; },
 
@@ -89,22 +98,34 @@
             if (idx === 1 && new Date().getDay() === 5) pick = Store.get('adhan_fri_url');
             if (!pick && idx === 0) pick = Store.get('adhan_fajr_url');
             if (!pick && idx > 0) pick = Store.get('adhan_p' + idx);
-            var u = soundUrl(pick || Store.get('adhan_url'));
+            var name = pick || Store.get('adhan_url');
+            var u = soundUrl(name), local = offlineSound(name, idx, false);
+            // the adhan never waits for the network: offline -> the built-in sound right away
+            if (u !== local && !isOnline()) { Log.info('ADHAN', 'offline -> built-in ' + local); u = local; }
             Log.info('ADHAN', 'start ' + (D.PRAYERS[idx] || 'test') + ' ' + u);
             UI.show($('ann'), true);
             $('ann').textContent = 'أذان ' + UI.prayerName(idx);
-            if (!u) { UI.bubble('لم تُحدَّد نغمة أذان — الإعدادات ← الأذان'); P.afterAdhan(); return; }
-            stopAudio(aMain);
-            aMain.volume = P.volume(idx);
-            aMain.onended = function () { P.afterAdhan(); };
-            aMain.onerror = function () {
-                Log.info('ADHAN', 'audio error ' + u);
-                UI.bubble('تعذّر تشغيل صوت الأذان — تحقق من الإنترنت أو اختر صوتاً آخر', 6000);
-                P.afterAdhan();
+            var started = false;
+            var play = function (src, canFallBack) {
+                stopAudio(aMain);
+                aMain.volume = P.volume(idx);
+                aMain.onplaying = function () { started = true; };
+                aMain.onended = function () { P.afterAdhan(); };
+                aMain.onerror = function () {
+                    Log.info('ADHAN', 'audio error ' + src);
+                    if (canFallBack && P.mode === 'adhan') { play(local, false); return; }
+                    UI.bubble('تعذّر تشغيل صوت الأذان — اختر صوتاً آخر', 6000);
+                    P.afterAdhan();
+                };
+                aMain.src = src;
+                var pr = aMain.play();
+                if (pr && pr.catch) pr.catch(function (e) { if (!e || e.name !== 'AbortError') Log.err('ADHAN', e); });   // Abort = we switched source
+                // a sound from the internet that has not started after 6 s (no network yet) -> built-in adhan
+                if (canFallBack) later(function () {
+                    if (P.mode === 'adhan' && !started) { Log.info('ADHAN', 'no sound after 6 s -> built-in ' + local); play(local, false); }
+                }, 6000);
             };
-            aMain.src = u;
-            var pr = aMain.play();
-            if (pr && pr.catch) pr.catch(function (e) { Log.err('ADHAN', e); });
+            play(u, u !== local);
             later(function () { if (P.mode === 'adhan') P.afterAdhan(); }, 10 * 60000);   // guard
         },
 
@@ -113,7 +134,9 @@
             stopAudio(aMain);
             UI.show($('ann'), false);
             P.mode = 'dua';
-            var text = Store.get('adhan_dua_show'), au = soundUrl(Store.get('adhan_dua_url'));
+            var duaName = Store.get('adhan_dua_url');
+            var text = Store.get('adhan_dua_show'), au = soundUrl(duaName);
+            if (au && !isOnline()) au = offlineSound(duaName, P.idx, true);
             var minMs = Math.max(1, Store.get('adhan_dua_secs')) * 1000;
             var el = $('dua'), ws = words(D.DUA_TEXT.replace(/\n/g, ' \n '));
             var finish = function () { later(P.endAdhan, Math.max(0, Store.get('adhan_wait')) * 1000); };
@@ -131,7 +154,8 @@
             }
             stopAudio(aDua);
             aDua.volume = P.volume(P.idx);
-            aDua.onplaying = function () { showText(true); };
+            var duaOn = false;
+            aDua.onplaying = function () { duaOn = true; showText(true); };
             aDua.ontimeupdate = function () {
                 if (!text || !aDua.duration) return;
                 var lead = Store.get('adhan_dua_lead') / 100;
@@ -139,10 +163,20 @@
                 paintWords(el, ws, f <= 0 ? -1 : C.wordAt(ws, f));
             };
             aDua.onended = function () { if (text) paintWords(el, ws, ws.length); finish(); };
-            aDua.onerror = function () { Log.info('ADHAN', 'dua audio error'); showText(false); later(finish, text ? minMs : 0); };
+            var gaveUp = false;
+            var noDuaSound = function (why) {
+                if (gaveUp || P.mode !== 'dua') return;
+                gaveUp = true;
+                Log.info('ADHAN', why);
+                stopAudio(aDua);
+                showText(false);
+                later(finish, text ? minMs : 0);
+            };
+            aDua.onerror = function () { noDuaSound('dua audio error'); };
             aDua.src = au;
             var pr = aDua.play();
             if (pr && pr.catch) pr.catch(function (e) { Log.err('DUA', e); });
+            later(function () { if (!duaOn) noDuaSound('dua sound did not start within 6 s -> text only'); }, 6000);
         },
 
         endAdhan: function () {
