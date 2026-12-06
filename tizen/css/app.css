@@ -4,6 +4,11 @@
 @font-face { font-family: 'Amiri'; src: url('../fonts/Amiri-Regular.ttf'); font-weight: 400; }
 @font-face { font-family: 'Amiri'; src: url('../fonts/Amiri-Bold.ttf'); font-weight: 700; }
 
+/* fixed-width digits for every number that ticks (see UI.num): nothing shifts while seconds count */
+.num, .num * { direction: ltr; unicode-bidi: embed; }
+i.dg { font-style: normal; display: inline-block; width: .58em; text-align: center; }
+i.dc { font-style: normal; display: inline-block; width: .3em; text-align: center; }
+
 /* Colours are literal (no CSS variables / flex gap): 2017-2019 TVs run Chromium 47-63. */
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
@@ -35,6 +40,11 @@ body { font-family: 'Tajawal', 'SamsungOneArabic', sans-serif; color: #fff; -web
 @keyframes drift1 { from { transform: translate(0, 0); } to { transform: translate(380px, 160px); } }
 @-webkit-keyframes drift2 { from { -webkit-transform: translate(0, 0); } to { -webkit-transform: translate(-420px, -120px); } }
 @keyframes drift2 { from { transform: translate(0, 0); } to { transform: translate(-420px, -120px); } }
+.ph-l { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; background-size: cover; background-position: center;
+    -webkit-transition: opacity 3s ease; transition: opacity 3s ease; }
+#phDim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; -webkit-transition: opacity 1s; transition: opacity 1s; }
+body.photo #stars, body.photo .glow { display: none; }
+#phCredit { position: absolute; bottom: 6px; left: 20px; font-size: 15px; opacity: .45; direction: ltr; max-width: 900px; white-space: nowrap; overflow: hidden; }
 #stars { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; -webkit-transition: opacity 6s; transition: opacity 6s; }
 body[data-sky="night"] #stars { opacity: 1; } body[data-sky="dawn"] #stars { opacity: .45; }
 #stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff;
@@ -49,6 +59,12 @@ body[data-sky="night"] #stars { opacity: 1; } body[data-sky="dawn"] #stars { opa
 #board .b-sub { font-size: 26px; opacity: .8; margin-top: 4px; }
 
 #board .b-center { position: absolute; top: 110px; left: 0; right: 0; text-align: center; }
+#board .b-clockrow { position: relative; display: inline-block; }
+#board .b-side { position: absolute; bottom: -78px; text-align: center; padding: 8px 22px 10px; border-radius: 22px; min-width: 190px;
+    background: rgba(0, 0, 0, .25); border: 2px solid rgba(255, 255, 255, .14); }
+#board .b-sr { left: 100%; margin-left: 6px; } #board .b-jm { right: 100%; margin-right: 6px; }   /* the clock is LTR: sunrise on its right, Jumuah on its left */
+#board .b-side .sn { display: block; font-size: 26px; color: #ffe3a3; }
+#board .b-side .st { display: block; font-size: 46px; font-weight: 700; line-height: 1.1; }
 #board .b-clock { font-size: 250px; font-weight: 700; line-height: 1; direction: ltr; letter-spacing: 4px;
     text-shadow: 0 6px 40px rgba(0, 0, 0, .35); }
 #board .b-clock small { font-size: 84px; opacity: .6; margin-left: 14px; font-weight: 400; }
@@ -179,8 +195,18 @@ body.devname .w-tc { top: 70px; }
     font-size: 70px; line-height: 1.9; padding: 20px 40px; overflow: hidden; }
 #plText .w { color: rgba(255, 255, 255, .5); transition: color .15s; }
 #plText .w.done { color: #fff; } #plText .w.cur { color: #F4C95D; }
-#plBar { height: 12px; background: rgba(255, 255, 255, .15); border-radius: 8px; overflow: hidden; direction: rtl; }
-#plFill { height: 100%; width: 0; background: #F4C95D; transition: width .3s linear; }
+#plTimes { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    direction: rtl; padding-top: 34px; }
+#plT0, #plT1 { font-size: 26px; opacity: .75; width: 150px; direction: ltr; }
+#plT0 { text-align: right; padding-left: 22px; } #plT1 { text-align: left; padding-right: 22px; }
+#plBar { position: relative; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; height: 12px; background: rgba(255, 255, 255, .15); border-radius: 8px; direction: rtl; }
+#plFill { position: absolute; right: 0; top: 0; }
+#plKnob { position: absolute; top: 50%; right: 0; width: 26px; height: 26px; margin: -13px -13px 0 0; border-radius: 50%; background: #F4C95D;
+    box-shadow: 0 0 0 6px rgba(244, 201, 93, .25); -webkit-transition: right .3s linear; transition: right .3s linear; }
+#plKT { position: absolute; bottom: 30px; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); white-space: nowrap;
+    font-size: 24px; font-weight: 700; color: #F4C95D; direction: ltr; background: rgba(0, 0, 0, .45); border-radius: 10px; padding: 0 10px; }
+#plKT:empty { display: none; }
+#plFill { height: 100%; width: 0; background: #F4C95D; border-radius: 8px; transition: width .3s linear; }
 #plInfo { font-size: 26px; opacity: .8; text-align: center; margin-top: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- menu (settings) */
@@ -257,3 +283,95 @@ body.devname .w-tc { top: 70px; }
 #splash.gone { opacity: 0; pointer-events: none; }
 /* the bottom strip pushes the bottom widgets away */
 .strip-on #widgets .w-bl, .strip-on #widgets .w-br, .strip-on #widgets .w-bc { opacity: 0; }
+
+/* ================================================================ 1.5.0: themes by prayer time, countdown ring, fonts, transitions, Ramadan */
+/* extra Arabic fonts (OFL, from Google Fonts via fontsource): Arabic and Latin halves of one family, picked by unicode-range */
+@font-face { font-family: 'Cairo'; src: url('../fonts/cairo-arabic-400-normal.woff') format('woff'); font-weight: 400; unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: 'Cairo'; src: url('../fonts/cairo-arabic-700-normal.woff') format('woff'); font-weight: 700; unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: 'Cairo'; src: url('../fonts/cairo-latin-400-normal.woff') format('woff'); font-weight: 400; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-200B,U+2012-204E,U+2050-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Cairo'; src: url('../fonts/cairo-latin-700-normal.woff') format('woff'); font-weight: 700; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-200B,U+2012-204E,U+2050-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'El Messiri'; src: url('../fonts/el-messiri-arabic-400-normal.woff') format('woff'); font-weight: 400; unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: 'El Messiri'; src: url('../fonts/el-messiri-arabic-700-normal.woff') format('woff'); font-weight: 700; unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: 'El Messiri'; src: url('../fonts/el-messiri-latin-400-normal.woff') format('woff'); font-weight: 400; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-200B,U+2012-204E,U+2050-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'El Messiri'; src: url('../fonts/el-messiri-latin-700-normal.woff') format('woff'); font-weight: 700; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-200B,U+2012-204E,U+2050-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Reem Kufi'; src: url('../fonts/reem-kufi-arabic-400-normal.woff') format('woff'); font-weight: 400; unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: 'Reem Kufi'; src: url('../fonts/reem-kufi-arabic-700-normal.woff') format('woff'); font-weight: 700; unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: 'Reem Kufi'; src: url('../fonts/reem-kufi-latin-400-normal.woff') format('woff'); font-weight: 400; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-200B,U+2012-204E,U+2050-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Reem Kufi'; src: url('../fonts/reem-kufi-latin-700-normal.woff') format('woff'); font-weight: 700; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-200B,U+2012-204E,U+2050-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+/* fonts: body.fn-* for names and text, body.fd-* for the ticking numbers */
+body.fn-tajawal #board, body.fn-tajawal #ann, body.fn-tajawal #iq, body.fn-tajawal #pre, body.fn-tajawal .card { font-family: 'Tajawal', sans-serif; }
+body.fn-cairo #board, body.fn-cairo #ann, body.fn-cairo #iq, body.fn-cairo #pre, body.fn-cairo .card { font-family: 'Cairo', 'Tajawal', sans-serif; }
+body.fn-messiri #board, body.fn-messiri #ann, body.fn-messiri #iq, body.fn-messiri #pre, body.fn-messiri .card { font-family: 'El Messiri', 'Tajawal', sans-serif; }
+body.fn-reemkufi #board, body.fn-reemkufi #ann, body.fn-reemkufi #iq, body.fn-reemkufi #pre, body.fn-reemkufi .card { font-family: 'Reem Kufi', 'Tajawal', sans-serif; }
+body.fn-amiri #board, body.fn-amiri #ann, body.fn-amiri #iq, body.fn-amiri #pre, body.fn-amiri .card { font-family: 'Amiri', 'Tajawal', sans-serif; }
+body.fd-tajawal #board .b-clock, body.fd-tajawal #board .b-nt, body.fd-tajawal #board .b-p .t, body.fd-tajawal #board .b-side .st, body.fd-tajawal #board .b-rn, body.fd-tajawal #iqTime, body.fd-tajawal #pre .t, body.fd-tajawal #clock .c-t { font-family: 'Tajawal', sans-serif; }
+body.fd-cairo #board .b-clock, body.fd-cairo #board .b-nt, body.fd-cairo #board .b-p .t, body.fd-cairo #board .b-side .st, body.fd-cairo #board .b-rn, body.fd-cairo #iqTime, body.fd-cairo #pre .t, body.fd-cairo #clock .c-t { font-family: 'Cairo', 'Tajawal', sans-serif; }
+body.fd-messiri #board .b-clock, body.fd-messiri #board .b-nt, body.fd-messiri #board .b-p .t, body.fd-messiri #board .b-side .st, body.fd-messiri #board .b-rn, body.fd-messiri #iqTime, body.fd-messiri #pre .t, body.fd-messiri #clock .c-t { font-family: 'El Messiri', 'Tajawal', sans-serif; }
+body.fd-reemkufi #board .b-clock, body.fd-reemkufi #board .b-nt, body.fd-reemkufi #board .b-p .t, body.fd-reemkufi #board .b-side .st, body.fd-reemkufi #board .b-rn, body.fd-reemkufi #iqTime, body.fd-reemkufi #pre .t, body.fd-reemkufi #clock .c-t { font-family: 'Reem Kufi', 'Tajawal', sans-serif; }
+body.fn-messiri #board .b-p .n, body.fn-reemkufi #board .b-p .n { font-size: 36px; }
+body.fn-amiri #board .b-p .n, body.fn-amiri #board .b-nn { line-height: 1.5; }
+body.fd-cairo #board .b-clock { line-height: 1.12; }
+
+/* colour themes: the accent follows the prayer time (no class = classic gold) */
+#board .b-name, #board .b-hijri, #board .b-nn, #board .b-p .n, #board .b-ticker b, #board .b-p .tg {
+    -webkit-transition: color 3s ease, border-color 3s ease; transition: color 3s ease, border-color 3s ease; }
+#board .b-fill { -webkit-transition: width 1s linear, background-color 3s ease; transition: width 1s linear, background-color 3s ease; }
+body.th-fajr #board .b-name, body.th-fajr #board .b-hijri, body.th-fajr #board .b-nn, body.th-fajr #board .b-p .n, body.th-fajr #board .b-ticker b, body.th-fajr #board .b-p .tg, body.th-fajr .ann-sub { color: #F7B9C6; }
+body.th-fajr #board .b-fill { background: #F7B9C6; } body.th-fajr #board .rf { stroke: #F7B9C6; }
+body.th-fajr #board .b-next.soon, body.th-fajr #board .b-p .tg { border-color: #F7B9C6; }
+body.th-fajr #board .b-p.next { background: rgba(247, 185, 198, .22); border-color: #F7B9C6; box-shadow: 0 10px 40px rgba(247, 185, 198, .25); }
+body.th-dhuhr #board .b-name, body.th-dhuhr #board .b-hijri, body.th-dhuhr #board .b-nn, body.th-dhuhr #board .b-p .n, body.th-dhuhr #board .b-ticker b, body.th-dhuhr #board .b-p .tg, body.th-dhuhr .ann-sub { color: #FFD966; }
+body.th-dhuhr #board .b-fill { background: #FFD966; } body.th-dhuhr #board .rf { stroke: #FFD966; }
+body.th-dhuhr #board .b-next.soon, body.th-dhuhr #board .b-p .tg { border-color: #FFD966; }
+body.th-dhuhr #board .b-p.next { background: rgba(255, 217, 102, .22); border-color: #FFD966; box-shadow: 0 10px 40px rgba(255, 217, 102, .25); }
+body.th-maghrib #board .b-name, body.th-maghrib #board .b-hijri, body.th-maghrib #board .b-nn, body.th-maghrib #board .b-p .n, body.th-maghrib #board .b-ticker b, body.th-maghrib #board .b-p .tg, body.th-maghrib .ann-sub { color: #FFA06B; }
+body.th-maghrib #board .b-fill { background: #FFA06B; } body.th-maghrib #board .rf { stroke: #FFA06B; }
+body.th-maghrib #board .b-next.soon, body.th-maghrib #board .b-p .tg { border-color: #FFA06B; }
+body.th-maghrib #board .b-p.next { background: rgba(255, 160, 107, .22); border-color: #FFA06B; box-shadow: 0 10px 40px rgba(255, 160, 107, .25); }
+body.th-night #board .b-name, body.th-night #board .b-hijri, body.th-night #board .b-nn, body.th-night #board .b-p .n, body.th-night #board .b-ticker b, body.th-night #board .b-p .tg, body.th-night .ann-sub { color: #C3D2FF; }
+body.th-night #board .b-fill { background: #C3D2FF; } body.th-night #board .rf { stroke: #C3D2FF; }
+body.th-night #board .b-next.soon, body.th-night #board .b-p .tg { border-color: #C3D2FF; }
+body.th-night #board .b-p.next { background: rgba(195, 210, 255, .22); border-color: #C3D2FF; box-shadow: 0 10px 40px rgba(195, 210, 255, .25); }
+
+/* countdown ring beside the next prayer (replaces the bar) */
+#board .b-rw { display: none; position: relative; width: 176px; height: 176px; margin-left: 40px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+#board .b-next.ring { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; padding: 14px 40px; }
+#board .b-next.ring .b-rw { display: block; }
+#board .b-next.ring .b-bar { display: none; }
+#board .b-next.ring .b-ntx { min-width: 470px; }
+#board .b-ring { width: 176px; height: 176px; display: block; }
+#board .b-ring circle { fill: none; stroke-width: 11; }
+#board .b-ring .rt { stroke: rgba(255, 255, 255, .15); }
+#board .b-ring .rf { stroke: #F4C95D; stroke-linecap: round; -webkit-transition: stroke-dashoffset 1s linear, stroke 3s ease; transition: stroke-dashoffset 1s linear, stroke 3s ease; }
+#board .b-rc { position: absolute; left: 0; right: 0; top: 50%; -webkit-transform: translateY(-50%); transform: translateY(-50%); text-align: center; }
+#board .b-rn { font-size: 50px; font-weight: 700; line-height: 1.05; }
+#board .b-ru { font-size: 21px; opacity: .75; }
+
+/* Ramadan: Imsak above the Fajr card, Iftar above the Maghrib card */
+#board .b-p { position: relative; }
+#board .b-p .tg { position: absolute; top: -44px; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); white-space: nowrap;
+    padding: 3px 18px 5px; border-radius: 20px; font-size: 25px; font-weight: 700; color: #F4C95D; background: rgba(0, 0, 0, .5);
+    border: 2px solid #F4C95D; direction: rtl; }
+#board .b-p .tg:empty { display: none; }
+#board .b-p.past .tg { opacity: 1; }
+.ann-sub { font-size: 36px; font-weight: 400; color: #F4C95D; margin-top: 12px; }
+
+/* smooth transitions (Settings > Look > smooth transitions): fade / rise in, fade out before hiding (UI.show) */
+@-webkit-keyframes fxFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fxFade { from { opacity: 0; } to { opacity: 1; } }
+@-webkit-keyframes fxOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fxOut { from { opacity: 1; } to { opacity: 0; } }
+@-webkit-keyframes fxPanel { from { opacity: 0; -webkit-transform: translate(-50%, -50%) scale(.94); } to { opacity: 1; -webkit-transform: translate(-50%, -50%) scale(1); } }
+@keyframes fxPanel { from { opacity: 0; transform: translate(-50%, -50%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@-webkit-keyframes fxUp { from { opacity: 0; -webkit-transform: translateY(40px); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes fxUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@-webkit-keyframes fxBubble { from { opacity: 0; -webkit-transform: translate(-50%, 24px); } to { opacity: 1; -webkit-transform: translate(-50%, 0); } }
+@keyframes fxBubble { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.anim .panel.center { -webkit-animation: fxPanel .45s ease-out; animation: fxPanel .45s ease-out; }
+body.anim #player { -webkit-animation: fxFade .6s ease-out; animation: fxFade .6s ease-out; }
+body.anim #strip { -webkit-animation: fxUp .35s ease-out; animation: fxUp .35s ease-out; }
+body.anim #bubble { -webkit-animation: fxBubble .3s ease-out; animation: fxBubble .3s ease-out; }
+body.anim #board { -webkit-animation: fxFade 1s ease-out; animation: fxFade 1s ease-out; }
+body.anim .fx.fx-out { -webkit-animation: fxOut .28s ease-in forwards !important; animation: fxOut .28s ease-in forwards !important; pointer-events: none; }
+body:not(.anim) #menu { -webkit-animation: none; animation: none; }

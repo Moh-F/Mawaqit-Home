@@ -105,6 +105,7 @@
             Log.info('ADHAN', 'start ' + (D.PRAYERS[idx] || 'test') + ' ' + u);
             UI.show($('ann'), true);
             $('ann').textContent = 'أذان ' + UI.prayerName(idx);
+            if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">حان وقت الإفطار • تقبّل الله صيامكم</div>';
             var started = false;
             var play = function (src, canFallBack) {
                 stopAudio(aMain);
@@ -223,13 +224,14 @@
             if (now < P.iqAt) {
                 $('iqTitle').textContent = 'الإقامة لصلاة ' + nm + ' بعد';
                 t.className = '';
-                t.textContent = C.mmss(P.iqAt - now);
+                UI.setNum(t, C.mmss(P.iqAt - now));
                 $('iqSub').textContent = 'رجوع: إلغاء العدّاد';
             } else if (now < P.iqEnd) {
                 if (!P.iqStarted) { P.iqStarted = true; Log.info('IQAMA', 'prayer'); App.chime(); }
                 $('iqTitle').textContent = 'أُقيمت الصلاة';
                 t.className = 'txt';
                 t.textContent = 'صلاة ' + nm;
+                t._n = null;
                 $('iqSub').textContent = 'استووا واعتدلوا  •  تعود الشاشة بعد ' + C.mmss(P.iqEnd - now);
             } else { P.endIqama(true); return; }
             P.iqTimer = setTimeout(P.iqTick, 500);
@@ -260,6 +262,8 @@
             $('plText').innerHTML = '';
             $('plInfo').textContent = 'جاري التحميل…';
             $('plFill').style.width = '0%';
+            $('plKnob').style.right = '0%';
+            ['plT0', 'plT1', 'plKT'].forEach(function (id) { $(id).textContent = ''; $(id)._n = null; });
             $('plText').style.fontSize = Math.round(70 * Store.get('q_size') / 100) + 'px';
             UI.show($('player'), true);
         },
@@ -328,6 +332,8 @@
             if (q.i >= q.items.length) {
                 $('plInfo').textContent = q.kind === 'azkar' ? 'تقبّل الله' : 'صدق الله العظيم';
                 $('plFill').style.width = '100%';
+                $('plKnob').style.right = '100%';
+                if (q.lens && q.lens.length) UI.setNum($('plKT'), ($('plT1')._n || '').replace('≈ ', ''));
                 later(function () { if (P.q === q) P.stop(true); }, 3000);
                 return;
             }
@@ -383,6 +389,7 @@
             var n = q.items.length;
             var frac = (q.i + (q.rep - 1 + f) / q.reps) / Math.max(1, n);
             $('plFill').style.width = (frac * 100).toFixed(1) + '%';
+            P.qTimes(q, frac, dur, pos);
             var info;
             if (q.kind === 'azkar') {
                 var c = q.items[q.i].c;
@@ -391,10 +398,34 @@
                 var it = q.items[q.i];
                 info = (it.n ? 'الآية ' + it.n : 'البسملة') + ' من ' + q.total;
             }
-            $('plInfo').textContent = info + '     ' + C.mmss(pos * 1000) + ' / ' + (dur ? C.mmss(dur * 1000) : '--:--')
-                + (q.paused ? '     ⏸ متوقف' : '');
+            $('plInfo').textContent = info + (q.paused ? '     ⏸ متوقف' : '');
             var cur = f <= 0.02 ? -1 : C.wordAt(q.words, Math.min(1, f / 0.97));
             if (cur !== q.wordShown) { q.wordShown = cur; paintWords($('plText'), q.words, cur); }
+        },
+
+        /**
+         * Times on the bar: 00:00 at its start, the (estimated) length of the whole reading at its end, and the time
+         * reached under the moving marker. Each ayah / dhikr is its own file, so the total is estimated from the
+         * lengths already known and becomes exact once all are known (≈ until then).
+         */
+        qTimes: function (q, frac, dur, pos) {
+            if (!q.lens) q.lens = [];
+            var it = q.items[q.i];
+            if (dur && isFinite(dur)) q.lens[q.i] = dur * q.reps;
+            else if (it && !it.file) q.lens[q.i] = 5;
+            var known = 0, nk = 0, before = 0, beforeUnknown = 0;
+            for (var i = 0; i < q.items.length; i++) {
+                var l = q.lens[i];
+                if (l) { known += l; nk++; }
+                if (i < q.i) { if (l) before += l; else beforeUnknown++; }
+            }
+            var avg = nk ? known / nk : 0;
+            var total = known + avg * (q.items.length - nk);
+            var at = before + avg * beforeUnknown + (dur ? (q.rep - 1) * dur + pos : 0);
+            UI.setNum($('plT0'), '00:00');
+            UI.setNum($('plT1'), avg ? (nk < q.items.length ? '≈ ' : '') + C.mmss(total * 1000) : '--:--');
+            UI.setNum($('plKT'), C.mmss(at * 1000));
+            $('plKnob').style.right = Math.max(0, Math.min(100, frac * 100)).toFixed(2) + '%';
         },
 
         togglePause: function () {

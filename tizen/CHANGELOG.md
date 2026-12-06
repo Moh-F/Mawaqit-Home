@@ -1,12 +1,34 @@
 # Mawaqit Home for Samsung TV
 
-## 1.5.0
+## 1.6.0
 - Phone remote and settings sync: the TV joins the same private GitHub repository as the Android app (`sync/settings.json`, `sync/cmds.json`). The web panel (moh-f.github.io/Mawaqit-Home/remote) can test an adhan, play a surah, stop, show a message, wake the screen and change a setting on the TV; commands arrive within about a minute.
 - Pairing without typing on the remote: Settings > "Phone remote and sync" shows a QR code; the phone sends the repository and token encrypted (AES-256-GCM, key only in the QR code) through the dashboard relay.
 - Only keys both apps read the same way are shared; TV-only things (sizes, positions, TV volume, Back key, favourite apps) never leave the TV. A "receive only" switch and a device name for targeted commands.
 - التحكم من الجوال ومزامنة الإعدادات: التلفاز ينضم لنفس المستودع الخاص الذي يستعمله تطبيق Android. من صفحة التحكم: تجربة أذان، تشغيل سورة، إيقاف، رسالة على الشاشة، إيقاظ الشاشة، وتغيير أي إعداد، ويصل الأمر خلال دقيقة تقريباً.
 - الربط بدون كتابة بالريموت: الإعدادات > «التحكم من الجوال والمزامنة» يعرض رمز QR، والجوال يرسل المستودع والمفتاح مشفّرين.
 - تُزامَن فقط الإعدادات التي يفهمها التطبيقان بنفس المعنى؛ إعدادات التلفاز نفسه (الأحجام والمواقع والصوت وزر الرجوع) لا تخرج منه. خيار «يستقبل فقط» واسم للتلفاز لتوجيه الأوامر له.
+
+## 1.5.0
+- Colours that follow the prayer time: Fajr (rose dawn), Dhuhr (sunny), Maghrib (orange sunset), night (silver moonlight). The accent of names, cards and countdown changes with the sky. Settings > Look & fonts > Board colours: automatic, one fixed theme, or classic gold.
+- Countdown ring next to the next prayer: a circle that shrinks until the adhan, with hours / minutes / seconds left in the middle (can be switched back to the bar).
+- Nicer Arabic fonts: El Messiri for names and text, Cairo for the clock and times (also Reem Kufi, Amiri, or the original Tajawal), chosen separately.
+- Smooth transitions: menus, adhan, iqama, Quran, the app strip and messages fade in and out (can be turned off).
+- Ramadan mode (automatic from the Maghrib before the 1st of Ramadan until the last Maghrib): Imsak above the Fajr card, Iftar above the Maghrib card, a countdown to Iftar or Imsak in the ticker, and "time for iftar" on the Maghrib adhan. Imsak minutes from the mosque, or 10 min before Fajr (adjustable). "Always on" previews it.
+- ألوان تتبع وقت الصلاة: فجر وردي، ظهر مشمس، مغرب برتقالي، ليل فضي. الإعدادات ← المظهر والخطوط ← ألوان اللوحة: تلقائي، أو ثيم ثابت، أو الذهبي الكلاسيكي.
+- حلقة عدّ تنازلي بجانب الصلاة القادمة تتناقص حتى الأذان، وفي وسطها الوقت المتبقي (ويمكن الرجوع للشريط).
+- خطوط عربية أجمل: المسيري للأسماء والنصوص، والقاهرة للساعة والأوقات (ومعها ريم كوفي وأميري وتجوّل الأصلي)، كل واحد يُختار لحاله.
+- انتقالات ناعمة: القوائم والأذان والإقامة والقرآن وشريط التطبيقات والرسائل تظهر وتختفي بتدرّج (ويمكن إيقافها).
+- وضع رمضان (تلقائي من مغرب آخر يوم في شعبان حتى مغرب آخر يوم في رمضان): الإمساك فوق بطاقة الفجر، الإفطار فوق بطاقة المغرب، عدّ للإفطار أو للإمساك في الشريط، و«حان وقت الإفطار» مع أذان المغرب. دقائق الإمساك من المسجد أو 10 د قبل الفجر (قابلة للتعديل). «ظاهر دائماً» للمعاينة.
+
+## 1.4.0
+- Fixed-width digits everywhere a number ticks (board clock and seconds, next-prayer countdown, countdown card, pre-adhan badge, iqama, player): nothing shifts any more.
+- Quran / adhkar player: 00:00 at the start of the bar, the length of the whole reading at its end (≈ until every ayah length is known), and the time reached above the moving marker.
+- Board: sunrise to the right of the clock and Jumuah to its left, a little lower (setting «الشروق والجمعة بجانب الساعة»; off = the old places).
+- Optional photo background on the board that changes every N minutes: Wikimedia Commons featured landscapes or mosques, Bing picture of the day, or your own links; adjustable darkening; credit shown small.
+- أرقام بعرض ثابت في كل مكان تتحرك فيه الثواني، فلا يهتز شيء.
+- مشغّل القرآن والأذكار: 00:00 ببداية الشريط، والمدة الكاملة بنهايته، والوقت الحالي فوق المؤشر المتحرك.
+- لوحة الأوقات: الشروق يمين الساعة والجمعة يسارها، تحتها بقليل (خيار في الإعدادات).
+- خلفية صور اختيارية تتبدّل كل مدة: طبيعة أو مساجد من Wikimedia، صورة Bing اليومية، أو روابطك، مع تعتيم قابل للضبط.
 
 ## 1.3.1
 - The adhan never waits for the network: when the TV is offline (or the chosen sound has not started after 6 s) it plays the built-in adhan / du'a shipped inside the app. Fajr gets the built-in fajr adhan.
