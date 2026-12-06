@@ -432,9 +432,10 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver netRx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (!online()) {
-                if (!pageOk) showBubble("⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
+                if (!pageOk && !adhanRunning && annView == null) showBubble("⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
                 return;
             }
+            prefetchSounds();
             if (!pageOk || weatherFailed) {
                 AppLog.info("NET", "back online -> refreshing");
                 if (!pageOk) webView.loadUrl(url);
@@ -669,6 +670,9 @@ public class MainActivity extends Activity {
         }
         if (!online()) showBubble("⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
         WakeScheduler.scheduleNext(this);
+        KeepAlive.sync(this);
+        handler.postDelayed(this::prefetchSounds, 30_000L);
+        handler.postDelayed(this::maybeAskBatteryExempt, 45_000L);
         AppLog.info("APP", "created v" + Updater.currentName(this) + " url=" + url);
 
         if (getIntent().getBooleanExtra("wake", false)) doWake();
@@ -747,6 +751,11 @@ public class MainActivity extends Activity {
                     && System.currentTimeMillis() - prefs.getLong("hw_try_at", 0L) > 6L * 3600_000L)
                 handler.postDelayed(() -> enableHomeWatch(false), 8000L);
         }
+        if (!pageOk && online()) {                               // back from the background with the network up again
+            handler.removeCallbacks(retryTask);
+            handler.postDelayed(retryTask, 800L);
+        }
+        KeepAlive.sync(this);
         long ts = prefs.getLong("prayers_ts", 0L);
         if (System.currentTimeMillis() - ts > 30L * 60 * 1000) {
             handler.removeCallbacks(prayerTask);
@@ -1043,8 +1052,9 @@ public class MainActivity extends Activity {
         AppLog.info("PAGE", "load failed: " + why);
         errorThisLoad = true;
         pageOk = false;
-        showBubble(online() ? "⚠ تعذّر تحميل الصفحة… إعادة المحاولة"
-                : "⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
+        if (!adhanRunning && annView == null)                         // the adhan plays from the device: no network notice over it
+            showBubble(online() ? "⚠ تعذّر تحميل الصفحة… إعادة المحاولة"
+                    : "⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
         handler.removeCallbacks(retryTask);
         handler.postDelayed(retryTask, RETRY_AFTER_ERROR_MS);
     }
@@ -6280,7 +6290,7 @@ public class MainActivity extends Activity {
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
             case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "profiles":
-            case "tab_id": case "boot": case "watchdog": case "px_shift":
+            case "tab_id": case "boot": case "watchdog": case "px_shift": case "bg_keep": case "bg_battery_asked":
                 return true;
             default:
         }
@@ -8253,35 +8263,137 @@ public class MainActivity extends Activity {
                 pick = prefs.getString("adhan_fri_url", "");
             if (pick.isEmpty()) pick = prefs.getString(adhanKey(idx), "");
         }
-        final String u = !pick.isEmpty() ? pick : prefs.getString("adhan_url", "");
-        if (u.isEmpty()) {
-            toast("لم تُحدَّد نغمة أذان — الإعدادات ← الأذان");
-            afterAdhan();
-            return;
+        final String chosen = !pick.isEmpty() ? pick : prefs.getString("adhan_url", "");
+        String u = localSound(chosen);
+        if (u == null && !pick.isEmpty()) u = localSound(prefs.getString("adhan_url", ""));   // per-prayer file missing
+        if (u == null) {                                  // nothing on the device yet: built-in adhan, never the network
+            u = offlineAdhan(idx);
+            AppLog.info("ADHAN", "chosen sound not on the device (" + chosen + ") -> built-in adhan");
         }
+        playAdhanFrom(u, idx, true);
+        handler.postDelayed(adhanGuard, 10 * 60_000L);
+    }
+
+    /** Built-in adhan inside the APK (works with no network and no download): fajr gets its own. */
+    private String offlineAdhan(int idx) {
+        return "android.resource://" + getPackageName() + "/" + (idx == 0 ? R.raw.adhan_offline_fajr : R.raw.adhan_offline);
+    }
+
+    private final Runnable adhanStall = () -> {
+        if (!adhanRunning || adhanMp == null || adhanPrepared) return;
+        AppLog.info("ADHAN", "sound did not start within 6 s -> built-in adhan");
+        releaseAdhanMp();
+        playAdhanFrom(offlineAdhan(adhanIdxCur), adhanIdxCur, false);
+    };
+    private boolean adhanPrepared;
+
+    /** Plays one source; if it fails or hangs (e.g. waiting for the network), falls back to the built-in adhan once. */
+    private void playAdhanFrom(final String u, final int idx, final boolean canFallBack) {
+        handler.removeCallbacks(adhanStall);
+        adhanPrepared = false;
         try {
             adhanMp = new android.media.MediaPlayer();
             adhanMp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
-            adhanMp.setDataSource(u);
+            setSource(adhanMp, u);
             float v = adhanVolume();
             adhanMp.setVolume(v, v);
             adhanMp.setOnPreparedListener(m -> {
-                AppLog.info("ADHAN", "playing, length " + m.getDuration() / 1000 + " s");
+                adhanPrepared = true;
+                handler.removeCallbacks(adhanStall);
+                if (!adhanRunning || m != adhanMp) return;
+                AppLog.info("ADHAN", "playing, length " + m.getDuration() / 1000 + " s (" + (u.startsWith("http") ? "network" : "on device") + ")");
                 m.start();
             });
             adhanMp.setOnCompletionListener(m -> afterAdhan());
             adhanMp.setOnErrorListener((m, what, extra) -> {
                 AppLog.info("ADHAN", "audio error what=" + what + " extra=" + extra + " url=" + u);
-                toast("تعذّر تشغيل صوت الأذان — جرّب رابطاً آخر");
-                afterAdhan();
+                handler.removeCallbacks(adhanStall);
+                if (canFallBack && adhanRunning) {
+                    releaseAdhanMp();
+                    playAdhanFrom(offlineAdhan(idx), idx, false);
+                } else {
+                    toast("تعذّر تشغيل صوت الأذان — جرّب صوتاً آخر");
+                    afterAdhan();
+                }
                 return true;
             });
             adhanMp.prepareAsync();
-            handler.postDelayed(adhanGuard, 10 * 60_000L);
+            if (canFallBack) handler.postDelayed(adhanStall, 6000L);
         } catch (Exception e) {
-            AppLog.error("ADHAN", "play failed", e);
-            afterAdhan();
+            AppLog.error("ADHAN", "play failed: " + u, e);
+            releaseAdhanMp();
+            if (canFallBack) playAdhanFrom(offlineAdhan(idx), idx, false);
+            else afterAdhan();
         }
+    }
+
+    private void setSource(android.media.MediaPlayer mp, String u) throws java.io.IOException {
+        if (u.startsWith("android.resource:") || u.startsWith("content:")) mp.setDataSource(this, android.net.Uri.parse(u));
+        else mp.setDataSource(u);
+    }
+
+    // ---- adhan / du'a sounds live on the device, so they never wait for the network
+
+    private final java.util.Set<String> audioDownloading = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+    private static final String[] SOUND_KEYS = {"adhan_url", "adhan_fajr_url", "adhan_p_1", "adhan_p_2", "adhan_p_3",
+            "adhan_p_4", "adhan_fri_url", "adhan_dua_url"};
+
+    /** Local playable path/URI for a chosen sound, or null if it is not on the device (a download is started). */
+    private String localSound(String u) {
+        if (u == null || u.isEmpty()) return null;
+        if (u.startsWith("android.resource:") || u.startsWith("content:")) return u;
+        if (u.startsWith("/")) {
+            File f = new File(u);
+            if (f.exists() && f.length() > 1000) return u;
+            if (u.startsWith(libPrefix())) fetchLibIfMissing(f.getName());
+            return null;
+        }
+        if (u.startsWith("http")) {
+            File f = soundCacheFile(u);
+            if (f.exists() && f.length() > 1000) return f.getAbsolutePath();
+            cacheSound(u, f);
+            return null;
+        }
+        return null;
+    }
+
+    private File soundCacheFile(String url) {
+        String ext = url.toLowerCase(Locale.US).contains(".m4a") ? ".m4a" : ".mp3";
+        return new File(new File(getFilesDir(), "audio/cache"), Integer.toHexString(url.hashCode()) + "_" + url.length() + ext);
+    }
+
+    /** Copies every chosen adhan / du'a sound onto the device (library files and links), quietly in the background. */
+    private void prefetchSounds() {
+        for (String k : SOUND_KEYS) localSound(prefs.getString(k, ""));
+    }
+
+    private void cacheSound(final String url, final File f) {
+        if (!online() || !audioDownloading.add(f.getAbsolutePath())) return;
+        new Thread(() -> {
+            try {
+                File dir = f.getParentFile();
+                if (dir != null) dir.mkdirs();
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                h.setRequestProperty("User-Agent", "MawaqitHome");
+                h.setInstanceFollowRedirects(true);
+                h.setConnectTimeout(12000);
+                h.setReadTimeout(60000);
+                if (h.getResponseCode() / 100 != 2) throw new java.io.IOException("HTTP " + h.getResponseCode());
+                File tmp = new File(f.getPath() + ".part");
+                try (java.io.InputStream in = h.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                    byte[] buf = new byte[32768];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                if (tmp.length() < 1000 || !tmp.renameTo(f)) throw new java.io.IOException("bad file");
+                AppLog.info("AUDIO", "saved on device for offline adhan (" + f.length() / 1024 + " KB)");
+            } catch (Exception e) {
+                AppLog.info("AUDIO", "offline copy failed: " + e);
+            } finally {
+                audioDownloading.remove(f.getAbsolutePath());
+            }
+        }, "audiocache").start();
     }
 
     private final Runnable adhanGuard = () -> {
@@ -8305,7 +8417,13 @@ public class MainActivity extends Activity {
         if (duaView != null || duaMp != null) return;                    // already in the du'a phase
         final long minMs = Math.max(1, prefs.getInt("adhan_dua_secs", 20)) * 1000L;
         final boolean text = prefs.getBoolean("adhan_dua_show", true);
-        final String au = prefs.getString("adhan_dua_url", "");
+        final String auChosen = prefs.getString("adhan_dua_url", "");
+        String auLocal = localSound(auChosen);
+        if (auLocal == null && !auChosen.isEmpty()) {
+            auLocal = "android.resource://" + getPackageName() + "/" + R.raw.dua_offline;
+            AppLog.info("ADHAN", "du'a sound not on the device -> built-in du'a");
+        }
+        final String au = auLocal == null ? "" : auLocal;
         if (au.isEmpty()) {                                              // text only: timed by the setting
             if (text) showDuaText();
             duaAudioDone = true;
@@ -8331,11 +8449,23 @@ public class MainActivity extends Activity {
         try {
             duaMp = new android.media.MediaPlayer();
             duaMp.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
-            duaMp.setDataSource(au);
+            setSource(duaMp, au);
             float v = adhanVolume();
             duaMp.setVolume(v, v);
+            final boolean[] duaStarted = {false};
+            handler.postDelayed(() -> {
+                if (duaStarted[0] || !adhanRunning || duaView != null) return;
+                AppLog.info("ADHAN", "du'a sound did not start within 6 s -> text only");
+                try {
+                    if (duaMp != null) duaMp.release();
+                } catch (Exception ignored) {
+                }
+                duaMp = null;
+                fallback.run();
+            }, 6000L);
             duaMp.setOnPreparedListener(m -> {
-                if (!adhanRunning) return;
+                duaStarted[0] = true;
+                if (!adhanRunning || m != duaMp) return;
                 if (text) showDuaText();
                 m.start();
                 if (text) startDuaSync();
@@ -8819,7 +8949,43 @@ public class MainActivity extends Activity {
         menu(title, l, a, back);
     }
 
+    private void showBackgroundSettings() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        l.add("📶  إبقاء الإنترنت والتطبيق يعملان بالخلفية:  " + onOff(prefs.getBoolean("bg_keep", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("bg_keep", !prefs.getBoolean("bg_keep", true)).apply();
+            KeepAlive.sync(this);
+            showBackgroundSettings();
+        });
+        l.add("🔋  استثناء من توفير البطارية:  " + (KeepAlive.batteryExempt(this) ? "مستثنى ✓" : "غير مستثنى ✗ (اضغط للسماح)"));
+        a.add(() -> {
+            if (KeepAlive.batteryExempt(this)) toast("مستثنى مسبقاً");
+            else if (!KeepAlive.askBatteryExempt(this)) toast("هذا الجهاز لا يعرض هذا الخيار");
+        });
+        l.add("💾  حفظ أصوات الأذان والدعاء على الجهاز الآن (للعمل بدون إنترنت)");
+        a.add(() -> {
+            prefetchSounds();
+            toast(online() ? "جارٍ الحفظ بالخلفية" : "لا يوجد إنترنت الآن — سيُحفظ عند عودة الاتصال");
+        });
+        menu("📶 العمل بالخلفية — الأذان لا ينتظر الإنترنت أبداً (يُشغَّل من الجهاز، وإن لم يُحفظ الصوت بعد فأذان مدمج)",
+                l, a, this::showAdhanSettings);
+    }
+
+    /** Once, on a phone/tablet with the adhan on: ask the system not to put the app to sleep (cuts its network). */
+    private void maybeAskBatteryExempt() {
+        if (isFinishing() || Platform.isTv(this) || !prefs.getBoolean("adhan_on", false)
+                || !prefs.getBoolean("bg_keep", true) || prefs.getBoolean("bg_battery_asked", false)
+                || KeepAlive.batteryExempt(this)) return;
+        prefs.edit().putBoolean("bg_battery_asked", true).apply();
+        dialog("📶 العمل بالخلفية").setMessage("حتى يبقى الإنترنت متصلاً والتطبيق جاهزاً للأذان والشاشة مطفأة، "
+                        + "اسمح للتطبيق بالعمل دون قيود توفير البطارية.")
+                .setPositiveButton("سماح", (d, w) -> KeepAlive.askBatteryExempt(this))
+                .setNegativeButton("لاحقاً", null).show();
+    }
+
     private void showAdhanSettings() {
+        prefetchSounds();
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showAdhanSettings;
@@ -8832,6 +8998,9 @@ public class MainActivity extends Activity {
         l.add("🪟  الظهور فوق التطبيقات (الدائرة فوق اليوتيوب + تشغيل الأذان من الخلفية):  "
                 + (WakeUtil.canOverlay(this) ? "مفعّل ✓" : "غير مفعّل ✗"));
         a.add(this::askOverlayPermission);
+        l.add("📶  العمل بالخلفية (الإنترنت يبقى متصلاً والشاشة مطفأة):  " + onOff(prefs.getBoolean("bg_keep", true))
+                + (KeepAlive.batteryExempt(this) ? "" : "  •  ⚠ توفير البطارية يوقفه"));
+        a.add(this::showBackgroundSettings);
         l.add("🔔  تنبيه قبل الصلاة (دائرة صغيرة + إعلان قبل الأذان):  " + onOff(prefs.getBoolean("pre_on", true)));
         a.add(this::showPreSettings);
         l.add("📿  الصلوات المفعّلة:  " + maskNames(prefs.getInt("adhan_mask", 31)));
