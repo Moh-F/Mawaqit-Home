@@ -111,7 +111,8 @@
             name: typeof conf.name === 'string' ? conf.name : '',
             lat: isFinite(lat) ? lat : null,
             lon: isFinite(lon) ? lon : null,
-            hijriAdj: isFinite(parseInt(conf.hijriAdjustment, 10)) ? parseInt(conf.hijriAdjustment, 10) : null
+            hijriAdj: isFinite(parseInt(conf.hijriAdjustment, 10)) ? parseInt(conf.hijriAdjustment, 10) : null,
+            imsakMin: parseInt(conf.imsakNbMinBeforeFajr, 10) > 0 ? parseInt(conf.imsakNbMinBeforeFajr, 10) : null
         };
     }
 
@@ -346,7 +347,40 @@
         return {idx: u.idx, at: u.at, prev: prev, frac: prev ? Math.max(0, Math.min(1, (now - prev) / (u.at - prev))) : 0};
     }
 
+    /** Board colour theme for a sky phase: fajr, dhuhr, maghrib or night. */
+    function phaseTheme(ph) {
+        return ph === 'dawn' ? 'fajr' : ph === 'sunset' ? 'maghrib' : ph === 'night' ? 'night' : 'dhuhr';
+    }
+
+    /** Sky phase shown by a fixed theme. */
+    var THEME_SKY = {fajr: 'dawn', dhuhr: 'day', maghrib: 'sunset', night: 'night'};
+
+    /**
+     * Ramadan on the board: from the Maghrib before the 1st of Ramadan (the first suhoor) until the Maghrib
+     * of its last day (Eid night). mode: auto | on (always, to preview) | off.
+     */
+    function ramadanNow(mode, times, adjDays, now) {
+        if (mode === 'on') return true;
+        if (mode === 'off' || !times) return false;
+        now = now || Date.now();
+        var d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
+        if (m >= times[3]) return gregToHijri(new Date(now + DAY), adjDays)[1] === 9;
+        return gregToHijri(d, adjDays)[1] === 9;
+    }
+
+    /** {imsak, iftar (minute of day), next: 'imsak'|'iftar', at (ms)}: what the fasting countdown points to. */
+    function ramadanTimes(times, imsakMin, now) {
+        if (!times) return null;
+        now = now || Date.now();
+        var im = times[0] - Math.max(0, imsakMin || 0), d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
+        var r = {imsak: (im + 1440) % 1440, iftar: times[3]};
+        if (m >= im && m < times[3]) { r.next = 'iftar'; r.at = atMinute(times[3], now); }      // fasting: count to iftar
+        else { r.next = 'imsak'; r.at = atMinute(r.imsak, now); if (r.at <= now) r.at = atMinute(r.imsak, now + DAY); }
+        return r;
+    }
+
     var api = {
+        phaseTheme: phaseTheme, THEME_SKY: THEME_SKY, ramadanNow: ramadanNow, ramadanTimes: ramadanTimes,
         skyPhase: skyPhase, prayerSpan: prayerSpan,
         DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, timesFromArray: timesFromArray,
         parseConf: parseConf, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,

@@ -22,7 +22,15 @@
         el.innerHTML = num(str);
     }
 
-    function show(el, on) { el.classList[on ? 'remove' : 'add']('hidden'); }
+    /** Show / hide. With smooth transitions on, an element with class "fx" fades out before it is hidden. */
+    function show(el, on) {
+        clearTimeout(el._fx);
+        if (on) { el.classList.remove('fx-out'); el.classList.remove('hidden'); return; }
+        if (el.classList.contains('hidden')) return;
+        if (!el.classList.contains('fx') || !document.body.classList.contains('anim')) { el.classList.remove('fx-out'); el.classList.add('hidden'); return; }
+        el.classList.add('fx-out');
+        el._fx = setTimeout(function () { el.classList.remove('fx-out'); el.classList.add('hidden'); }, 280);
+    }
 
     /** Friday dhuhr is "الجمعة" */
     function prayerName(idx, at) {
@@ -120,7 +128,9 @@
             if (Store.get('cd_ramadan') && hm !== 9) r.push(['باقي على رمضان', C.remaining(C.nextHijri(9, 1, adj), true)]);
             if (Store.get('cd_fitr')) r.push(['باقي على عيد الفطر', C.remaining(C.nextHijri(10, 1, adj), true)]);
             if (Store.get('cd_adha')) r.push(['باقي على عيد الأضحى', C.remaining(C.nextHijri(12, 10, adj), true)]);
-            var showPray = !Store.get('cd_pray_ramadan') || hm === 9;
+            var ram = times && App.ramadan() ? C.ramadanTimes(times, App.imsakMin()) : null;
+            if (ram) r.unshift([ram.next === 'iftar' ? 'باقي على الإفطار' : 'باقي على الإمساك', C.remaining(ram.at, false)]);
+            var showPray = !ram && (!Store.get('cd_pray_ramadan') || hm === 9);
             if (times && showPray && Store.get('cd_fajr')) r.push(['باقي للفجر', C.remaining(C.nextPrayer(times, 0), false)]);
             if (times && showPray && Store.get('cd_maghrib')) r.push(['باقي للمغرب', C.remaining(C.nextPrayer(times, 3), false)]);
             if (Store.get('occ_rows')) {
@@ -239,7 +249,7 @@
             var cards = '';
             var keys = [['p0', 'الفجر'], ['sh', 'الشروق'], ['p1', 'الظهر'], ['p2', 'العصر'], ['p3', 'المغرب'], ['p4', 'العشاء']];
             keys.forEach(function (k) {
-                cards += '<div class="b-p" id="b_' + k[0] + '"><div class="n">' + k[1] + '</div><div class="t">--:--</div><div class="i"></div></div>';
+                cards += '<div class="b-p" id="b_' + k[0] + '"><div class="n">' + k[1] + '</div><div class="t">--:--</div><div class="i"></div><div class="tg"></div></div>';
             });
             el.innerHTML = '<div id="sky"><div class="sky-l" id="skyA"></div><div class="sky-l" id="skyB"></div>'
                 + '<div class="ph-l" id="phA"></div><div class="ph-l" id="phB"></div><div id="phDim"></div>'
@@ -249,8 +259,12 @@
                 + '<div class="b-clock num"><span id="bHM"></span><small id="bS"></small></div><div class="b-side b-jm" id="bJm"></div></div>'
                 + '<div class="b-date" id="bDate"></div>'
                 + '<div class="b-hijri"><canvas id="bMoon" width="96" height="96"></canvas><span id="bHijri"></span></div></div>'
-                + '<div class="b-next" id="bNext"><div class="b-nl">الصلاة القادمة</div><div class="b-nn" id="bNN"></div>'
-                + '<div class="b-nt" id="bNT"></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div>'
+                + '<div class="b-next" id="bNext"><div class="b-rw"><svg class="b-ring" viewBox="0 0 160 160">'
+                + '<circle class="rt" cx="80" cy="80" r="' + UI.RING_R + '"/><circle class="rf" id="bRingF" cx="80" cy="80" r="' + UI.RING_R
+                + '" transform="rotate(-90 80 80)" stroke-dasharray="' + UI.ringLen() + '"/></svg>'
+                + '<div class="b-rc"><div class="b-rn num" id="bRN"></div><div class="b-ru" id="bRU"></div></div></div>'
+                + '<div class="b-ntx"><div class="b-nl">الصلاة القادمة</div><div class="b-nn" id="bNN"></div>'
+                + '<div class="b-nt" id="bNT"></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div></div>'
                 + '<div class="b-ticker" id="bTick"></div>'
                 + '<div class="b-row" id="bRow">' + cards + '</div><div id="phCredit"></div>';
             UI.b = {phase: '', sky: 0, ph: 0, tick: 0, tickAt: 0, moonKey: '', day: -1};
@@ -289,8 +303,36 @@
             $('phDim').style.opacity = on ? Math.max(0, Math.min(85, Store.get('photo_dim'))) / 100 : 0;
         },
 
+        RING_R: 70,
+        ringLen: function () { return (2 * Math.PI * UI.RING_R).toFixed(1); },
+
+        /** Colour theme: follows the prayer time (auto), fixed, or off (classic gold). Returns the sky phase to show. */
+        theme: function (ph) {
+            var mode = Store.get('theme_mode') || 'auto';
+            var th = mode === 'auto' ? C.phaseTheme(ph) : C.THEME_SKY[mode] ? mode : '';
+            var cls = th ? 'th-' + th : '';
+            if (document.body.getAttribute('data-th') !== cls) {
+                ['fajr', 'dhuhr', 'maghrib', 'night'].forEach(function (x) { document.body.classList.remove('th-' + x); });
+                if (cls) document.body.classList.add(cls);
+                document.body.setAttribute('data-th', cls);
+            }
+            return C.THEME_SKY[mode] || ph;
+        },
+
+        /** Fonts and transitions (body classes; the CSS does the rest). */
+        look: function () {
+            var b = document.body, fn = Store.get('font_names'), fd = Store.get('font_digits');
+            (b.className.match(/\bf[nd]-[a-z]+/g) || []).forEach(function (c) { b.classList.remove(c); });
+            b.classList.add('fn-' + (UI.FONTS_N[fn] ? fn : 'tajawal'));
+            b.classList.add('fd-' + (UI.FONTS_D[fd] ? fd : 'tajawal'));
+            b.classList[Store.get('anim_on') ? 'add' : 'remove']('anim');
+        },
+        FONTS_N: {messiri: 'المسيري (أنيق)', reemkufi: 'ريم كوفي (كوفي)', cairo: 'القاهرة (حديث)', amiri: 'أميري (نسخ)', tajawal: 'تجوّل (الأصلي)'},
+        FONTS_D: {cairo: 'القاهرة', messiri: 'المسيري', reemkufi: 'ريم كوفي', tajawal: 'تجوّل (الأصلي)'},
+
         setSky: function (ph) {
             var B = UI.b;
+            ph = UI.theme(ph);
             if (B.phase === ph) return;
             var first = !B.phase;
             B.phase = ph;
@@ -362,6 +404,7 @@
                 set('p2', 'العصر', t[2], p.iqama[2]);
                 set('p3', 'المغرب', t[3], p.iqama[3]);
                 set('p4', 'العشاء', t[4], p.iqama[4]);
+                B.ram = null;
                 UI.show($('b_sh'), p.shuruq >= 0 && !side);
             }
             var sp = C.prayerSpan(t, now);
@@ -372,12 +415,28 @@
                 c.className = 'b-p' + (sp && sp.idx === i ? ' next' : past ? ' past' : '');
             }
             $('b_sh').className = 'b-p sh' + (p.shuruq >= 0 && p.shuruq <= m ? ' past' : '') + (p.shuruq < 0 || Store.get('b_side') ? ' hidden' : '');
+            // Ramadan: Imsak on the Fajr card, Iftar on the Maghrib card
+            var ram = App.ramadan() ? C.ramadanTimes(t, App.imsakMin(), now) : null;
+            var rk = ram ? ram.imsak + '/' + ram.iftar : '';
+            if (B.ram !== rk) {
+                B.ram = rk;
+                $('b_p0').children[3].textContent = ram ? 'الإمساك ' + C.hm(ram.imsak) : '';
+                $('b_p3').children[3].textContent = ram ? 'الإفطار ' + C.hm(ram.iftar) : '';
+                document.body.classList[ram ? 'add' : 'remove']('ramadan');
+            }
             if (sp) {
                 $('bNN').textContent = prayerName(sp.idx, sp.at) + '  ' + C.hm(t[sp.idx]);
                 var rem = sp.at - now, s = Math.ceil(rem / 1000);
                 setNum($('bNT'), 'بعد ' + C.pad2(Math.floor(s / 3600)) + ':' + C.pad2(Math.floor(s / 60) % 60) + ':' + C.pad2(s % 60));
                 $('bFill').style.width = (sp.frac * 100).toFixed(2) + '%';
-                $('bNext').className = 'b-next' + (rem < 10 * 60000 ? ' soon' : '');
+                var ring = !!Store.get('ring_on');
+                $('bNext').className = 'b-next' + (rem < 10 * 60000 ? ' soon' : '') + (ring ? ' ring' : '');
+                if (ring) {
+                    $('bRingF').style.strokeDashoffset = (UI.ringLen() * sp.frac).toFixed(1);    // the arc shrinks towards the adhan
+                    if (s >= 3600) { setNum($('bRN'), Math.floor(s / 3600) + ':' + C.pad2(Math.floor(s / 60) % 60)); $('bRU').textContent = 'ساعة'; }
+                    else if (s >= 60) { setNum($('bRN'), String(Math.ceil(s / 60))); $('bRU').textContent = 'دقيقة'; }
+                    else { setNum($('bRN'), String(s)); $('bRU').textContent = 'ثانية'; }
+                }
             }
             // ticker: countdowns and occasions, one at a time
             if (now - B.tickAt > 8000) {
@@ -385,8 +444,8 @@
                 var rows = Store.get('cd_on') ? UI.cdRows(t) : [];
                 var el = $('bTick');
                 if (!rows.length) { el.className = 'b-ticker'; el.textContent = ''; return; }
-                B.tick = (B.tick + 1) % rows.length;
-                B.rowIdx = B.tick;
+                B.tick = (B.tick + 1) % (rows.length * 2);
+                B.rowIdx = ram && rows.length > 1 ? (B.tick % 2 ? 1 + (B.tick >> 1) % (rows.length - 1) : 0) : B.tick % rows.length;
                 el.className = 'b-ticker';
                 setTimeout(function () {
                     var r = UI.cdRows(t)[B.rowIdx] || rows[0];
@@ -430,6 +489,7 @@
             var s = Math.max(60, Math.min(160, Store.get('ui_size'))) / 100;
             ['clock', 'weather', 'cd', 'moon', 'pre'].forEach(function (id) { $(id).style.zoom = s; });
             UI.devName();
+            UI.look();
         }
     };
 

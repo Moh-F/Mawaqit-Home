@@ -105,6 +105,7 @@
             Log.info('ADHAN', 'start ' + (D.PRAYERS[idx] || 'test') + ' ' + u);
             UI.show($('ann'), true);
             $('ann').textContent = 'أذان ' + UI.prayerName(idx);
+            if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">حان وقت الإفطار • تقبّل الله صيامكم</div>';
             var started = false;
             var play = function (src, canFallBack) {
                 stopAudio(aMain);

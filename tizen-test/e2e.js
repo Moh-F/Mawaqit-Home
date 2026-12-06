@@ -145,6 +145,50 @@ server.listen(0, async function () {
     await page.waitForTimeout(600);
     await page.evaluate(function () { Store.set('bg_mode', 'own'); UI.placeAll(); });
 
+    // 1.5.0 look: fonts, ring, fixed themes, Ramadan preview
+    check(await page.evaluate(function () { return document.body.classList.contains('fn-messiri') && document.body.classList.contains('fd-cairo'); }),
+        'default fonts El Messiri (names) + Cairo (numbers)');
+    check(await page.evaluate(function () {
+        return document.getElementById('bNext').classList.contains('ring') && +document.getElementById('bRingF').style.strokeDashoffset >= 0
+            && document.getElementById('bRN').textContent.length > 0;
+    }), 'countdown ring shown with the time left');
+    await page.evaluate(function () { return document.fonts && document.fonts.ready; });
+    var themes = ['fajr', 'dhuhr', 'maghrib', 'night'];
+    for (var th of themes) {
+        await page.evaluate(function (x) { Store.set('theme_mode', x); UI.board(App.prayerData()); }, th);
+        await page.waitForTimeout(process.env.SLOW ? 6500 : 400);
+        check(await page.evaluate(function (x) { return document.body.classList.contains('th-' + x); }, th), 'theme ' + th);
+        await shot('05c-theme-' + th);
+    }
+    await page.evaluate(function () { Store.set('theme_mode', 'auto'); Store.set('ram_mode', 'on'); UI.board(App.prayerData()); });
+    await page.waitForTimeout(9000);                             // one ticker turn
+    check(await page.evaluate(function () {
+        return /الإمساك/.test(document.getElementById('b_p0').textContent) && /الإفطار/.test(document.getElementById('b_p3').textContent);
+    }), 'Ramadan: Imsak on the Fajr card, Iftar on the Maghrib card');
+    check(await page.evaluate(function () { return /باقي على (الإفطار|الإمساك)/.test(UI.cdRows(App.prayerData().times)[0][0]); }), 'Ramadan countdown row first');
+    await shot('05d-ramadan');
+    await page.evaluate(function () { Store.set('ram_mode', 'auto'); Store.set('ring_on', false); Store.set('font_names', 'tajawal'); Store.set('font_digits', 'tajawal'); UI.placeAll(); UI.board(App.prayerData()); });
+    await page.waitForTimeout(500);
+    await shot('05e-classic');
+    check(await page.evaluate(function () { return !document.getElementById('bNext').classList.contains('ring'); }), 'ring can be turned off');
+    await page.evaluate(function () { Store.set('ring_on', true); Store.set('font_names', 'messiri'); Store.set('font_digits', 'cairo'); UI.placeAll(); });
+    await key(403);
+    check(await goRow('المظهر والخطوط'), 'settings: look entry');
+    await key(13);
+    await shot('05f-look-settings');
+    await key(403);
+    await key(403);
+    check(await goRow('وضع رمضان'), 'settings: Ramadan entry');
+    await key(13);
+    await shot('05g-ramadan-settings');
+    await key(403);
+    await page.waitForTimeout(400);
+    // smooth transitions: the menu fades out before it is hidden
+    await key(403);
+    check(await page.evaluate(function () { Menu.close(); return document.getElementById('menu').classList.contains('fx-out'); }), 'menu fades out');
+    await page.waitForTimeout(400);
+    check(await page.evaluate(function () { return document.getElementById('menu').classList.contains('hidden'); }), 'menu hidden after the fade');
+
     // adhan -> du'a -> iqama, sped up
     await page.evaluate(function () {
         Store.set('iq_on', true); Store.set('iq_src', 'manual'); Store.set('iq_2', 1);
