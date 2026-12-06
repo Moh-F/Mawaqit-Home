@@ -3991,6 +3991,14 @@ public class MainActivity extends Activity {
         lv.post(() -> lv.setSelection(start));
     }
 
+    /** Shows a menu again after a delay (test results) without stacking it on a copy that is still open. */
+    private void reopenMenu(Runnable show) {
+        Dlg d = topDlg;
+        if (d != null && d.isShowing()) d.dismiss();
+        pendingReturn = null;
+        show.run();
+    }
+
     private void menu(String title, List<String> labels, final List<Runnable> acts,
                       final Runnable back) {
         Integer lp = lastPos.get(title);
@@ -6850,7 +6858,7 @@ public class MainActivity extends Activity {
         a.add(() -> {
             HaHook.fireAlexa(this, "test");
             toast("أُرسل — راقب التلفاز. النتيجة في السطر التالي بعد لحظات");
-            handler.postDelayed(this::showAlexaSettings, 4000L);
+            handler.postDelayed(() -> reopenMenu(this::showAlexaSettings), 4000L);
         });
         l.add("ℹ  آخر تشغيل:  " + prefs.getString("alexa_last", "—"));
         a.add(this::showAlexaSettings);
@@ -6887,7 +6895,7 @@ public class MainActivity extends Activity {
             }
             SamsungTv.wakeAndOpen(this, "test");
             toast("جارٍ الإيقاظ… النتيجة في السطر التالي خلال دقيقة");
-            handler.postDelayed(this::showAlexaSettings, 30_000L);
+            handler.postDelayed(() -> reopenMenu(this::showAlexaSettings), 30_000L);
         });
         l.add("ℹ  آخر تشغيل لتلفاز Samsung:  " + prefs.getString("stv_last", "—"));
         a.add(this::showAlexaSettings);
