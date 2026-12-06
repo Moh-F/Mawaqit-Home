@@ -27,6 +27,7 @@ public class AdhanReceiver extends BroadcastReceiver {
         final long fTarget = target;
         AppLog.info("ADHAN", "alarm fired for prayer " + idx + ", adhan in " + (target - now) + " ms");
         WakeScheduler.scheduleAdhan(ctx);                              // arm the next one right away
+        KeepAlive.sync(ctx);                                           // network back up while the adhan plays
 
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         boolean off = pm != null && !pm.isInteractive();
