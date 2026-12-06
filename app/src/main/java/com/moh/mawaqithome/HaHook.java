@@ -190,8 +190,9 @@ public final class HaHook {
                 x.put("time", String.format(Locale.US, "%tR", at));
                 send(ctx, "prayer_soon", idx, x);
                 fireAlexa(ctx, "prayer " + idx);
-                if (cecOn(ctx, WakeScheduler.prefs(ctx))) fireCec(ctx, "prayer " + idx);
-                SamsungTv.wakeAndOpen(ctx, "prayer " + idx);
+                // Samsung TV app shows the adhan: wake the TV (CEC / WoL) and open the app on it, never grab the input
+                if (SamsungTv.on(WakeScheduler.prefs(ctx))) SamsungTv.wakeAndOpen(ctx, "prayer " + idx);
+                else if (cecOn(ctx, WakeScheduler.prefs(ctx))) fireCec(ctx, "prayer " + idx);
             } catch (Exception ignored) {
             }
             schedule(ctx);

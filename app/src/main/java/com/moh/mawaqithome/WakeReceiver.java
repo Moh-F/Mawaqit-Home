@@ -18,7 +18,7 @@ public class WakeReceiver extends BroadcastReceiver {
         AppLog.info("WAKE", "alarm fired");
         try {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-            if (pm != null && !pm.isInteractive()) {
+            if (pm != null && !pm.isInteractive() && !SamsungTv.on(WakeScheduler.prefs(ctx))) {   // Samsung TV app: stay asleep
                 WakeUtil.wakeScreen(ctx, 4 * 60_000L);
                 Intent i = new Intent(ctx, MainActivity.class);
                 i.putExtra("wake", true);
