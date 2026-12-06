@@ -27,7 +27,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER=$(grep -o '<widget[^>]* version="[0-9.]*"' tizen/config.xml | grep -o 'version="[0-9.]*"' | cut -d'"' -f2)
+          VER=$(node -e "process.stdout.write(/<widget[^>]*\\sversion=\"([\\d.]+)\"/.exec(require('fs').readFileSync('tizen/config.xml','utf8'))[1])")
+          [ -n "$VER" ] || { echo "::error::no version in tizen/config.xml"; exit 1; }
           TAG="tizen-v$VER"
           echo "VER=$VER" >> "$GITHUB_ENV"; echo "TAG=$TAG" >> "$GITHUB_ENV"
           if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.wgt$'; then
