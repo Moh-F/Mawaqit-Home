@@ -1,7 +1,7 @@
 # CLAUDE.md — Mawaqit Home
 
 > ذاكرة المشروع لـ Claude. اقرأها كاملة قبل أي عمل، وحدّثها في نهاية كل مهمة (انظر «قاعدة التحديث» بالأسفل).
-> آخر تحديث: 2026-12-05 · Android `2.1.76` (رقم البناء من CI) · Samsung TV `tizen 1.3.0`
+> آخر تحديث: 2026-12-06 · Android `2.1.76` (رقم البناء من CI) · Samsung TV `tizen 1.3.0`
 > 🗺️ **المرجع الشامل لكل التطبيقات:** `Moh-F/App-Template/docs/PROJECTS_OVERVIEW.md` (المصدر الوحيد). عند أي تغيير في هذا التطبيق (إصدار، ميزة، قرار، مشكلة مفتوحة) حدّث سطره هناك أيضاً بـ PR صغير على App-Template.
 
 ## قواعد العمل الثابتة (متفق عليها مع Moh)
@@ -36,7 +36,7 @@
   الأسرار: `KEYSTORE_B64`, `KEYSTORE_PASSWORD`. بدونها: compile check فقط. تغيير `CLAUDE.md` وحده لا يبني APK جديداً.
 - `pr-check.yml`: يبني debug لكل PR.
 - `tizen.yml` + `tizen-release.yml`: كل دمج يغيّر `tizen/` ورقم `config.xml` بدون release → يختبر ويوقّع وينشر `tizen-vX.Y.Z` (لا يُعلَّم latest).
-  ⚠️ **حتى 2026-12-05 لم تُضف شهادات Samsung** (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64` + كلمات المرور) فلم يُنشر أي `tizen-v*` بعد. التثبيت: `tizen/tools/install-tv.ps1 -TvIp <ip>`.
+  شهادات Samsung أُضيفت كأسرار 12-06 (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64`, `TIZEN_AUTHOR_PASSWORD`, `TIZEN_DISTRIBUTOR_PASSWORD`، نفس شهادة FA IPTV من `%USERPROFILE%\SamsungCertificate\FA`). التثبيت: `tizen/tools/install-tv.ps1 -TvIp <ip>`.
 
 ## ما تم إنجازه (مختصر زمني)
 - **2026-11-19 → 11-22 (v2.2–2.6):** Launcher حي، CI موقّع، دايلوجات خاصة (إصلاح القص على Fire OS)، عميل ADB خاص بدل dadb، شاشة بداية بتقدم، خلفيات فيديو/صور (Pixabay/Wikimedia/Pexels)، بطاقة طقس مفصلة، ملفات شخصية ونسخ احتياطي، 9 خطوط عربية.
@@ -46,6 +46,7 @@
 - **11-30:** حافظ شاشة DreamService، لوحة التحكم المشتركة (إحصاءات مجهولة + رسالة/تحديث إجباري/حظر)، تقارير الأخطاء + feature flags (#1)، نسخة Samsung Tizen (#2) وإصدارها التلقائي (#3).
 - **12-01:** Tizen 1.1.0 — لوحة صلاة متحركة جديدة كافتراضي (mawaqit.net يرفض العرض داخل iframe على التلفاز)، اختبار الفتح التلقائي (#4).
 - **12-05:** دُمج #5: سكربت `tizen/tools/tv-apps.ps1` (قائمة تطبيقات التلفاز، وحذف تطبيقات المصنع المكتوبة في `tv-remove.txt` فقط بعد YES، يرفض حزم النظام و Mawaqit/FA IPTV) + ملاحظات الفتح التلقائي عند تشغيل التلفاز في `tizen/README-AR.md`.
+- **12-06:** أُضيفت شهادات Samsung كأسرار؛ إصلاح قراءة الإصدار في `tizen-release.yml` → أول إصدار `tizen-v1.3.0`.
 - **12-04:** اسم الجهاز الحالي أعلى الشاشة (Android + Tizen 1.2.0, #6)؛ Tizen 1.3.0: إعادة تصميم الإعدادات، وقت القرآن الثابت، إصلاح العجمي، قسم «التلفاز والريموت» (#7).
 
 ## قرارات متفق عليها
@@ -60,7 +61,7 @@
 
 ## مفتوح / معروف
 - `tv-apps.ps1`: حذف e-Manual جُرِّب على UE50MU6170؛ بقية الحزم لم تُجرَّب.
-- **خطوة Moh:** إضافة شهادات Samsung كأسرار (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64`, `TIZEN_AUTHOR_PASSWORD`, `TIZEN_DISTRIBUTOR_PASSWORD`) حتى يُنشر `tizen-v*` تلقائياً. الأوامر في `tizen/README-AR.md` قسم 4؛ الأسهل نفس شهادة FA IPTV (`%USERPROFILE%\SamsungCertificate\FA`) لأنها تعمل وتحتوي DUID التلفاز. بعدها `gh workflow run tizen-release.yml` ينشر `tizen-v1.3.0`.
+- الإصدار يُقرأ من `tizen/config.xml` بـ node (وسم `<widget>` على عدة أسطر؛ grep السابق أعاد رقماً فارغاً).
 - Tizen 1.3.0: لم يُجرَّب على التلفاز الحقيقي (API الصوت، بث العجمي).
 - لا يوجد `CHANGELOG.md` لنسخة Android (الإصدار يُرقَّم تلقائياً).
 
