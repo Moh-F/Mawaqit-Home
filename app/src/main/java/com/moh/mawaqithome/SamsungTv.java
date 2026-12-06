@@ -18,6 +18,7 @@ import java.util.Locale;
 /**
  * Turns a Samsung Smart TV (Tizen, 2016+) on from standby before a prayer and opens Mawaqit Home on it.
  * A Tizen app cannot switch its own TV on, so an always-on Android device in the same home network does it:
+ * HDMI-CEC from this device when it is plugged into the TV (Settings: "this device before the adhan" = HDMI-CEC) and/or
  * Wake-on-LAN (the TV must allow "Power On with Mobile" / network standby), then the TV's own REST API
  * (http://ip:8001/api/v2/) to launch the app. When the TV is already on, nothing happens: the TV app's own
  * alarm brings it to the front at the adhan, and nobody's film is interrupted minutes early.
@@ -155,27 +156,32 @@ final class SamsungTv {
                     res = "كان يعمل، لا شيء";
                 } else {
                     String mac = p.getString("stv_mac", "");
-                    if (!validMac(mac)) {
-                        res = "MAC غير معروف — افتح الإعداد مرة والتلفاز يعمل";
+                    boolean cec = HaHook.cecOn(ctx, p), wol = validMac(mac);
+                    if (cec) WakeUtil.adbWake(ctx);                  // HDMI-CEC from this device (one press, no repeats)
+                    if (!cec && !wol) {
+                        res = "MAC غير معروف ولا HDMI-CEC — افتح الإعداد مرة والتلفاز يعمل";
                     } else {
                         long end = System.currentTimeMillis() + 60_000L;
                         JSONObject up = null;
                         while (System.currentTimeMillis() < end) {
-                            sendWol(ip, mac);
+                            if (wol) sendWol(ip, mac);
                             Thread.sleep(3000L);
                             up = info(ip);
                             if (isOn(up)) break;
                         }
+                        learnMac(p, up);
                         if (!isOn(up)) {
-                            res = "لم يستيقظ خلال 60 ث (هل «Power On with Mobile» مفعّل؟)";
+                            res = "لم يستيقظ خلال 60 ث" + (cec ? " (HDMI-CEC" + (wol ? " + الشبكة)" : ")") : " (هل «Power On with Mobile» مفعّل؟)");
                         } else {
-                            Thread.sleep(4000L);                         // let the TV finish starting its apps
+                            Thread.sleep(6000L);                         // let the TV finish starting (and CEC switch its input)
                             int code = launch(ip);
                             if (code < 200 || code > 299) {
                                 Thread.sleep(5000L);
                                 code = launch(ip);
                             }
-                            res = "استيقظ، فتح التطبيق: " + (code >= 200 && code <= 299 ? "✓" : "HTTP " + code);
+                            Thread.sleep(8000L);                         // a late HDMI "active source" must not win
+                            if (code >= 200 && code <= 299) launch(ip);
+                            res = "استيقظ" + (cec ? " (HDMI-CEC)" : " (الشبكة)") + "، فتح التطبيق: " + (code >= 200 && code <= 299 ? "✓" : "HTTP " + code);
                         }
                     }
                 }

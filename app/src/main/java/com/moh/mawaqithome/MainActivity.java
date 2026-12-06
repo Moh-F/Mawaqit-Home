@@ -6855,7 +6855,7 @@ public class MainActivity extends Activity {
         l.add("ℹ  آخر تشغيل:  " + prefs.getString("alexa_last", "—"));
         a.add(this::showAlexaSettings);
         // Samsung Smart TV (Tizen) in the same network: Wake-on-LAN + open Mawaqit Home on it
-        l.add("📺  تلفاز Samsung بالشبكة: تشغيله وفتح Mawaqit Home عليه قبل الصلاة:  " + onOff(prefs.getBoolean("stv_on", false)));
+        l.add("📺  الأذان على تطبيق تلفاز Samsung: تشغيل التلفاز ثم فتح Mawaqit Home عليه (لا يحوّل لهذا الجهاز):  " + onOff(prefs.getBoolean("stv_on", false)));
         a.add(() -> {
             prefs.edit().putBoolean("stv_on", !prefs.getBoolean("stv_on", false)).apply();
             back.run();
@@ -6891,8 +6891,8 @@ public class MainActivity extends Activity {
         });
         l.add("ℹ  آخر تشغيل لتلفاز Samsung:  " + prefs.getString("stv_last", "—"));
         a.add(this::showAlexaSettings);
-        l.add("ℹ  يلزم في التلفاز: الإعدادات ← عام ← الشبكة ← إعدادات الخبراء ← «التشغيل بالجوال / Power On with Mobile» = تشغيل. "
-                + "إذا كان التلفاز يعمل لا يُفتح شيء (تطبيق التلفاز نفسه يظهر عند الأذان).");
+        l.add("ℹ  يُشغَّل التلفاز بـ HDMI-CEC إذا اخترته أعلاه (هذا الجهاز موصول بالتلفاز)، و/أو عبر الشبكة إذا كان «Power On with Mobile» مفعّلاً في التلفاز "
+                + "(الإعدادات ← عام ← الشبكة ← إعدادات الخبراء). بعد الاستيقاظ يُفتح Mawaqit Home على التلفاز. إذا كان التلفاز يعمل لا يحدث شيء (تطبيق التلفاز نفسه يظهر عند الأذان).");
         a.add(this::showAlexaSettings);
         l.add("📖  طريقة الإعداد خطوة بخطوة");
         a.add(() -> dialog("إعداد Alexa").setMessage(
@@ -8243,7 +8243,7 @@ public class MainActivity extends Activity {
         t.animate().alpha(1f).setDuration(350L).start();
         annView = t;
         applyWeatherVis(true);
-        if (HaHook.cecOn(this, prefs)) WakeUtil.adbOneTouchPlay(this);   // make sure the TV shows this device now
+        if (HaHook.cecOn(this, prefs) && !SamsungTv.on(prefs)) WakeUtil.adbOneTouchPlay(this);   // make sure the TV shows this device now
         speak("سيُرفع الآن أذان " + nm);
         AppLog.info("ADHAN", "announcing " + nm + ", adhan in " + wait + " ms");
         annGo = () -> {

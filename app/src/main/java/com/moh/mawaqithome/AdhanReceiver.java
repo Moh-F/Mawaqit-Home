@@ -31,6 +31,12 @@ public class AdhanReceiver extends BroadcastReceiver {
 
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         boolean off = pm != null && !pm.isInteractive();
+        // When the Samsung TV app shows the adhan, a sleeping box must not wake: on Android TV that is an HDMI-CEC
+        // "one touch play" that would switch the TV away from the Mawaqit app to this device.
+        if (off && SamsungTv.on(p) && !test) {
+            AppLog.info("ADHAN", "this box sleeps and the Samsung TV app calls the adhan: not waking (would switch the TV input)");
+            return;
+        }
         WakeUtil.wakeScreen(ctx, 3 * 60_000L);
         if (off) WakeUtil.adbWake(ctx);
         if (pause > 0 || test) WakeUtil.pauseMedia(ctx);
