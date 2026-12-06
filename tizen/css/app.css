@@ -4,6 +4,11 @@
 @font-face { font-family: 'Amiri'; src: url('../fonts/Amiri-Regular.ttf'); font-weight: 400; }
 @font-face { font-family: 'Amiri'; src: url('../fonts/Amiri-Bold.ttf'); font-weight: 700; }
 
+/* fixed-width digits for every number that ticks (see UI.num): nothing shifts while seconds count */
+.num, .num * { direction: ltr; unicode-bidi: embed; }
+i.dg { font-style: normal; display: inline-block; width: .58em; text-align: center; }
+i.dc { font-style: normal; display: inline-block; width: .3em; text-align: center; }
+
 /* Colours are literal (no CSS variables / flex gap): 2017-2019 TVs run Chromium 47-63. */
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
@@ -35,6 +40,11 @@ body { font-family: 'Tajawal', 'SamsungOneArabic', sans-serif; color: #fff; -web
 @keyframes drift1 { from { transform: translate(0, 0); } to { transform: translate(380px, 160px); } }
 @-webkit-keyframes drift2 { from { -webkit-transform: translate(0, 0); } to { -webkit-transform: translate(-420px, -120px); } }
 @keyframes drift2 { from { transform: translate(0, 0); } to { transform: translate(-420px, -120px); } }
+.ph-l { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; background-size: cover; background-position: center;
+    -webkit-transition: opacity 3s ease; transition: opacity 3s ease; }
+#phDim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; -webkit-transition: opacity 1s; transition: opacity 1s; }
+body.photo #stars, body.photo .glow { display: none; }
+#phCredit { position: absolute; bottom: 6px; left: 20px; font-size: 15px; opacity: .45; direction: ltr; max-width: 900px; white-space: nowrap; overflow: hidden; }
 #stars { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; -webkit-transition: opacity 6s; transition: opacity 6s; }
 body[data-sky="night"] #stars { opacity: 1; } body[data-sky="dawn"] #stars { opacity: .45; }
 #stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff;
@@ -49,6 +59,12 @@ body[data-sky="night"] #stars { opacity: 1; } body[data-sky="dawn"] #stars { opa
 #board .b-sub { font-size: 26px; opacity: .8; margin-top: 4px; }
 
 #board .b-center { position: absolute; top: 110px; left: 0; right: 0; text-align: center; }
+#board .b-clockrow { position: relative; display: inline-block; }
+#board .b-side { position: absolute; bottom: -78px; text-align: center; padding: 8px 22px 10px; border-radius: 22px; min-width: 190px;
+    background: rgba(0, 0, 0, .25); border: 2px solid rgba(255, 255, 255, .14); }
+#board .b-sr { left: 100%; margin-left: 6px; } #board .b-jm { right: 100%; margin-right: 6px; }   /* the clock is LTR: sunrise on its right, Jumuah on its left */
+#board .b-side .sn { display: block; font-size: 26px; color: #ffe3a3; }
+#board .b-side .st { display: block; font-size: 46px; font-weight: 700; line-height: 1.1; }
 #board .b-clock { font-size: 250px; font-weight: 700; line-height: 1; direction: ltr; letter-spacing: 4px;
     text-shadow: 0 6px 40px rgba(0, 0, 0, .35); }
 #board .b-clock small { font-size: 84px; opacity: .6; margin-left: 14px; font-weight: 400; }
@@ -179,8 +195,18 @@ body.devname .w-tc { top: 70px; }
     font-size: 70px; line-height: 1.9; padding: 20px 40px; overflow: hidden; }
 #plText .w { color: rgba(255, 255, 255, .5); transition: color .15s; }
 #plText .w.done { color: #fff; } #plText .w.cur { color: #F4C95D; }
-#plBar { height: 12px; background: rgba(255, 255, 255, .15); border-radius: 8px; overflow: hidden; direction: rtl; }
-#plFill { height: 100%; width: 0; background: #F4C95D; transition: width .3s linear; }
+#plTimes { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    direction: rtl; padding-top: 34px; }
+#plT0, #plT1 { font-size: 26px; opacity: .75; width: 150px; direction: ltr; }
+#plT0 { text-align: right; padding-left: 22px; } #plT1 { text-align: left; padding-right: 22px; }
+#plBar { position: relative; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; height: 12px; background: rgba(255, 255, 255, .15); border-radius: 8px; direction: rtl; }
+#plFill { position: absolute; right: 0; top: 0; }
+#plKnob { position: absolute; top: 50%; right: 0; width: 26px; height: 26px; margin: -13px -13px 0 0; border-radius: 50%; background: #F4C95D;
+    box-shadow: 0 0 0 6px rgba(244, 201, 93, .25); -webkit-transition: right .3s linear; transition: right .3s linear; }
+#plKT { position: absolute; bottom: 30px; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); white-space: nowrap;
+    font-size: 24px; font-weight: 700; color: #F4C95D; direction: ltr; background: rgba(0, 0, 0, .45); border-radius: 10px; padding: 0 10px; }
+#plKT:empty { display: none; }
+#plFill { height: 100%; width: 0; background: #F4C95D; border-radius: 8px; transition: width .3s linear; }
 #plInfo { font-size: 26px; opacity: .8; text-align: center; margin-top: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- menu (settings) */

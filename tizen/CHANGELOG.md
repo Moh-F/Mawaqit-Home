@@ -1,5 +1,15 @@
 # Mawaqit Home for Samsung TV
 
+## 1.4.0
+- Fixed-width digits everywhere a number ticks (board clock and seconds, next-prayer countdown, countdown card, pre-adhan badge, iqama, player): nothing shifts any more.
+- Quran / adhkar player: 00:00 at the start of the bar, the length of the whole reading at its end (≈ until every ayah length is known), and the time reached above the moving marker.
+- Board: sunrise to the right of the clock and Jumuah to its left, a little lower (setting «الشروق والجمعة بجانب الساعة»; off = the old places).
+- Optional photo background on the board that changes every N minutes: Wikimedia Commons featured landscapes or mosques, Bing picture of the day, or your own links; adjustable darkening; credit shown small.
+- أرقام بعرض ثابت في كل مكان تتحرك فيه الثواني، فلا يهتز شيء.
+- مشغّل القرآن والأذكار: 00:00 ببداية الشريط، والمدة الكاملة بنهايته، والوقت الحالي فوق المؤشر المتحرك.
+- لوحة الأوقات: الشروق يمين الساعة والجمعة يسارها، تحتها بقليل (خيار في الإعدادات).
+- خلفية صور اختيارية تتبدّل كل مدة: طبيعة أو مساجد من Wikimedia، صورة Bing اليومية، أو روابطك، مع تعتيم قابل للضبط.
+
 ## 1.3.0
 - Settings redesigned: grouped sections, icons, a one-line summary under each entry, on/off switches, a breadcrumb, key hints, a scroll bar.
 - Scheduled Quran at a fixed hour: the time can now be set and saved (new time picker: left/right or type 2130 for 21:30). Unsaved edits are dropped by "back without saving".
