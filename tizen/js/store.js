@@ -58,7 +58,15 @@
         photo_min: 30, photo_dim: 45, photo_links: '',
         back_stay: true,            // Back never hides the app: it stays the TV's "last app" (Autorun Last App)
         tv_min_vol: 0,              // raise the TV volume to at least this for the adhan (0 = leave it), restored after
-        alarm_test_at: 0
+        alarm_test_at: 0,
+        // look of the board (1.5.0)
+        theme_mode: 'auto',         // auto = colours follow the prayer time; fajr / dhuhr / maghrib / night = fixed; off = classic gold
+        ring_on: true,              // countdown ring around the time left to the next prayer
+        font_names: 'messiri',      // tajawal | cairo | messiri | reemkufi | amiri
+        font_digits: 'cairo',       // tajawal | cairo | messiri | reemkufi
+        anim_on: true,              // smooth fades between screens
+        ram_mode: 'auto',           // Ramadan mode: auto (during Ramadan) | on (always, to preview) | off
+        ram_imsak: 10               // imsak = minutes before Fajr when the mosque does not give it
     };
 
     var PFX = 'mh.';

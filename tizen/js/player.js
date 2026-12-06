@@ -93,6 +93,7 @@
             Log.info('ADHAN', 'start ' + (D.PRAYERS[idx] || 'test') + ' ' + u);
             UI.show($('ann'), true);
             $('ann').textContent = 'أذان ' + UI.prayerName(idx);
+            if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">حان وقت الإفطار • تقبّل الله صيامكم</div>';
             if (!u) { UI.bubble('لم تُحدَّد نغمة أذان — الإعدادات ← الأذان'); P.afterAdhan(); return; }
             stopAudio(aMain);
             aMain.volume = P.volume(idx);

@@ -1,5 +1,17 @@
 # Mawaqit Home for Samsung TV
 
+## 1.5.0
+- Colours that follow the prayer time: Fajr (rose dawn), Dhuhr (sunny), Maghrib (orange sunset), night (silver moonlight). The accent of names, cards and countdown changes with the sky. Settings > Look & fonts > Board colours: automatic, one fixed theme, or classic gold.
+- Countdown ring next to the next prayer: a circle that shrinks until the adhan, with hours / minutes / seconds left in the middle (can be switched back to the bar).
+- Nicer Arabic fonts: El Messiri for names and text, Cairo for the clock and times (also Reem Kufi, Amiri, or the original Tajawal), chosen separately.
+- Smooth transitions: menus, adhan, iqama, Quran, the app strip and messages fade in and out (can be turned off).
+- Ramadan mode (automatic from the Maghrib before the 1st of Ramadan until the last Maghrib): Imsak above the Fajr card, Iftar above the Maghrib card, a countdown to Iftar or Imsak in the ticker, and "time for iftar" on the Maghrib adhan. Imsak minutes from the mosque, or 10 min before Fajr (adjustable). "Always on" previews it.
+- ألوان تتبع وقت الصلاة: فجر وردي، ظهر مشمس، مغرب برتقالي، ليل فضي. الإعدادات ← المظهر والخطوط ← ألوان اللوحة: تلقائي، أو ثيم ثابت، أو الذهبي الكلاسيكي.
+- حلقة عدّ تنازلي بجانب الصلاة القادمة تتناقص حتى الأذان، وفي وسطها الوقت المتبقي (ويمكن الرجوع للشريط).
+- خطوط عربية أجمل: المسيري للأسماء والنصوص، والقاهرة للساعة والأوقات (ومعها ريم كوفي وأميري وتجوّل الأصلي)، كل واحد يُختار لحاله.
+- انتقالات ناعمة: القوائم والأذان والإقامة والقرآن وشريط التطبيقات والرسائل تظهر وتختفي بتدرّج (ويمكن إيقافها).
+- وضع رمضان (تلقائي من مغرب آخر يوم في شعبان حتى مغرب آخر يوم في رمضان): الإمساك فوق بطاقة الفجر، الإفطار فوق بطاقة المغرب، عدّ للإفطار أو للإمساك في الشريط، و«حان وقت الإفطار» مع أذان المغرب. دقائق الإمساك من المسجد أو 10 د قبل الفجر (قابلة للتعديل). «ظاهر دائماً» للمعاينة.
+
 ## 1.4.0
 - Fixed-width digits everywhere a number ticks (board clock and seconds, next-prayer countdown, countdown card, pre-adhan badge, iqama, player): nothing shifts any more.
 - Quran / adhkar player: 00:00 at the start of the bar, the length of the whole reading at its end (≈ until every ayah length is known), and the time reached above the moving marker.

@@ -161,4 +161,51 @@ t('sky phase and prayer span', function () {
     assert.ok(early.frac > 0.5 && early.frac < 1);
 });
 
+t('phase themes', function () {
+    assert.strictEqual(C.phaseTheme('dawn'), 'fajr');
+    assert.strictEqual(C.phaseTheme('morning'), 'dhuhr');
+    assert.strictEqual(C.phaseTheme('golden'), 'dhuhr');
+    assert.strictEqual(C.phaseTheme('sunset'), 'maghrib');
+    assert.strictEqual(C.phaseTheme('night'), 'night');
+    assert.strictEqual(C.THEME_SKY.maghrib, 'sunset');
+});
+
+t('Ramadan: imsak / iftar countdown', function () {
+    var T = [300, 780, 960, 1140, 1230];                       // 05:00 13:00 16:00 19:00 20:30
+    var at = function (h, mi) { var d = new Date(2027, 1, 20); d.setHours(h, mi, 0, 0); return d.getTime(); };
+    var r = C.ramadanTimes(T, 10, at(3, 0));
+    assert.strictEqual(r.imsak, 290); assert.strictEqual(r.iftar, 1140);
+    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 50));
+    r = C.ramadanTimes(T, 10, at(4, 55));                      // after imsak, before fajr: already fasting
+    assert.strictEqual(r.next, 'iftar'); assert.strictEqual(r.at, at(19, 0));
+    r = C.ramadanTimes(T, 10, at(12, 0));
+    assert.strictEqual(r.next, 'iftar');
+    r = C.ramadanTimes(T, 10, at(21, 0));                      // after iftar: tomorrow's imsak
+    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 50) + C.DAY);
+});
+
+t('Ramadan: starts at the Maghrib before the 1st, ends at the last Maghrib', function () {
+    var T = [300, 780, 960, 1140, 1230];
+    assert.strictEqual(C.ramadanNow('on', null), true);
+    assert.strictEqual(C.ramadanNow('off', T), false);
+    // find the 1st of Ramadan 1448 with this calendar (tabular, adj 0)
+    var d = new Date(2027, 0, 20, 12, 0, 0);
+    while (!(C.gregToHijri(d, 0)[1] === 9 && C.gregToHijri(d, 0)[2] === 1)) d = new Date(d.getTime() + C.DAY);
+    var eve = new Date(d.getTime() - C.DAY);
+    eve.setHours(18, 0, 0, 0); assert.strictEqual(C.ramadanNow('auto', T, 0, eve.getTime()), false);
+    eve.setHours(19, 30, 0, 0); assert.strictEqual(C.ramadanNow('auto', T, 0, eve.getTime()), true);
+    assert.strictEqual(C.ramadanNow('auto', T, 0, d.getTime()), true);
+    var e = new Date(d.getTime());
+    while (C.gregToHijri(e, 0)[1] === 9) e = new Date(e.getTime() + C.DAY);   // 1 Shawwal
+    var last = new Date(e.getTime() - C.DAY);
+    last.setHours(12, 0, 0, 0); assert.strictEqual(C.ramadanNow('auto', T, 0, last.getTime()), true);
+    last.setHours(19, 30, 0, 0); assert.strictEqual(C.ramadanNow('auto', T, 0, last.getTime()), false);
+});
+
+t('parseConf: imsak minutes from the mosque', function () {
+    var p = C.parseConf({times: ['05:00', '13:00', '16:00', '19:00', '20:30'], imsakNbMinBeforeFajr: 15});
+    assert.strictEqual(p.imsakMin, 15);
+    assert.strictEqual(C.parseConf({times: ['05:00', '13:00', '16:00', '19:00', '20:30']}).imsakMin, null);
+});
+
 console.log(n + ' tests passed');

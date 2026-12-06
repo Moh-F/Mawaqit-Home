@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.4.0';
+    var VERSION = '1.5.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -528,6 +528,13 @@
             go('display', 'الشاشة والبطاقات', function () {
                 return (Store.get('bg_mode') === 'live' ? 'صفحة Mawaqit' : 'لوحة الأوقات') + '  •  حجم البطاقات ' + Store.get('ui_size') + '%';
             }, function () { showDisplay(); }),
+            go('look', 'المظهر والخطوط', function () {
+                return themeName(Store.get('theme_mode')) + '  •  ' + UI.FONTS_N[Store.get('font_names')] + (Store.get('ring_on') ? '  •  حلقة العدّ' : '');
+            }, showLook),
+            go('ramadan', 'وضع رمضان', function () {
+                var m = Store.get('ram_mode');
+                return (m === 'off' ? 'متوقف' : m === 'on' ? 'ظاهر دائماً (معاينة)' : 'تلقائي في رمضان') + (App.ramadan() ? '  •  مفعّل الآن' : '');
+            }, showRamadan),
             go('events', 'العدّادات والمناسبات', 'رمضان، العيدان، المناسبات الهجرية والتذكير', function () { showCountdown(); }),
             go('saver', 'حماية الشاشة والتعتيم الليلي', function () {
                 return 'تعتيم بعد ' + Store.get('st_1') + ' د  •  ليلي ' + on('nd_on', Store.get('nd_level') + '%', 'متوقف');
@@ -909,6 +916,60 @@
         }, back, 'مثال: https://example.com/1.jpg https://example.com/2.jpg');
     }
 
+    var THEMES = [['auto', 'تلقائي حسب وقت الصلاة'], ['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['maghrib', 'المغرب'], ['night', 'الليل'], ['off', 'كلاسيكي (ذهبي)']];
+    function themeName(k) { return (THEMES.filter(function (x) { return x[0] === k; })[0] || THEMES[0])[1]; }
+
+    /** Look of the prayer board: colour theme, countdown ring, fonts, transitions. */
+    function showLook() {
+        var back = showLook;
+        var pickFont = function (title, key, fonts) {
+            var ks = Object.keys(fonts);
+            return {label: title, go: true, value: function () { return fonts[Store.get(key)] || fonts.tajawal; }, act: function () {
+                Menu.choice(title, ks.map(function (k) { return fonts[k]; }), ks.indexOf(Store.get(key)), function (i) {
+                    Store.set(key, ks[i]); UI.look(); back();
+                }, back);
+            }};
+        };
+        Menu.open('المظهر والخطوط', [
+            sec('الألوان'),
+            {label: 'ألوان اللوحة', go: true, value: function () { return themeName(Store.get('theme_mode')); },
+                sub: 'تلقائي: فجر وردي، ظهر مشمس، مغرب برتقالي، ليل فضي', act: function () {
+                    Menu.choice('ألوان اللوحة', THEMES.map(function (x) { return x[1]; }),
+                        THEMES.map(function (x) { return x[0]; }).indexOf(Store.get('theme_mode')), function (i) {
+                            Store.set('theme_mode', THEMES[i][0]); if (UI.b) UI.board(st.pd); back();
+                        }, back);
+                }},
+            sec('الصلاة القادمة'),
+            tog('حلقة العدّ التنازلي', 'ring_on', function () { if (UI.b) UI.board(st.pd); }, 'دائرة تتناقص حتى الأذان بدل الشريط'),
+            sec('الخطوط'),
+            pickFont('خط الأسماء والنصوص', 'font_names', UI.FONTS_N),
+            pickFont('خط الأرقام والساعة', 'font_digits', UI.FONTS_D),
+            sec('الحركة'),
+            tog('انتقالات ناعمة بين الشاشات', 'anim_on', UI.look, 'ظهور واختفاء تدريجي للقوائم والأذان والقرآن')
+        ], showSettings);
+    }
+
+    /** Ramadan: Imsak and Iftar on the board, countdown to Iftar / Imsak. */
+    function showRamadan() {
+        var back = showRamadan;
+        var MODES = [['auto', 'تلقائي في رمضان'], ['on', 'ظاهر دائماً (معاينة)'], ['off', 'متوقف']];
+        Menu.open('وضع رمضان', [
+            {label: 'وضع رمضان', go: true, value: function () {
+                return (MODES.filter(function (x) { return x[0] === Store.get('ram_mode'); })[0] || MODES[0])[1];
+            }, sub: 'يبدأ من مغرب آخر يوم في شعبان وينتهي بمغرب آخر يوم في رمضان', act: function () {
+                Menu.choice('وضع رمضان', MODES.map(function (x) { return x[1]; }), MODES.map(function (x) { return x[0]; }).indexOf(Store.get('ram_mode')),
+                    function (i) { Store.set('ram_mode', MODES[i][0]); if (UI.b) UI.board(st.pd); back(); }, back);
+            }},
+            num('الإمساك قبل الفجر بـ', 'ram_imsak', 0, 30, 1, ' د', back, function () { if (UI.b) UI.board(st.pd); },
+                st.pd && st.pd.imsakMin ? 'المسجد يحدّده بـ ' + st.pd.imsakMin + ' د (يُستخدم بدل هذا)' : 'المسجد لا يحدّده، فيُستخدم هذا الرقم'),
+            {info: true, label: function () {
+                var r = st.pd && st.pd.times ? MHCore.ramadanTimes(st.pd.times, App.imsakMin()) : null;
+                return r ? 'اليوم:  الإمساك ' + MHCore.hm(r.imsak) + '   •   الإفطار ' + MHCore.hm(r.iftar)
+                    + '\nعلى اللوحة: الإمساك فوق بطاقة الفجر، الإفطار فوق بطاقة المغرب، والعدّ للإفطار أو للإمساك في الشريط.' : 'بانتظار أوقات الصلاة';
+            }}
+        ], showSettings);
+    }
+
     function showCountdown() {
         var back = showCountdown;
         var items = [
@@ -1134,6 +1195,9 @@
             if (Store.get('hijri_auto') && st.pd && st.pd.hijriAdj !== null) return st.pd.hijriAdj;
             return Store.get('hijri_adj');
         },
+        /** Ramadan mode is showing now (setting + Hijri date + Maghrib boundary). */
+        ramadan: function () { return MHCore.ramadanNow(Store.get('ram_mode'), st.pd && st.pd.times, App.hijriAdj()); },
+        imsakMin: function () { return st.pd && st.pd.imsakMin ? st.pd.imsakMin : Store.get('ram_imsak'); },
         quranText: quranText,
         azkarSet: azkarSet,
         onMenu: function (open) { if (open) { hideStrip(); applyStage(0); } },
