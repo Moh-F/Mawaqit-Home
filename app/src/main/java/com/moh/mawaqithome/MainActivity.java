@@ -6274,7 +6274,7 @@ public class MainActivity extends Activity {
     private boolean syncExcluded(String k) {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
-                || k.startsWith("cec_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
+                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.equals("strip_lift")) return true;
         switch (k) {
@@ -6843,6 +6843,46 @@ public class MainActivity extends Activity {
             handler.postDelayed(this::showAlexaSettings, 4000L);
         });
         l.add("ℹ  آخر تشغيل:  " + prefs.getString("alexa_last", "—"));
+        a.add(this::showAlexaSettings);
+        // Samsung Smart TV (Tizen) in the same network: Wake-on-LAN + open Mawaqit Home on it
+        l.add("📺  تلفاز Samsung بالشبكة: تشغيله وفتح Mawaqit Home عليه قبل الصلاة:  " + onOff(prefs.getBoolean("stv_on", false)));
+        a.add(() -> {
+            prefs.edit().putBoolean("stv_on", !prefs.getBoolean("stv_on", false)).apply();
+            back.run();
+        });
+        String sip = prefs.getString("stv_ip", "");
+        l.add("🌐  عنوان تلفاز Samsung:  " + (sip.isEmpty() ? "غير محدد" : sip) + "   •   MAC: "
+                + (SamsungTv.validMac(prefs.getString("stv_mac", "")) ? prefs.getString("stv_mac", "") : "يُعرف تلقائياً والتلفاز يعمل"));
+        a.add(() -> promptText("عنوان IP لتلفاز Samsung (من إعدادات الشبكة في التلفاز)", "192.168.178.24", sip, v -> {
+            prefs.edit().putString("stv_ip", v.trim()).apply();
+            new Thread(() -> {
+                String r = SamsungTv.probe(prefs);
+                handler.post(() -> {
+                    toast(r);
+                    back.run();
+                });
+            }).start();
+        }));
+        l.add("🔑  إدخال MAC يدوياً (إذا لم يُعرف تلقائياً)");
+        a.add(() -> promptText("MAC التلفاز (مثل 8C:79:F5:12:34:56)", "AA:BB:CC:DD:EE:FF", prefs.getString("stv_mac", ""), v -> {
+            if (SamsungTv.validMac(v)) prefs.edit().putString("stv_mac", v.trim().toUpperCase(java.util.Locale.US)).apply();
+            else toast("صيغة MAC غير صحيحة");
+            back.run();
+        }));
+        l.add("📺  تجربة الآن (أطفئ التلفاز بالريموت أولاً، ثم اضغط)");
+        a.add(() -> {
+            if (!SamsungTv.on(prefs)) {
+                toast("فعّل الخيار وأدخل عنوان التلفاز أولاً");
+                return;
+            }
+            SamsungTv.wakeAndOpen(this, "test");
+            toast("جارٍ الإيقاظ… النتيجة في السطر التالي خلال دقيقة");
+            handler.postDelayed(this::showAlexaSettings, 30_000L);
+        });
+        l.add("ℹ  آخر تشغيل لتلفاز Samsung:  " + prefs.getString("stv_last", "—"));
+        a.add(this::showAlexaSettings);
+        l.add("ℹ  يلزم في التلفاز: الإعدادات ← عام ← الشبكة ← إعدادات الخبراء ← «التشغيل بالجوال / Power On with Mobile» = تشغيل. "
+                + "إذا كان التلفاز يعمل لا يُفتح شيء (تطبيق التلفاز نفسه يظهر عند الأذان).");
         a.add(this::showAlexaSettings);
         l.add("📖  طريقة الإعداد خطوة بخطوة");
         a.add(() -> dialog("إعداد Alexa").setMessage(
