@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.6.0
+- Phone remote and settings sync: the TV joins the same private GitHub repository as the Android app (`sync/settings.json`, `sync/cmds.json`). The web panel (moh-f.github.io/Mawaqit-Home/remote) can test an adhan, play a surah, stop, show a message, wake the screen and change a setting on the TV; commands arrive within about a minute.
+- Pairing without typing on the remote: Settings > "Phone remote and sync" shows a QR code; the phone sends the repository and token encrypted (AES-256-GCM, key only in the QR code) through the dashboard relay.
+- Only keys both apps read the same way are shared; TV-only things (sizes, positions, TV volume, Back key, favourite apps) never leave the TV. A "receive only" switch and a device name for targeted commands.
+- التحكم من الجوال ومزامنة الإعدادات: التلفاز ينضم لنفس المستودع الخاص الذي يستعمله تطبيق Android. من صفحة التحكم: تجربة أذان، تشغيل سورة، إيقاف، رسالة على الشاشة، إيقاظ الشاشة، وتغيير أي إعداد، ويصل الأمر خلال دقيقة تقريباً.
+- الربط بدون كتابة بالريموت: الإعدادات > «التحكم من الجوال والمزامنة» يعرض رمز QR، والجوال يرسل المستودع والمفتاح مشفّرين.
+- تُزامَن فقط الإعدادات التي يفهمها التطبيقان بنفس المعنى؛ إعدادات التلفاز نفسه (الأحجام والمواقع والصوت وزر الرجوع) لا تخرج منه. خيار «يستقبل فقط» واسم للتلفاز لتوجيه الأوامر له.
+
 ## 1.5.0
 - Colours that follow the prayer time: Fajr (rose dawn), Dhuhr (sunny), Maghrib (orange sunset), night (silver moonlight). The accent of names, cards and countdown changes with the sky. Settings > Look & fonts > Board colours: automatic, one fixed theme, or classic gold.
 - Countdown ring next to the next prayer: a circle that shrinks until the adhan, with hours / minutes / seconds left in the middle (can be switched back to the bar).
@@ -21,6 +29,7 @@
 - مشغّل القرآن والأذكار: 00:00 ببداية الشريط، والمدة الكاملة بنهايته، والوقت الحالي فوق المؤشر المتحرك.
 - لوحة الأوقات: الشروق يمين الساعة والجمعة يسارها، تحتها بقليل (خيار في الإعدادات).
 - خلفية صور اختيارية تتبدّل كل مدة: طبيعة أو مساجد من Wikimedia، صورة Bing اليومية، أو روابطك، مع تعتيم قابل للضبط.
+
 ## 1.3.1
 - The adhan never waits for the network: when the TV is offline (or the chosen sound has not started after 6 s) it plays the built-in adhan / du'a shipped inside the app. Fajr gets the built-in fajr adhan.
 - The network recovers by itself after the TV wakes from standby (checked every 10 s, the "online" event is not always delivered); the "no internet" notice is not shown over the adhan.

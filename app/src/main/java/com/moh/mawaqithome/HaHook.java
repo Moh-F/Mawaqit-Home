@@ -125,7 +125,7 @@ public final class HaHook {
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             Intent i = new Intent(ctx, Receiver.class);
             boolean ha = on(p) && p.getBoolean("ha_ev_prayer_soon", true);
-            if (!ha && !alexaOn(ctx, p) && !cecOn(ctx, p)) {
+            if (!ha && !alexaOn(ctx, p) && !cecOn(ctx, p) && !SamsungTv.on(p)) {
                 am.cancel(PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT));
                 return;
             }
@@ -164,7 +164,7 @@ public final class HaHook {
     static void armFor(Context ctx, int idx, long prayerAt) {
         try {
             SharedPreferences p = WakeScheduler.prefs(ctx);
-            if (!on(p) && !alexaOn(ctx, p) && !cecOn(ctx, p)) return;
+            if (!on(p) && !alexaOn(ctx, p) && !cecOn(ctx, p) && !SamsungTv.on(p)) return;
             long lead = Math.max(10, Math.min(900, p.getInt(on(p) ? "ha_lead" : "alexa_lead", 60))) * 1000L;
             long fire = Math.max(System.currentTimeMillis() + 2000L, prayerAt - lead);
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -191,6 +191,7 @@ public final class HaHook {
                 send(ctx, "prayer_soon", idx, x);
                 fireAlexa(ctx, "prayer " + idx);
                 if (cecOn(ctx, WakeScheduler.prefs(ctx))) fireCec(ctx, "prayer " + idx);
+                SamsungTv.wakeAndOpen(ctx, "prayer " + idx);
             } catch (Exception ignored) {
             }
             schedule(ctx);

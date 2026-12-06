@@ -1,7 +1,7 @@
 # CLAUDE.md — Mawaqit Home
 
 > ذاكرة المشروع لـ Claude. اقرأها كاملة قبل أي عمل، وحدّثها في نهاية كل مهمة (انظر «قاعدة التحديث» بالأسفل).
-> آخر تحديث: 2026-12-06 · Android `2.1.76` (رقم البناء من CI) · Samsung TV `tizen 1.5.0`
+> آخر تحديث: 2026-12-06 · Android `2.1.76` (رقم البناء من CI) · Samsung TV `tizen 1.6.0`
 > 🗺️ **المرجع الشامل لكل التطبيقات:** `Moh-F/App-Template/docs/PROJECTS_OVERVIEW.md` (المصدر الوحيد). عند أي تغيير في هذا التطبيق (إصدار، ميزة، قرار، مشكلة مفتوحة) حدّث سطره هناك أيضاً بـ PR صغير على App-Template.
 
 ## قواعد العمل الثابتة (متفق عليها مع Moh)
@@ -26,8 +26,8 @@
   - `applicationId com.moh.mawaqithome` · `minSdk 22` · `targetSdk 28` (مقصود: تثبيت جانبي على Fire OS 6).
   - `versionName = 2.1.<run_number>` و `versionCode = 100 + run` — الرقم يأتي تلقائياً من رقم تشغيل CI.
 - **Samsung TV (Tizen 3.0+, Chromium 47):** `tizen/` تطبيق ويب `.wgt` بـ ES5 فقط (لا `let`/arrow/CSS variables/flex gap).
-  `tizen/js/{app,core,data,menu,player,store,ui}.js`، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
-  اختبارات: `node tizen-test/core.test.js` و `QUICK=1 node tizen-test/e2e.js` (Playwright/Chromium).
+  `tizen/js/{app,core,data,menu,player,store,ui,sync}.js` (+ `crypto.js`, `qrcode.js` منقولان من FA IPTV)، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
+  اختبارات: `node tizen-test/core.test.js` و `node tizen-test/sync.test.js` و `QUICK=1 node tizen-test/e2e.js` و `node tizen-test/sync-e2e.js` (Playwright/Chromium).
 - **صفحات GitHub Pages:** `docs/remote/` (لوحة تحكم عن بُعد للإعدادات)، `docs/logs/` (عارض السجلات).
 - `audio/` مكتبة أذان/دعاء/أذكار مدمجة. `tools/stamp_icon.py` يطبع رقم الإصدار على الأيقونة، `tools/moon_texture.py`.
 
@@ -49,20 +49,23 @@
 - **12-06:** أُضيفت شهادات Samsung كأسرار؛ إصلاح قراءة الإصدار في `tizen-release.yml` → أول إصدار `tizen-v1.3.0`.
 - **12-06:** Tizen 1.4.0 — أرقام بعرض ثابت (`UI.num`)، أوقات على شريط المشغّل (بداية/نهاية/مع المؤشر)، الشروق والجمعة بجانب الساعة (`b_side`)، خلفية صور تتبدّل (`photo_*`: Wikimedia/Bing/روابط، بدون مفاتيح).
 - **12-06:** Tizen 1.5.0 — ثيمات حسب وقت الصلاة (`theme_mode`)، حلقة عدّ تنازلي (`ring_on`)، خطوط المسيري/القاهرة/ريم كوفي (`font_names`, `font_digits`، woff من fontsource بـ unicode-range)، انتقالات ناعمة (`anim_on`، `UI.show` يُخفي عناصر `.fx` بعد تلاشٍ)، وضع رمضان (`ram_mode`, `ram_imsak`، `imsakNbMinBeforeFajr` من المسجد).
+- **12-06:** Tizen 1.6.0 — التلفاز ينضم لمزامنة GitHub نفسها (`sync/settings.json` + أوامر `sync/cmds.json` من `docs/remote`)، ربط بـ QR (المستودع والمفتاح مشفّران AES-GCM عبر relay لوحة `apps-dashboard`).
+  Android: `SamsungTv.java` — قبل كل صلاة (مع حدث Alexa/CEC في `HaHook`، المهلة `alexa_lead`) إذا كان تلفاز Samsung مطفأً: Wake-on-LAN ثم `POST :8001/api/v2/applications/MwqtHomeTv.MawaqitHome`. الإعداد في «🔊 تشغيل التلفاز قبل الأذان»، المفاتيح `stv_*` محلية لا تُزامن.
 - **12-06:** الأذان لا ينتظر الإنترنت: Android يشغّل الصوت من الجهاز (نسخ تلقائي للأصوات المختارة إلى `audio/cache` و `audio/lib`، وإلا أذان/دعاء مدمج في `res/raw`، ومهلة 6 ث للبث العالق)؛ خدمة `KeepAlive` (foreground + Wi-Fi lock) تُبقي النت شغّالاً بالخلفية والشاشة مطفأة، مع طلب الاستثناء من توفير البطارية على الجوال. Tizen 1.3.1: أذان مدمج عند انقطاع النت أو تعليق البث + فحص رجوع الاتصال كل 10 ث بعد الاستيقاظ.
 - **12-04:** اسم الجهاز الحالي أعلى الشاشة (Android + Tizen 1.2.0, #6)؛ Tizen 1.3.0: إعادة تصميم الإعدادات، وقت القرآن الثابت، إصلاح العجمي، قسم «التلفاز والريموت» (#7).
 
 ## قرارات متفق عليها
 - أوقات الصلاة من `confData.times` في صفحة mawaqit، والبديل Aladhan (طريقة Diyanet).
 - لا تعتيم ولا سواد حول الأذان (من 5 د قبل إلى 20 د بعد). تحريك بكسل لحماية OLED.
-- وضع التلفاز (none / HDMI-CEC / Alexa / both) **محلي لكل جهاز ولا يُزامن أبداً**.
+- وضع التلفاز (none / HDMI-CEC / Alexa / both) وإعداد تلفاز Samsung (`stv_*`) **محلي لكل جهاز ولا يُزامن أبداً**. إيقاظ Samsung لا يفعل شيئاً إذا كان التلفاز يعمل (لا يقطع ما يُشاهَد).
 - بعد الأذان/القرآن: العودة للتطبيق السابق الحقيقي، لا لشاشة النظام.
 - الأرقام: أرقام بعرض ثابت (tabular) وفرض LTR داخل النص العربي لمنع انعكاس الأرقام. على Tizen: كل رقم بيتحرك يمر عبر `UI.num`/`UI.setNum` (كل خانة بصندوق عرضه ثابت؛ Tajawal أرقامه متناسبة و Chromium 47 يتجاهل font-variant-numeric).
 - الأرقام: أرقام بعرض ثابت (tabular) وفرض LTR داخل النص العربي لمنع انعكاس الأرقام.
 - الأذان لا يعتمد على الشبكة أبداً: مصدر محلي أولاً، ثم الأذان المدمج (Android `res/raw/adhan_offline*.mp3`، Tizen `audio/`). العمل بالخلفية (`bg_keep`) مفعّل افتراضياً ومحلي لكل جهاز.
 - أخطاء الشبكة (IOException) تبقى في السجل المحلي فقط ولا تُرسل للوحة.
 - Tizen: زر Back يُبقي التطبيق ظاهراً افتراضياً (ليبقى «آخر تطبيق» عند تشغيل التلفاز). أزرار الصوت/القنوات لا تُبتلع أبداً.
-- Tizen لا يمكنه: استبدال Launcher، ADB/CEC، إيقاظ التلفاز، Alexa، قراءة قائمة التطبيقات، التحديث الذاتي (حتى الآن).
+- Tizen لا يمكنه: استبدال Launcher، ADB/CEC، إيقاظ التلفاز، Alexa، قراءة قائمة التطبيقات، التحديث الذاتي (حتى الآن)، **ولا فتح خادم على الشبكة المحلية** (لذلك التحكم من الجوال يمر عبر مستودع المزامنة).
+- مزامنة Tizen ↔ Android: تُزامن فقط المفاتيح بنفس النوع والمعنى (قائمة `LOCAL` و `RENAME` في `tizen/js/sync.js`). التلفاز لا يغيّر نوع JSON لمفتاح يملكه Android (وإلا `ClassCastException` في `SharedPreferences`)، ويُبقي مفاتيح Android كما هي عند الكتابة.
 
 ## مفتوح / معروف
 - `tv-apps.ps1`: حذف e-Manual جُرِّب على UE50MU6170؛ بقية الحزم لم تُجرَّب.
@@ -70,6 +73,8 @@
 - Tizen 1.3.0: لم يُجرَّب على التلفاز الحقيقي (API الصوت، بث العجمي).
 - Tizen 1.4.0: خلفية الصور (Wikimedia/Bing عبر XHR من التلفاز) ولوحة الأوقات الجديدة لم تُجرَّب على التلفاز؛ Bing لا يسمح بـ CORS في المتصفح لكن تطبيق Tizen (`access origin="*"`) لا يحتاجه.
 - Tizen 1.5.0: الخطوط (woff + unicode-range) والحلقة (SVG stroke-dashoffset) والانتقالات لم تُجرَّب على Chromium 47 الحقيقي؛ وضع رمضان مُختبر بالوحدات والمعاينة فقط.
+- Tizen 1.6.0: الربط والمزامنة جُرّبا في Chromium فقط (GitHub والـ relay وهميان)؛ لم يُجرَّب على التلفاز.
+- إيقاظ Samsung: يحتاج «Power On with Mobile» في التلفاز؛ لم يُجرَّب. فتح تطبيق مثبّت جانبياً عبر REST على موديل 2017 غير مؤكد.
 - الأذان بدون نت + `KeepAlive` بالخلفية (12-06): لم يُجرَّب على جهاز بعد (S24+ مع توفير البطارية، Fire TV، Google TV، Tizen بعد standby).
 - لا يوجد `CHANGELOG.md` لنسخة Android (الإصدار يُرقَّم تلقائياً).
 

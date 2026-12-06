@@ -264,6 +264,10 @@ body.devname .w-tc { top: 70px; }
 #menuHint .hk b { display: inline-block; min-width: 36px; padding: 0 10px; margin-left: 8px; border-radius: 8px; text-align: center;
     background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; line-height: 32px; }
 
+#qr { position: absolute; z-index: 85; left: 150px; top: 50%; margin-top: -330px; width: 600px; padding: 34px 0 26px;
+    background: #fff; border-radius: 34px; text-align: center; box-shadow: 0 30px 90px rgba(0, 0, 0, .75); }
+#qrCode canvas { display: block; margin: 0 auto; }
+#qrTxt { color: #0a1712; font-size: 30px; font-weight: 700; margin-top: 14px; }
 #bubble { position: absolute; z-index: 90; left: 50%; bottom: 190px; transform: translateX(-50%); max-width: 1500px;
     background: rgba(8, 21, 16, .95); border: 2px solid #F4C95D; border-radius: 40px; padding: 18px 40px; font-size: 32px;
     text-align: center; }
