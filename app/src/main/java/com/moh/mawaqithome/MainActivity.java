@@ -8279,13 +8279,15 @@ public class MainActivity extends Activity {
         return "android.resource://" + getPackageName() + "/" + (idx == 0 ? R.raw.adhan_offline_fajr : R.raw.adhan_offline);
     }
 
-    private final Runnable adhanStall = () -> {
+    private boolean adhanPrepared;
+    private final Runnable adhanStall = this::onAdhanStall;
+
+    private void onAdhanStall() {
         if (!adhanRunning || adhanMp == null || adhanPrepared) return;
         AppLog.info("ADHAN", "sound did not start within 6 s -> built-in adhan");
         releaseAdhanMp();
         playAdhanFrom(offlineAdhan(adhanIdxCur), adhanIdxCur, false);
-    };
-    private boolean adhanPrepared;
+    }
 
     /** Plays one source; if it fails or hangs (e.g. waiting for the network), falls back to the built-in adhan once. */
     private void playAdhanFrom(final String u, final int idx, final boolean canFallBack) {
