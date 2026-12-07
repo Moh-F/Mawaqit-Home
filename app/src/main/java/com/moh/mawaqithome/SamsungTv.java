@@ -7,13 +7,17 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URL;
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.Random;
 
 /**
  * Turns a Samsung Smart TV (Tizen, 2016+) on from standby before a prayer and opens Mawaqit Home on it.
@@ -115,6 +119,7 @@ final class SamsungTv {
         }
     }
 
+    /** REST launch: POST /api/v2/applications/{id}. Returns the HTTP code, -1 when the TV does not answer. */
     static int launch(String ip) {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":8001/api/v2/applications/" + APP_ID).openConnection();
@@ -131,39 +136,138 @@ final class SamsungTv {
         }
     }
 
-    /** Checks the address now: on/off and the MAC (from the menu). Runs on a worker thread. */
-    static String probe(SharedPreferences p) {
-        String ip = p.getString("stv_ip", "").trim();
-        if (!validIp(ip)) return "عنوان غير صالح";
-        JSONObject i = info(ip);
-        if (i == null) return "لا يرد (مطفأ أو العنوان خطأ)";
-        learnMac(p, i);
-        JSONObject d = i.optJSONObject("device");
-        String name = d == null ? "" : d.optString("name", d.optString("modelName", ""));
-        return "✓ " + (name.isEmpty() ? "تلفاز Samsung" : name) + (isOn(i) ? " — يعمل" : " — في وضع الاستعداد");
+    /**
+     * Fallback launch through the TV's network remote (WebSocket ws://ip:8001, event ed.apps.launch), the way the
+     * Samsung phone app opens apps. The TV may ask "Allow Mawaqit Home?" once. Returns "" on success, else the reason.
+     */
+    static String wsLaunch(String ip) {
+        Socket s = new Socket();
+        try {
+            s.connect(new InetSocketAddress(ip, 8001), 3000);
+            s.setSoTimeout(30_000);                                   // first time the TV waits for "Allow" on the remote
+            OutputStream o = s.getOutputStream();
+            InputStream in = s.getInputStream();
+            byte[] k = new byte[16];
+            new Random().nextBytes(k);
+            String name = android.util.Base64.encodeToString("Mawaqit Home".getBytes("UTF-8"), android.util.Base64.NO_WRAP);
+            o.write(("GET /api/v2/channels/samsung.remote.control?name=" + java.net.URLEncoder.encode(name, "UTF-8") + " HTTP/1.1\r\n"
+                    + "Host: " + ip + ":8001\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                    + "Sec-WebSocket-Key: " + android.util.Base64.encodeToString(k, android.util.Base64.NO_WRAP) + "\r\n"
+                    + "Sec-WebSocket-Version: 13\r\n\r\n").getBytes("UTF-8"));
+            o.flush();
+            String head = readHead(in);
+            if (!head.startsWith("HTTP/1.1 101")) return "WS " + head.split("\r\n")[0];
+            JSONObject first = new JSONObject(readText(in));
+            String ev = first.optString("event");
+            if (!"ms.channel.connect".equals(ev)) return "WS " + ev;
+            JSONObject msg = new JSONObject().put("method", "ms.channel.emit").put("params", new JSONObject()
+                    .put("event", "ed.apps.launch").put("to", "host")
+                    .put("data", new JSONObject().put("appId", APP_ID).put("action_type", "DEEP_LINK")));
+            writeText(o, msg.toString().getBytes("UTF-8"));
+            Thread.sleep(800L);
+            return "";
+        } catch (Exception e) {
+            return "WS " + e.getClass().getSimpleName();
+        } finally {
+            try {
+                s.close();
+            } catch (Exception ignored) {
+            }
+        }
     }
 
-    /** Before a prayer (or from the test button): wake the TV if it is off, then open Mawaqit Home on it. */
+    private static String readHead(InputStream in) throws Exception {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        int c, n = 0;
+        while ((c = in.read()) >= 0 && b.size() < 8192) {
+            b.write(c);
+            n = (c == '\r' || c == '\n') ? n + 1 : 0;
+            if (n == 4) break;
+        }
+        return b.toString("UTF-8");
+    }
+
+    private static int rd(InputStream in) throws Exception {
+        int c = in.read();
+        if (c < 0) throw new java.io.EOFException();
+        return c;
+    }
+
+    /** One server frame (unmasked, not fragmented: the TV's short JSON messages). */
+    private static String readText(InputStream in) throws Exception {
+        rd(in);
+        long len = rd(in) & 0x7f;
+        if (len == 126) len = (rd(in) << 8) | rd(in);
+        else if (len == 127) {
+            len = 0;
+            for (int i = 0; i < 8; i++) len = (len << 8) | rd(in);
+        }
+        if (len > 1 << 20) throw new Exception("frame too large");
+        byte[] p = new byte[(int) len];
+        for (int i = 0; i < p.length; i++) p[i] = (byte) rd(in);
+        return new String(p, "UTF-8");
+    }
+
+    /** One masked client text frame (RFC 6455). */
+    private static void writeText(OutputStream o, byte[] p) throws Exception {
+        ByteArrayOutputStream f = new ByteArrayOutputStream();
+        f.write(0x81);
+        if (p.length < 126) f.write(0x80 | p.length);
+        else {
+            f.write(0x80 | 126);
+            f.write(p.length >> 8);
+            f.write(p.length & 0xff);
+        }
+        byte[] m = new byte[4];
+        new Random().nextBytes(m);
+        f.write(m);
+        for (int i = 0; i < p.length; i++) f.write(p[i] ^ m[i & 3]);
+        o.write(f.toByteArray());
+        o.flush();
+    }
+
+    /**
+     * Opens Mawaqit Home both ways (REST, then the network remote): on some models REST answers 200 but leaves an
+     * HDMI input in front. Returns "✓ (REST 200, WS ✓)" style text; ✓ when at least one way was accepted.
+     */
+    static String openDetail(String ip) {
+        int code = launch(ip);
+        String ws = wsLaunch(ip);
+        boolean ok = (code >= 200 && code <= 299) || ws.isEmpty();
+        return (ok ? "✓" : "✗") + " (REST " + code + "، " + (ws.isEmpty() ? "WS ✓" : ws) + ")";
+    }
+
+    /**
+     * Before a prayer (or from the test button): wake the TV if it is off, then open Mawaqit Home on it.
+     * HDMI-CEC: the first "one touch play" after standby often times out, so it is repeated every 10 s until the TV
+     * answers on the network, and never after: the app launch must be the last word, not this device's HDMI input.
+     * The test button also opens the app when the TV is already on, so the launch can be checked by itself.
+     */
     static void wakeAndOpen(final Context ctx, final String why) {
         final SharedPreferences p = WakeScheduler.prefs(ctx);
         if (!on(p)) return;
+        final boolean test = why.startsWith("test");
         new Thread(() -> {
             String ip = p.getString("stv_ip", "").trim(), res;
             try {
                 JSONObject i = info(ip);
                 learnMac(p, i);
                 if (isOn(i)) {
-                    res = "كان يعمل، لا شيء";
+                    res = test ? "كان يعمل، فتح التطبيق: " + openDetail(ip) : "كان يعمل، لا شيء";
                 } else {
                     String mac = p.getString("stv_mac", "");
                     boolean cec = HaHook.cecOn(ctx, p), wol = validMac(mac);
-                    if (cec) WakeUtil.adbWake(ctx);                  // HDMI-CEC from this device (one press, no repeats)
                     if (!cec && !wol) {
                         res = "MAC غير معروف ولا HDMI-CEC — افتح الإعداد مرة والتلفاز يعمل";
                     } else {
-                        long end = System.currentTimeMillis() + 60_000L;
+                        long t0 = System.currentTimeMillis(), end = t0 + 90_000L, nextCec = 0;
                         JSONObject up = null;
                         while (System.currentTimeMillis() < end) {
+                            long now = System.currentTimeMillis();
+                            if (cec && now >= nextCec && now - t0 < 50_000L) {
+                                WakeUtil.adbWake(ctx);
+                                nextCec = now + 10_000L;
+                            }
                             if (wol) sendWol(ip, mac);
                             Thread.sleep(3000L);
                             up = info(ip);
@@ -171,17 +275,23 @@ final class SamsungTv {
                         }
                         learnMac(p, up);
                         if (!isOn(up)) {
-                            res = "لم يستيقظ خلال 60 ث" + (cec ? " (HDMI-CEC" + (wol ? " + الشبكة)" : ")") : " (هل «Power On with Mobile» مفعّل؟)");
+                            res = "لم يرد على الشبكة خلال 90 ث" + (cec ? " (HDMI-CEC" + (wol ? " + الشبكة)" : ")") : " (هل «Power On with Mobile» مفعّل؟)");
                         } else {
-                            Thread.sleep(6000L);                         // let the TV finish starting (and CEC switch its input)
-                            int code = launch(ip);
-                            if (code < 200 || code > 299) {
+                            long secs = (System.currentTimeMillis() - t0) / 1000;
+                            AppLog.info("STV", why + ": TV answers after " + secs + " s");
+                            Thread.sleep(6000L);                         // let the TV finish starting (and a CEC input switch land)
+                            String r = openDetail(ip);
+                            if (r.startsWith("✗")) {
                                 Thread.sleep(5000L);
-                                code = launch(ip);
+                                r = openDetail(ip);
                             }
-                            Thread.sleep(8000L);                         // a late HDMI "active source" must not win
-                            if (code >= 200 && code <= 299) launch(ip);
-                            res = "استيقظ" + (cec ? " (HDMI-CEC)" : " (الشبكة)") + "، فتح التطبيق: " + (code >= 200 && code <= 299 ? "✓" : "HTTP " + code);
+                            if (r.startsWith("✓")) {                    // a late HDMI "active source" must not win
+                                Thread.sleep(8000L);
+                                openDetail(ip);
+                                Thread.sleep(10_000L);
+                                openDetail(ip);
+                            }
+                            res = "استيقظ" + (cec ? " (HDMI-CEC)" : " (الشبكة)") + " بعد " + secs + " ث، فتح التطبيق: " + r;
                         }
                     }
                 }
