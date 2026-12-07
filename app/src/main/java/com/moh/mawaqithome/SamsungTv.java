@@ -237,6 +237,18 @@ final class SamsungTv {
         return (ok ? "✓" : "✗") + " (REST " + code + "، " + (ws.isEmpty() ? "WS ✓" : ws) + ")";
     }
 
+    /** Checks the address now: on/off and the MAC (from the menu). Runs on a worker thread. */
+    static String probe(SharedPreferences p) {
+        String ip = p.getString("stv_ip", "").trim();
+        if (!validIp(ip)) return "عنوان غير صالح";
+        JSONObject i = info(ip);
+        if (i == null) return "لا يرد (مطفأ أو العنوان خطأ)";
+        learnMac(p, i);
+        JSONObject d = i.optJSONObject("device");
+        String name = d == null ? "" : d.optString("name", d.optString("modelName", ""));
+        return "✓ " + (name.isEmpty() ? "تلفاز Samsung" : name) + (isOn(i) ? " — يعمل" : " — في وضع الاستعداد");
+    }
+
     /**
      * Before a prayer (or from the test button): wake the TV if it is off, then open Mawaqit Home on it.
      * HDMI-CEC: the first "one touch play" after standby often times out, so it is repeated every 10 s until the TV
