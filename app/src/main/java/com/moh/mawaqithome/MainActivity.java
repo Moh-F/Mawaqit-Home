@@ -6887,20 +6887,20 @@ public class MainActivity extends Activity {
             else toast("صيغة MAC غير صحيحة");
             back.run();
         }));
-        l.add("📺  تجربة الآن (أطفئ التلفاز بالريموت أولاً، ثم اضغط)");
+        l.add("📺  تجربة الآن (والتلفاز يعمل: يفتح التطبيق فقط. والتلفاز مطفأ: يشغّله ثم يفتحه)");
         a.add(() -> {
             if (!SamsungTv.on(prefs)) {
                 toast("فعّل الخيار وأدخل عنوان التلفاز أولاً");
                 return;
             }
             SamsungTv.wakeAndOpen(this, "test");
-            toast("جارٍ الإيقاظ… النتيجة في السطر التالي خلال دقيقة");
-            handler.postDelayed(() -> reopenMenu(this::showAlexaSettings), 30_000L);
+            toast("جارٍ التشغيل… النتيجة في السطر التالي خلال دقيقة إلى دقيقتين");
+            handler.postDelayed(() -> reopenMenu(this::showAlexaSettings), 60_000L);
         });
         l.add("ℹ  آخر تشغيل لتلفاز Samsung:  " + prefs.getString("stv_last", "—"));
         a.add(this::showAlexaSettings);
         l.add("ℹ  يُشغَّل التلفاز بـ HDMI-CEC إذا اخترته أعلاه (هذا الجهاز موصول بالتلفاز)، و/أو عبر الشبكة إذا كان «Power On with Mobile» مفعّلاً في التلفاز "
-                + "(الإعدادات ← عام ← الشبكة ← إعدادات الخبراء). بعد الاستيقاظ يُفتح Mawaqit Home على التلفاز. إذا كان التلفاز يعمل لا يحدث شيء (تطبيق التلفاز نفسه يظهر عند الأذان).");
+                + "(الإعدادات ← عام ← الشبكة ← إعدادات الخبراء). بعد الاستيقاظ يُفتح Mawaqit Home على التلفاز (أول مرة قد يسأل التلفاز «السماح لـ Mawaqit Home؟»: اختر سماح). إذا كان التلفاز يعمل وقت الصلاة لا يحدث شيء (تطبيق التلفاز نفسه يظهر عند الأذان).");
         a.add(this::showAlexaSettings);
         l.add("📖  طريقة الإعداد خطوة بخطوة");
         a.add(() -> dialog("إعداد Alexa").setMessage(

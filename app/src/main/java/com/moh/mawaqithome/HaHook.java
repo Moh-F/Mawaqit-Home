@@ -40,6 +40,13 @@ public final class HaHook {
         return Platform.canCec(ctx) && (Platform.tvMode(ctx) & 1) != 0;
     }
 
+    /** Seconds before the prayer; a Samsung TV woken from standby needs up to ~2 min to answer and open the app. */
+    static long lead(SharedPreferences p) {
+        int s = Math.max(10, Math.min(900, p.getInt(on(p) ? "ha_lead" : "alexa_lead", 60)));
+        if (SamsungTv.on(p)) s = Math.max(s, 120);
+        return s * 1000L;
+    }
+
     static void fireCec(Context ctx, String why) {
         AppLog.info("CEC", "wake + one touch play (" + why + ")");
         WakeUtil.wakeScreen(ctx, 3 * 60_000L);
@@ -131,7 +138,7 @@ public final class HaHook {
             }
             int[] t = WakeScheduler.load(p);
             if (t == null) return;
-            long lead = Math.max(10, Math.min(900, p.getInt(on(p) ? "ha_lead" : "alexa_lead", 60))) * 1000L;
+            long lead = lead(p);
             long now = System.currentTimeMillis(), best = Long.MAX_VALUE;
             int bi = -1;
             for (int d = 0; d <= 1; d++) {
@@ -165,7 +172,7 @@ public final class HaHook {
         try {
             SharedPreferences p = WakeScheduler.prefs(ctx);
             if (!on(p) && !alexaOn(ctx, p) && !cecOn(ctx, p) && !SamsungTv.on(p)) return;
-            long lead = Math.max(10, Math.min(900, p.getInt(on(p) ? "ha_lead" : "alexa_lead", 60))) * 1000L;
+            long lead = lead(p);
             long fire = Math.max(System.currentTimeMillis() + 2000L, prayerAt - lead);
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             Intent i = new Intent(ctx, Receiver.class).putExtra("idx", idx).putExtra("at", prayerAt);
