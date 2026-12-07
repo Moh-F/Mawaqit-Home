@@ -1,5 +1,15 @@
 # Mawaqit Home for Samsung TV
 
+## 1.7.0
+- The adhan starts on its exact second: the chosen sound is downloaded into memory in the 15 minutes before the prayer, loaded into the player 20 s ahead, and played at the second itself (before the screen work). Sounds from the library used to stream from GitHub and could take more than 6 s to start, after which the built-in Makkah adhan was played instead of the chosen one (Islam Sobhi). The test adhan works the same way.
+- Quran without gaps between ayahs: two players take turns; the next ayah is downloaded and waits ready in the other player, and starts the moment the current one ends. "Join ayahs" (default 200 ms) cuts the silence at the end of each ayah file. Files are played from memory, so a slow server (Al-Ajami) no longer makes the sound stop and come back mid-surah. If a reciter's files do not load at all, the reading continues with Alafasy instead of stopping.
+- Board: the word "بعد" is now on the right of the time left (RTL).
+- New launcher icon to Samsung's Smart Hub spec: 512x423, full-bleed, no transparency (the old square 512x512 icon was stretched wide).
+- Clearer settings: plain wording for the adhan, iqama, screen and night-dimming options, with a line under each one explaining it; the per-prayer adhan sounds moved into "Different sound for one prayer".
+- الأذان يبدأ في ثانيته بالضبط: الصوت المختار يُحمَّل للذاكرة قبل الصلاة بربع ساعة ويُجهَّز في المشغّل قبل 20 ث. كان الصوت يُبث من GitHub وقد يتأخر أكثر من 6 ث فيُشغَّل أذان مكة المدمج بدل الصوت المختار (إسلام صبحي).
+- القرآن بلا فواصل بين الآيات: مشغّلان يتناوبان، والآية التالية محمَّلة وجاهزة، وخيار «وصل الآيات» يحذف السكوت آخر كل آية. التشغيل من الذاكرة يمنع التقطّع مع العجمي، وإذا تعذّر صوت القارئ تكمل القراءة بصوت العفاسي.
+- كلمة «بعد» صارت يمين العدّاد، وأيقونة جديدة بمقاس سامسونغ 512×423، ونصوص إعدادات أوضح.
+
 ## 1.6.0
 - Phone remote and settings sync: the TV joins the same private GitHub repository as the Android app (`sync/settings.json`, `sync/cmds.json`). The web panel (moh-f.github.io/Mawaqit-Home/remote) can test an adhan, play a surah, stop, show a message, wake the screen and change a setting on the TV; commands arrive within about a minute.
 - Pairing without typing on the remote: Settings > "Phone remote and sync" shows a QR code; the phone sends the repository and token encrypted (AES-256-GCM, key only in the QR code) through the dashboard relay.

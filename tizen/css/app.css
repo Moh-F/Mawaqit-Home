@@ -77,7 +77,10 @@ body[data-sky="night"] #stars { opacity: 1; } body[data-sky="dawn"] #stars { opa
     padding: 12px 40px 18px; border-radius: 40px; background: rgba(0, 0, 0, .28); border: 2px solid rgba(255, 255, 255, .16); }
 #board .b-nl { font-size: 22px; opacity: .75; }
 #board .b-nn { font-size: 44px; font-weight: 700; color: #F4C95D; line-height: 1.25; }
-#board .b-nt { font-size: 56px; font-weight: 700; direction: ltr; letter-spacing: 2px; line-height: 1.15; }
+/* RTL: the word "بعد" on the right of the time left, the digits themselves left-to-right */
+#board .b-nt { font-size: 56px; font-weight: 700; direction: rtl; line-height: 1.15; }
+#board .b-nt .w { font-size: 40px; opacity: .85; }
+#board .b-nt .v { display: inline-block; direction: ltr; letter-spacing: 2px; }
 #board .b-bar { height: 8px; border-radius: 6px; background: rgba(255, 255, 255, .18); margin-top: 12px; overflow: hidden; direction: rtl; }
 #board .b-fill { height: 100%; width: 0; background: #F4C95D; border-radius: 6px; -webkit-transition: width 1s linear; transition: width 1s linear; }
 #board .b-next.soon { border-color: #F4C95D; -webkit-animation: pulse 2s ease-in-out infinite; animation: pulse 2s ease-in-out infinite; }

@@ -264,7 +264,7 @@
                 + '" transform="rotate(-90 80 80)" stroke-dasharray="' + UI.ringLen() + '"/></svg>'
                 + '<div class="b-rc"><div class="b-rn num" id="bRN"></div><div class="b-ru" id="bRU"></div></div></div>'
                 + '<div class="b-ntx"><div class="b-nl">الصلاة القادمة</div><div class="b-nn" id="bNN"></div>'
-                + '<div class="b-nt" id="bNT"></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div></div>'
+                + '<div class="b-nt"><span class="w" id="bNW">بعد</span> <span class="v num" id="bNT"></span></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div></div>'
                 + '<div class="b-ticker" id="bTick"></div>'
                 + '<div class="b-row" id="bRow">' + cards + '</div><div id="phCredit"></div>';
             UI.b = {phase: '', sky: 0, ph: 0, tick: 0, tickAt: 0, moonKey: '', day: -1};
@@ -384,6 +384,7 @@
             }
             if (!t) {
                 $('bNN').textContent = '…';
+                $('bNW').style.display = 'none';
                 $('bNT').textContent = 'بانتظار أوقات الصلاة';
                 $('bNT')._n = null;
                 return;
@@ -427,7 +428,8 @@
             if (sp) {
                 $('bNN').textContent = prayerName(sp.idx, sp.at) + '  ' + C.hm(t[sp.idx]);
                 var rem = sp.at - now, s = Math.ceil(rem / 1000);
-                setNum($('bNT'), 'بعد ' + C.pad2(Math.floor(s / 3600)) + ':' + C.pad2(Math.floor(s / 60) % 60) + ':' + C.pad2(s % 60));
+                $('bNW').style.display = '';
+                setNum($('bNT'), C.pad2(Math.floor(s / 3600)) + ':' + C.pad2(Math.floor(s / 60) % 60) + ':' + C.pad2(s % 60));
                 $('bFill').style.width = (sp.frac * 100).toFixed(2) + '%';
                 var ring = !!Store.get('ring_on');
                 $('bNext').className = 'b-next' + (rem < 10 * 60000 ? ' soon' : '') + (ring ? ' ring' : '');
