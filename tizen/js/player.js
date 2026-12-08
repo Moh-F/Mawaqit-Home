@@ -36,10 +36,14 @@
      */
     var Snd = {
         e: {}, order: [], MAX: 14,
+        // OFF: the TV's media player (Tizen 3.0, UE50MU6170) does not play blob: URLs - it stays silent with no
+        // error (1.7.0: Quran stuck on "loading"). Addresses are played directly; the next file is preloaded
+        // in the other <audio> element instead. Kept switchable for players that can.
+        MEM: false,
         local: function (u) { return !u || !/^https?:\/\//.test(u); },
         /** cb(blobUrl or null). Local files (audio/…) come back as they are. */
         get: function (u, cb, keep) {
-            if (Snd.local(u)) { if (cb) cb(u || null); return; }
+            if (Snd.local(u) || !Snd.MEM) { if (cb) cb(u || null); return; }
             var e = Snd.e[u];
             if (e) {
                 if (keep) e.keep = true;
@@ -71,7 +75,7 @@
             } catch (er) { Log.err('SND', er); done(false); }
         },
         /** The blob: URL if the file is already in memory, else ''. */
-        ready: function (u) { var e = Snd.e[u]; return e && e.st === 'ok' ? e.obj : ''; },
+        ready: function (u) { if (!Snd.MEM) return ''; var e = Snd.e[u]; return e && e.st === 'ok' ? e.obj : ''; },
         trim: function () {
             var loose = Snd.order.filter(function (u) { return Snd.e[u] && !Snd.e[u].keep; });
             while (loose.length > Snd.MAX) {
