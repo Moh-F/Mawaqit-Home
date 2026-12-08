@@ -29,6 +29,62 @@
         return idx === 0 ? 'audio/Umm_Al_Quwain_Fajr.mp3' : 'audio/Makkah.mp3';
     }
 
+    /**
+     * Sound cache: a file is downloaded whole (XHR) and played from memory (blob: URL). Playing from memory starts at
+     * once and never stalls mid-file, so the adhan starts on the second and the ayahs follow each other without the
+     * network pause between files. Entries marked keep (adhan / du'a) stay; the rest (ayahs, adhkar) are trimmed.
+     */
+    var Snd = {
+        e: {}, order: [], MAX: 14,
+        local: function (u) { return !u || !/^https?:\/\//.test(u); },
+        /** cb(blobUrl or null). Local files (audio/…) come back as they are. */
+        get: function (u, cb, keep) {
+            if (Snd.local(u)) { if (cb) cb(u || null); return; }
+            var e = Snd.e[u];
+            if (e) {
+                if (keep) e.keep = true;
+                if (e.st === 'ok') { if (cb) cb(e.obj); } else if (cb) e.cbs.push(cb);
+                return;
+            }
+            e = Snd.e[u] = {st: 'loading', cbs: cb ? [cb] : [], keep: !!keep, obj: null};
+            Snd.order.push(u);
+            Snd.trim();
+            var done = function (ok, blob) {
+                if (ok) { e.st = 'ok'; e.obj = URL.createObjectURL(blob); }
+                else delete Snd.e[u];                       // failed: a later call tries again
+                var cbs = e.cbs; e.cbs = [];
+                cbs.forEach(function (f) { try { f(e.obj); } catch (er) { Log.err('SND', er); } });
+            };
+            try {
+                var x = new XMLHttpRequest();
+                x.open('GET', u, true);
+                x.responseType = 'arraybuffer';
+                x.timeout = 90000;
+                x.onload = function () {
+                    var b = x.response;
+                    // the type is set here: raw.githubusercontent.com serves mp3 as application/octet-stream
+                    if (x.status >= 200 && x.status < 300 && b && b.byteLength > 2000) done(true, new Blob([b], {type: 'audio/mpeg'}));
+                    else { Log.info('SND', 'download ' + x.status + ' ' + u.split('/').slice(-2).join('/')); done(false); }
+                };
+                x.onerror = x.ontimeout = function () { Log.info('SND', 'download failed ' + u.split('/').slice(-2).join('/')); done(false); };
+                x.send();
+            } catch (er) { Log.err('SND', er); done(false); }
+        },
+        /** The blob: URL if the file is already in memory, else ''. */
+        ready: function (u) { var e = Snd.e[u]; return e && e.st === 'ok' ? e.obj : ''; },
+        trim: function () {
+            var loose = Snd.order.filter(function (u) { return Snd.e[u] && !Snd.e[u].keep; });
+            while (loose.length > Snd.MAX) {
+                var u = loose.shift(), e = Snd.e[u];
+                if (e.st === 'loading') continue;
+                if (e.obj && ((aMain && aMain.src === e.obj) || (aDua && aDua.src === e.obj))) continue;   // playing
+                if (e.obj) { try { URL.revokeObjectURL(e.obj); } catch (er) { /* ignore */ } }
+                delete Snd.e[u];
+                Snd.order.splice(Snd.order.indexOf(u), 1);
+            }
+        }
+    };
+
     function isOnline() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
 
     function soundLabel(name) {
@@ -49,9 +105,12 @@
     var P = {
         mode: null,         // null | ann | adhan | dua | iqama | quran | azkar
         idx: -1, test: false, at: 0, ret: false,
-        soundUrl: soundUrl, soundLabel: soundLabel, offlineSound: offlineSound,
+        soundUrl: soundUrl, soundLabel: soundLabel, offlineSound: offlineSound, Snd: Snd,
 
         busy: function () { return P.mode !== null; },
+        /** Only getting the adhan ready (its banner not shown yet): the screen stays as it is. */
+        quietPrep: function () { return P.mode === 'ann' && !P.annShown; },
+        annShown: false,
 
         init: function () { aMain = $('aMain'); aDua = $('aDua'); },
 
@@ -71,46 +130,97 @@
             return true;
         },
 
-        /** Banner a few seconds before, then the adhan exactly on time. */
+        /** The sound name for this prayer: Friday, Fajr, per-prayer, else the main adhan. */
+        adhanName: function (idx, at) {
+            var pick = '';
+            if (idx === 1 && new Date(at || Date.now()).getDay() === 5) pick = Store.get('adhan_fri_url');
+            if (!pick && idx === 0) pick = Store.get('adhan_fajr_url');
+            if (!pick && idx > 0) pick = Store.get('adhan_p' + idx);
+            return pick || Store.get('adhan_url');
+        },
+
+        /** Download the adhan (and du'a) of a prayer into memory ahead of time, so it starts on the second. */
+        prefetch: function (idx, at) {
+            if (!isOnline()) return;
+            Snd.get(soundUrl(P.adhanName(idx, at)), null, true);
+            Snd.get(soundUrl(Store.get('adhan_dua_url')), null, true);
+        },
+
+        prep: null,         // {idx, src}: the adhan file already loaded into aMain, waiting for its second
+
+        /**
+         * Called some seconds before the adhan: loads the sound into the player now, shows the "about to be called"
+         * banner adhan_pre_secs before, and starts the adhan exactly at its time.
+         */
         announce: function (idx, at, test) {
             if (P.mode === 'ann' || P.mode === 'adhan' || P.mode === 'dua') return;
             if (P.mode) P.stop(false);
             P.mode = 'ann';
             P.idx = idx; P.test = !!test; P.at = at;
-            App.wake(true);
+            var lead = Math.max(0, Math.min(10, Store.get('adhan_pre_secs'))) * 1000;
             var el = $('ann');
-            el.textContent = 'سيُرفع الآن أذان ' + UI.prayerName(idx, at);
-            UI.show(el, true);
-            Log.info('ADHAN', 'announce ' + idx + ' in ' + (at - Date.now()) + ' ms');
-            later(function () { UI.show(el, false); P.mode = null; P.adhan(idx, test); }, Math.max(0, at - Date.now()));
+            P.annShown = false;
+            var banner = function () {
+                if (P.mode !== 'ann') return;
+                P.annShown = true;
+                App.wake(true);
+                el.textContent = 'سيُرفع الآن أذان ' + UI.prayerName(idx, at);
+                UI.show(el, true);
+            };
+            Log.info('ADHAN', 'prepare ' + idx + ' in ' + (at - Date.now()) + ' ms');
+            var name = P.adhanName(idx, at), u = soundUrl(name), local = offlineSound(name, idx, false);
+            var load = function (src) {
+                if (P.mode !== 'ann' || !src) return;
+                stopAudio(aMain);
+                aMain.preload = 'auto';
+                aMain.src = src;
+                try { aMain.load(); } catch (e) { /* ignore */ }
+                P.prep = {idx: idx, src: src};
+            };
+            if (Snd.local(u) || !isOnline()) load(Snd.local(u) ? u : local);
+            else Snd.get(u, function (b) { load(b || (isOnline() ? '' : local)); }, true);
+            if (lead > 0) later(banner, Math.max(0, at - lead - Date.now()));
+            later(function () { UI.show(el, false); P.mode = null; P.adhan(idx, test, at); }, Math.max(0, at - Date.now()));
         },
 
-        adhan: function (idx, test) {
+        /** Test adhan: like a real one (downloaded first, banner, then the sound on its second). */
+        testAdhan: function (idx) {
+            if (P.mode === 'ann' || P.mode === 'adhan' || P.mode === 'dua') return;
+            var u = soundUrl(P.adhanName(idx, Date.now())), went = false;
+            var go = function () {
+                if (went) return;
+                went = true;
+                if (UI.hideBubble) UI.hideBubble();
+                var lead = Math.max(0, Math.min(10, Store.get('adhan_pre_secs'))) * 1000;
+                P.announce(idx, Date.now() + Math.max(1500, lead + 500), true);
+            };
+            if (Snd.local(u) || Snd.ready(u) || !isOnline()) { go(); return; }
+            UI.bubble('جاري تجهيز صوت الأذان…', 0);
+            Snd.get(u, go, true);
+            setTimeout(go, 15000);                       // very slow network: go on, the adhan falls back to the built-in sound
+        },
+
+        adhan: function (idx, test, at) {
             if (P.mode === 'adhan' || P.mode === 'dua') return;
-            if (P.mode) P.stop(false);
+            var prep = P.prep && P.prep.idx === idx && P.mode !== 'quran' && P.mode !== 'azkar' ? P.prep : null;
+            P.prep = null;
+            if (P.mode) P.stop(false, !!prep);
             clearTimers();
             P.mode = 'adhan';
-            P.idx = idx; P.test = !!test; P.at = Date.now();
+            P.idx = idx; P.test = !!test; P.at = at || Date.now();
             P.ret = App.shouldReturn();
-            App.wake(true);
-            TV.volumeBoost(Store.get('tv_min_vol'));
-            var pick = '';
-            if (idx === 1 && new Date().getDay() === 5) pick = Store.get('adhan_fri_url');
-            if (!pick && idx === 0) pick = Store.get('adhan_fajr_url');
-            if (!pick && idx > 0) pick = Store.get('adhan_p' + idx);
-            var name = pick || Store.get('adhan_url');
+            var name = P.adhanName(idx, P.at);
             var u = soundUrl(name), local = offlineSound(name, idx, false);
+            if (!Snd.local(u) && Snd.ready(u)) u = Snd.ready(u);              // already downloaded: plays at once
             // the adhan never waits for the network: offline -> the built-in sound right away
-            if (u !== local && !isOnline()) { Log.info('ADHAN', 'offline -> built-in ' + local); u = local; }
-            Log.info('ADHAN', 'start ' + (D.PRAYERS[idx] || 'test') + ' ' + u);
-            UI.show($('ann'), true);
-            $('ann').textContent = 'أذان ' + UI.prayerName(idx);
-            if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">حان وقت الإفطار • تقبّل الله صيامكم</div>';
+            else if (u !== local && !isOnline()) { Log.info('ADHAN', 'offline -> built-in ' + local); u = local; }
+            Log.info('ADHAN', 'start ' + (D.PRAYERS[idx] || 'test') + ' ' + (u.indexOf('blob:') === 0 ? name + ' (memory)' : u)
+                + (prep ? ' (prepared)' : '') + ' late ' + (Date.now() - P.at) + ' ms');
             var started = false;
-            var play = function (src, canFallBack) {
-                stopAudio(aMain);
+            var play = function (src, canFallBack, ready) {
+                if (!ready) stopAudio(aMain);
                 aMain.volume = P.volume(idx);
-                aMain.onplaying = function () { started = true; };
+                aMain.onplaying = function () { started = true; Log.info('ADHAN', 'sound after ' + (Date.now() - P.at) + ' ms'); };
                 aMain.onended = function () { P.afterAdhan(); };
                 aMain.onerror = function () {
                     Log.info('ADHAN', 'audio error ' + src);
@@ -118,7 +228,7 @@
                     UI.bubble('تعذّر تشغيل صوت الأذان — اختر صوتاً آخر', 6000);
                     P.afterAdhan();
                 };
-                aMain.src = src;
+                if (!ready) aMain.src = src;
                 var pr = aMain.play();
                 if (pr && pr.catch) pr.catch(function (e) { if (!e || e.name !== 'AbortError') Log.err('ADHAN', e); });   // Abort = we switched source
                 // a sound from the internet that has not started after 6 s (no network yet) -> built-in adhan
@@ -126,8 +236,15 @@
                     if (P.mode === 'adhan' && !started) { Log.info('ADHAN', 'no sound after 6 s -> built-in ' + local); play(local, false); }
                 }, 6000);
             };
-            play(u, u !== local);
+            // sound first, then the screen: nothing heavy may run between the second of the adhan and play()
+            if (prep && aMain.src === prep.src) play(prep.src, prep.src !== local, true);
+            else play(u, u !== local);
             later(function () { if (P.mode === 'adhan') P.afterAdhan(); }, 10 * 60000);   // guard
+            App.wake(true);
+            TV.volumeBoost(Store.get('tv_min_vol'));
+            UI.show($('ann'), true);
+            $('ann').textContent = 'أذان ' + UI.prayerName(idx);
+            if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">حان وقت الإفطار • تقبّل الله صيامكم</div>';
         },
 
         afterAdhan: function () {
@@ -137,7 +254,8 @@
             P.mode = 'dua';
             var duaName = Store.get('adhan_dua_url');
             var text = Store.get('adhan_dua_show'), au = soundUrl(duaName);
-            if (au && !isOnline()) au = offlineSound(duaName, P.idx, true);
+            if (au && Snd.ready(au)) au = Snd.ready(au);
+            else if (au && !isOnline()) au = offlineSound(duaName, P.idx, true);
             var minMs = Math.max(1, Store.get('adhan_dua_secs')) * 1000;
             var el = $('dua'), ws = words(D.DUA_TEXT.replace(/\n/g, ' \n '));
             var finish = function () { later(P.endAdhan, Math.max(0, Store.get('adhan_wait')) * 1000); };
@@ -284,9 +402,13 @@
             P.mode = 'quran';
             P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test};
-            q.bases = [rec].concat(D.RECITER_ALT[rec] || []).map(function (k) { return 'https://everyayah.com/data/' + k + '/'; });
+            // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
+            var keys = [rec].concat(D.RECITER_ALT[rec] || []);
+            if (keys.indexOf('Alafasy_128kbps') < 0) keys.push('Alafasy_128kbps');
+            q.bases = keys.map(function (k) { return 'https://everyayah.com/data/' + k + '/'; });
             var rname = (D.RECITERS.filter(function (r) { return r[0] === rec; })[0] || [0, 'قارئ مخصص'])[1];
-            q.rname = rname;
+            q.rname = q.rname0 = rname;
+            q.rec = rec;
             P.openView('سورة ' + D.SURAHS[s - 1], rname);
             Log.info('QURAN', 'surah ' + s + ' ' + rec);
             App.quranText(s, function (ayahs) {
@@ -344,39 +466,126 @@
             paintWords($('plText'), q.words, -1);
             P.fitText();
             $('plMeta').textContent = q.kind === 'quran' ? (it.n ? 'الآية ' + C.arDigits(it.n) : 'البسملة') + '  •  ' + q.rname : '';
-            P.qAudio(it.file ? (q.kind === 'quran' ? q.bases[q.base] + it.file : it.file) : '');
+            q.seq = (q.seq || 0) + 1;
+            var my = q.seq;
+            if (!it.file) { later(function () { if (P.q === q && q.seq === my) P.qNext(); }, 5000); return; }
+            var nx = q.next;
+            q.next = null;
+            if (nx && nx.i === q.i && nx.el.src === nx.src) { P.qGo(nx.el, nx.src, true); return; }   // already waiting in the other player
+            P.qFetch(q, q.i, function (src) { if (P.q === q && q.seq === my) P.qGo(null, src, false); });
         },
 
-        qAudio: function (u) {
-            var q = P.q;
-            stopAudio(aMain);
-            if (!u) { later(P.qNext, 5000); return; }
-            aMain.volume = Math.min(1, Store.get('adhan_vol') / 100);
-            aMain.ontimeupdate = P.qProgress;
-            aMain.onended = function () {
+        /** The files of item i, in the order to try (Quran: the reciter's folder, then its alternatives). */
+        qUrls: function (q, i) {
+            var it = q.items[i];
+            if (!it || !it.file) return [];
+            if (q.kind !== 'quran') return [it.file];
+            return q.bases.slice(q.base).map(function (b) { return b + it.file; });
+        },
+
+        /** cb(src) with item i downloaded into memory; if no copy downloads, its first address (streamed). */
+        qFetch: function (q, i, cb) {
+            var list = P.qUrls(q, i), k = 0;
+            if (!list.length) { cb(''); return; }
+            for (var j = 0; j < list.length; j++) if (Snd.ready(list[j])) { cb(Snd.ready(list[j])); return; }
+            var next = function () {
                 if (P.q !== q) return;
-                if (q.rep < q.reps) { q.rep++; aMain.currentTime = 0; aMain.play(); return; }
-                later(P.qNext, q.kind === 'azkar' ? Math.max(0, Store.get('azk_gap')) * 1000 + 300 : 150);
+                if (k >= list.length) { cb(list[0]); return; }
+                var u = list[k++];
+                Snd.get(u, function (b) {
+                    if (P.q !== q) return;
+                    if (!b) { next(); return; }
+                    if (q.kind === 'quran' && k > 1) {                   // this reciter's file lives in another folder
+                        var bi = q.bases.indexOf(u.slice(0, u.length - q.items[i].file.length));
+                        if (bi > q.base) { q.base = bi; P.qBase(q); }
+                    }
+                    cb(b);
+                });
             };
-            aMain.onerror = function () {
-                if (P.q !== q) return;
-                if (q.kind === 'quran' && q.base < q.bases.length - 1) {
+            next();
+        },
+
+        /** The reading moved to another folder (another copy, or the fallback reciter). */
+        qBase: function (q) {
+            Log.info('QURAN', 'using folder ' + q.bases[q.base]);
+            if (q.base === q.bases.length - 1 && q.rec !== 'Alafasy_128kbps' && /Alafasy_128kbps/.test(q.bases[q.base])) {
+                q.rname = 'مشاري العفاسي (تعذّر صوت ' + q.rname0 + ')';
+                UI.bubble('تعذّر تحميل صوت ' + q.rname0 + ' — تكمل القراءة بصوت مشاري العفاسي', 6000);
+            }
+        },
+
+        /** Load the next items: the next one waits ready in the other player, the one after in memory. */
+        qPrep: function (q) {
+            var i = q.i + 1;
+            if (q.kind === 'quran' && q.items[i + 1]) P.qFetch(q, i + 1, function () { /* memory only */ });
+            if (!q.items[i] || !q.items[i].file) return;
+            var cur = q.i;
+            P.qFetch(q, i, function (src) {
+                if (P.q !== q || q.i !== cur || !src) return;
+                var other = q.el === aMain ? aDua : aMain;
+                stopAudio(other);
+                other.preload = 'auto';
+                other.src = src;
+                try { other.load(); } catch (e) { /* ignore */ }
+                q.next = {i: i, el: other, src: src};
+            });
+        },
+
+        /** Start item q.i in el (a prepared player) or in the current player with src. */
+        qGo: function (el, src, prepared) {
+            var q = P.q, my = q.seq;
+            var old = q.el;
+            if (!el) { el = old || aMain; stopAudio(el); }
+            if (old && old !== el) stopAudio(old);
+            q.el = el;
+            el.volume = Math.min(1, Store.get('adhan_vol') / 100);
+            el.ontimeupdate = function () { if (P.q === q && q.el === el) { P.qProgress(); P.qJoin(q, el, my); } };
+            el.onended = function () {
+                if (P.q !== q || q.el !== el || q.seq !== my) return;
+                if (q.rep < q.reps) { q.rep++; el.currentTime = 0; el.play(); return; }
+                if (q.kind === 'azkar') later(P.qNext, Math.max(0, Store.get('azk_gap')) * 1000 + 300);
+                else P.qNext();                                       // Quran: the next ayah at once
+            };
+            var started = false;
+            el.onplaying = function () {
+                if (started) return;
+                started = true;
+                if (P.q === q && q.seq === my) P.qPrep(q);
+            };
+            el.onerror = function () {
+                if (P.q !== q || q.el !== el || q.seq !== my) return;
+                el.onerror = null;
+                var it = q.items[q.i];
+                if (q.kind === 'quran' && q.base < q.bases.length - 1 && src.indexOf(q.bases[q.base]) === 0) {
                     q.base++;
-                    Log.info('QURAN', 'trying another folder ' + q.bases[q.base]);
-                    P.qAudio(q.bases[q.base] + q.items[q.i].file);
+                    P.qBase(q);
+                    P.qFetch(q, q.i, function (s2) { if (P.q === q && q.seq === my) P.qGo(null, s2, false); });
                     return;
                 }
-                Log.info(q.kind.toUpperCase(), 'audio error ' + u);
-                later(P.qNext, 4000);                         // the text stays a moment, then the next one
+                Log.info(q.kind.toUpperCase(), 'audio error ' + (it && it.file));
+                later(function () { if (P.q === q && q.seq === my) P.qNext(); }, 4000);    // the text stays a moment, then the next one
             };
             // Tizen's player sometimes neither plays nor reports an error for a missing file: treat 12 s of silence as an error
-            var started = false, err = aMain.onerror;
-            aMain.onplaying = function () { started = true; };
             later(function () {
-                if (P.q === q && !started && !q.paused && aMain.onerror === err) { Log.info('QURAN', 'no sound after 12 s'); err(); }
+                if (P.q === q && q.seq === my && !started && !q.paused && el.onerror) { Log.info('QURAN', 'no sound after 12 s'); el.onerror(); }
             }, 12000);
-            aMain.src = u;
-            if (!q.paused) { var pr = aMain.play(); if (pr && pr.catch) pr.catch(function (e) { Log.err('PLAY', e); }); }
+            if (!prepared) el.src = src;
+            if (!q.paused) { var pr = el.play(); if (pr && pr.catch) pr.catch(function (e) { if (!e || e.name !== 'AbortError') Log.err('PLAY', e); }); }
+        },
+
+        /**
+         * Ayahs joined into one recitation: the next ayah starts q_join ms before this file ends, cutting the
+         * silence at its end (each ayah is its own file with a little silence after the voice).
+         */
+        qJoin: function (q, el, my) {
+            if (q.kind !== 'quran' || q.joinSet === my || q.paused || !q.next || q.next.i !== q.i + 1) return;
+            var cut = Math.max(0, Math.min(800, Store.get('q_join')));
+            var dur = el.duration, left = (dur - el.currentTime) * 1000;
+            if (!cut || !isFinite(dur) || !dur || left > 1500) return;
+            q.joinSet = my;
+            later(function () {
+                if (P.q === q && q.seq === my && !q.paused && q.el === el) { el.onended = null; P.qNext(); }
+            }, Math.max(0, left - cut));
         },
 
         qNext: function () { if (!P.q) return; P.q.i++; P.qPlay(); },
@@ -385,7 +594,8 @@
         qProgress: function () {
             var q = P.q;
             if (!q) return;
-            var dur = aMain.duration || 0, pos = aMain.currentTime || 0, f = dur ? Math.min(1, pos / dur) : 0;
+            var el = q.el || aMain;
+            var dur = el.duration || 0, pos = el.currentTime || 0, f = dur ? Math.min(1, pos / dur) : 0;
             var n = q.items.length;
             var frac = (q.i + (q.rep - 1 + f) / q.reps) / Math.max(1, n);
             $('plFill').style.width = (frac * 100).toFixed(1) + '%';
@@ -432,7 +642,8 @@
             var q = P.q;
             if (!q) return;
             q.paused = !q.paused;
-            if (q.paused) aMain.pause(); else aMain.play();
+            var el = q.el || aMain;
+            if (q.paused) el.pause(); else el.play();
             P.qProgress();
         },
 
@@ -442,11 +653,11 @@
         },
 
         /** Stop whatever runs. userBack = the viewer pressed Back. */
-        stop: function (natural) {
+        stop: function (natural, keepMain) {
             var m = P.mode;
             clearTimers();
             clearTimeout(P.iqTimer);
-            stopAudio(aMain);
+            if (!keepMain) { stopAudio(aMain); P.prep = null; }
             stopAudio(aDua);
             ['ann', 'dua', 'iq', 'player'].forEach(function (id) { UI.show($(id), false); });
             P.mode = null;
@@ -458,7 +669,7 @@
 
         key: function (code) {
             var K = Menu.K;
-            if (!P.mode) return false;
+            if (!P.mode || P.quietPrep()) return false;
             if (P.mode === 'quran' || P.mode === 'azkar') {
                 if (code === K.OK || code === 10252 || code === 415 || code === 19) { P.togglePause(); return true; }
                 if (code === K.LEFT) { P.qNext(); return true; }                 // RTL: left = forward

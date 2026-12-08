@@ -52,7 +52,7 @@ server.listen(0, async function () {
         if (/commons\.wikimedia\.org/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({query: {pages: {1: {imageinfo: [
             {thumburl: 'https://upload.wikimedia.org/test/photo.jpg', width: 1920, height: 1080, extmetadata: {Artist: {value: 'Tester'}, LicenseShortName: {value: 'CC BY-SA 4.0'}}}]}}}})});
         if (/upload\.wikimedia\.org/.test(u)) return route.fulfill({status: 200, contentType: 'image/jpeg', body: photo});
-        if (/\.mp3/.test(u)) return route.fulfill({status: 200, contentType: 'audio/mpeg', body: mp3});
+        if (/\.mp3/.test(u)) return route.fulfill({status: 200, contentType: 'audio/mpeg', headers: {'Access-Control-Allow-Origin': '*'}, body: mp3});
         return route.fulfill({status: 404, body: ''});
     });
     var shot = async function (n) { await page.screenshot({path: path.join(OUT, n + '.png')}); console.log('shot ' + n); };
@@ -73,6 +73,10 @@ server.listen(0, async function () {
     check(pd && pd.times[2] === times[2], 'prayer times read from the Mawaqit page (confData)');
     check(await page.evaluate(function () { return !document.getElementById('weather').classList.contains('off'); }), 'weather card shown');
     await shot('01-main');
+    check(await page.evaluate(function () {
+        var w = document.getElementById('bNW'), v = document.getElementById('bNT');
+        return w.offsetWidth > 0 && w.getBoundingClientRect().left > v.getBoundingClientRect().right - 2;
+    }), '"بعد" is on the right of the time left (RTL)');
 
     await key(40);                                              // arrow: bottom strip
     await shot('02-strip');
@@ -205,7 +209,9 @@ server.listen(0, async function () {
     await shot('07-dua');
     await page.evaluate(function () { document.getElementById('aDua').dispatchEvent(new Event('ended')); });
     await page.waitForTimeout(3600);
-    check(await mode() === 'iqama', 'iqama countdown after the du\'a');
+    var im = await mode();
+    check(im === 'iqama', 'iqama countdown after the du\'a (' + im + ')');
+    if (im !== 'iqama') console.log(await page.evaluate(function () { return Log.lines().slice(-10).join('\n'); }));
     await shot('08-iqama');
     await key(10009);
     check(await mode() === null, 'Back cancels the iqama');
@@ -231,10 +237,38 @@ server.listen(0, async function () {
     check(await mode() === 'adhan' && /audio\/Makkah\.mp3$/.test(src), 'stalled stream falls back to the built-in adhan (' + src.split('/').pop() + ')');
     await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); });
 
+    // an internet adhan is downloaded into memory before its second and starts on time
+    await page.unroute('**/Islam_Sobhi.mp3');
+    await page.evaluate(function () { Store.set('adhan_url', 'Islam_Sobhi.mp3'); Store.set('adhan_pre_secs', 1); Player.announce(2, Date.now() + 2500, false); });
+    await page.waitForTimeout(1200);
+    var prep = await page.evaluate(function () { return {src: document.getElementById('aMain').src, mode: Player.mode, shown: Player.annShown}; });
+    check(/^blob:/.test(prep.src) && prep.mode === 'ann' && !prep.shown, 'adhan loaded into the player before its time, no banner yet (' + prep.src.slice(0, 5) + ')');
+    await page.waitForTimeout(800);
+    check(await page.evaluate(function () { return Player.annShown; }), 'banner adhan_pre_secs before the adhan');
+    await page.waitForTimeout(1300);
+    var late = await page.evaluate(function () {
+        var l = Log.lines().filter(function (x) { return /\[ADHAN\] sound after /.test(x); }).pop() || '';
+        return +(/after (\d+) ms/.exec(l) || [0, 99999])[1];
+    });
+    check(await mode() === 'adhan' && late < 500, 'adhan sound starts on its second (' + late + ' ms late)');
+    await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); Store.set('adhan_pre_secs', 3); });
+
     // Quran
     await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(1500);
-    check(await mode() === 'quran', 'Quran reading started');
+    var qm = await mode();
+    check(qm === 'quran', 'Quran reading started (' + qm + ')');
+    if (qm !== 'quran') console.log(await page.evaluate(function () { return Log.lines().slice(-12).join('\n'); }));
+    var gap = await page.evaluate(function () {
+        var q = Player.q, el = q.el, nx = q.next;
+        if (!nx || nx.i !== q.i + 1 || nx.el === el || !/^blob:/.test(nx.src)) return 'next ayah not ready: ' + JSON.stringify(nx && {i: nx.i, src: nx.src.slice(0, 5)});
+        var i0 = q.i;
+        el.dispatchEvent(new Event('ended'));
+        return Player.q.i === i0 + 1 && Player.q.el === nx.el ? 'ok' : 'did not switch';
+    });
+    await page.waitForTimeout(300);
+    var playing = await page.evaluate(function () { var q = Player.q; return q && !q.el.paused && q.el.currentTime > 0; });
+    check(gap === 'ok' && playing, 'next ayah waits loaded in the other player and starts at once (' + gap + ')');
     await page.waitForTimeout(1500);
     check(await page.evaluate(function () { return /\d\d:\d\d/.test(document.getElementById('plT1').textContent) && /\d\d:\d\d/.test(document.getElementById('plKT').textContent); }),
         'player shows total and the time at the marker');

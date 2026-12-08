@@ -30,7 +30,7 @@
         cd_events: 1,        // Android stores a JSON string in another shape
         quran_items: 1,      // idem
         ui_size: 1, reload_h: 1, fav_apps: 1, sounds_click: 1, back_stay: 1, tv_min_vol: 1,
-        adhan_autoopen: 1, alarm_test_at: 1, watchdog: 1, q_now_s: 1,
+        adhan_autoopen: 1, alarm_test_at: 1, watchdog: 1, q_now_s: 1, q_join: 1,
         pos_clock: 1, pos_weather: 1, pos_cd: 1, pos_moon: 1, pos_pre: 1,
         theme_mode: 1, ring_on: 1, font_names: 1, font_digits: 1, anim_on: 1,    // look of this TV (1.5.0)
         b_side: 1, photo_on: 1, photo_src: 1, photo_min: 1, photo_dim: 1, photo_links: 1   // board layout and photos (1.4.0)
