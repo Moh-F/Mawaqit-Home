@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.7.3
+- App icon no longer stretched: the TV launcher shows the icon in a square tile, so the icon is square now (512×512) instead of 512×423. It appears after installing this version once with install-tv.ps1.
+- أيقونة التطبيق لم تعد ممطوطة: شريط التطبيقات يعرضها في مربع، فصارت مربعة 512×512 بدل 512×423. تظهر بعد تثبيت هذا الإصدار مرة بـ install-tv.ps1.
+
 ## 1.7.2
 - Fix (checked on the UE50MU6170 itself): the TV plays one <audio> at a time. Loading the next ayah into the second player paused the one that had just started, so the reading stayed on "loading" with no sound (1.7.0/1.7.1). The Quran and adhkar use one player again; the next ayah starts the moment the previous one ends, and "Join ayahs" still trims the end of each file.
 - إصلاح (مُثبت على التلفاز نفسه): التلفاز يشغّل مشغّل صوت واحداً فقط. تحميل الآية التالية في مشغّل ثانٍ كان يوقف الأول فوراً، فبقيت القراءة على «جاري التحميل» بلا صوت. رجعنا لمشغّل واحد، والآية التالية تبدأ لحظة انتهاء السابقة، و«وصل الآيات» ما زال يقصّ آخر كل آية.

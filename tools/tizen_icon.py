@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Draw the Samsung TV (Tizen) launcher icon: 512x423, 24-bit RGB, full-bleed background.
+"""Draw the Samsung TV (Tizen) launcher icon: 512x512, 24-bit RGB, full-bleed background.
 
-Samsung's Smart Hub spec for the 512x423 icon: no transparency, a simple image with space around it,
-everything important inside the centre (a squircle mask may be applied). Run: python3 tools/tizen_icon.py
+The TV launcher fits the config.xml icon into a SQUARE tile without keeping the aspect ratio, so a
+512x423 image (Samsung's size for the Seller Office store listing only) comes out stretched. The mosque
+is drawn in 512x423 design units and centred in the square; no transparency, everything important
+inside the centre (a rounded/squircle mask may be applied). Run: python3 tools/tizen_icon.py
 """
 import os
 from PIL import Image, ImageDraw, ImageFilter
 
-W, H, S = 512, 423, 4            # final size, supersampling factor
+W, H, S = 512, 512, 4            # final size, supersampling factor
+DY = (H - 423) / 2 - 6           # design is 512x423: centre it vertically (a little higher, the base is heavy)
 w, h = W * S, H * S
 GOLD = (244, 201, 93)
 img = Image.new('RGB', (w, h))
@@ -19,13 +22,13 @@ for y in range(h):               # diagonal-ish vertical gradient
 
 # soft halo behind the dome
 halo = Image.new('L', (w, h), 0)
-ImageDraw.Draw(halo).ellipse([w / 2 - 150 * S, 60 * S, w / 2 + 150 * S, 360 * S], fill=60)
+ImageDraw.Draw(halo).ellipse([w / 2 - 150 * S, (60 + DY) * S, w / 2 + 150 * S, (360 + DY) * S], fill=60)
 halo = halo.filter(ImageFilter.GaussianBlur(30 * S))
 img = Image.composite(Image.new('RGB', (w, h), (255, 255, 255)), img, halo)
 d = ImageDraw.Draw(img)
 
 def R(x0, y0, x1, y1):           # 512x423 design units -> supersampled box
-    return [x0 * S, y0 * S, x1 * S, y1 * S]
+    return [x0 * S, (y0 + DY) * S, x1 * S, (y1 + DY) * S]
 
 cx = W / 2
 base_y = 318                     # mosque sits in the middle ~60 % of the height
@@ -34,7 +37,7 @@ d.rectangle(R(cx - 150, base_y, cx + 150, base_y + 20), fill=GOLD)
 # dome: half-ellipse on a short drum
 d.rectangle(R(cx - 86, base_y - 46, cx + 86, base_y), fill=GOLD)
 d.ellipse(R(cx - 86, base_y - 150, cx + 86, base_y - 6), fill=GOLD)
-d.polygon([(cx * S, (base_y - 178) * S), ((cx - 22) * S, (base_y - 140) * S), ((cx + 22) * S, (base_y - 140) * S)], fill=GOLD)
+d.polygon([(cx * S, (base_y - 178 + DY) * S), ((cx - 22) * S, (base_y - 140 + DY) * S), ((cx + 22) * S, (base_y - 140 + DY) * S)], fill=GOLD)
 # finial + crescent
 d.rectangle(R(cx - 3, base_y - 200, cx + 3, base_y - 170), fill=GOLD)
 m = Image.new('L', (w, h), 0)
@@ -48,7 +51,7 @@ for sx in (-1, 1):
     mx = cx + sx * 122
     d.rectangle(R(mx - 13, base_y - 150, mx + 13, base_y), fill=GOLD)
     d.rectangle(R(mx - 19, base_y - 110, mx + 19, base_y - 100), fill=GOLD)      # balcony
-    d.polygon([(mx * S, (base_y - 196) * S), ((mx - 15) * S, (base_y - 150) * S), ((mx + 15) * S, (base_y - 150) * S)], fill=GOLD)
+    d.polygon([(mx * S, (base_y - 196 + DY) * S), ((mx - 15) * S, (base_y - 150 + DY) * S), ((mx + 15) * S, (base_y - 150 + DY) * S)], fill=GOLD)
 # door
 d.ellipse(R(cx - 20, base_y - 58, cx + 20, base_y - 18), fill=(20, 92, 70))
 d.rectangle(R(cx - 20, base_y - 38, cx + 20, base_y), fill=(20, 92, 70))
