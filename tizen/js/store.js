@@ -44,7 +44,8 @@
         azk_m_on: true, azk_m_off: 30, azk_e_on: true, azk_e_off: 30, azk_s_on: false, azk_s_off: 120,
         azk_rep: 3, azk_gap: 1,
         quran_on: true, quran_items: [], q_reciter: 'Alafasy_128kbps', q_size: 100,
-        q_join: 200,                // ms cut from the end of each ayah file so the ayahs run on as one recitation
+        q_wa: true,                 // Quran through Web Audio: ayahs scheduled back to back on the audio clock (no gap)
+                q_join: 200,                // ms cut from the end of each ayah file so the ayahs run on as one recitation
         quran_after: 0,             // 0 stay in the app, 1 return to previous app
         ui_size: 100,
         reload_h: 3,

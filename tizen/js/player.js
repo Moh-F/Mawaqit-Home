@@ -89,6 +89,44 @@
         }
     };
 
+    /**
+     * Web Audio for the Quran: each ayah is downloaded, decoded, and scheduled on the audio clock to start exactly
+     * where the previous one ends, so the recitation runs on with no gap. The TV plays only one <audio> at a time and
+     * each new file there costs ~0.4 s; Web Audio has neither limit (checked on the UE50MU6170).
+     */
+    var WA = {
+        ctx: null, gain: null,
+        ok: function () {
+            if (WA.ctx) return true;
+            try {
+                var AC = root.AudioContext || root.webkitAudioContext;
+                if (!AC) return false;
+                WA.ctx = new AC();
+                WA.gain = WA.ctx.createGain();
+                WA.gain.connect(WA.ctx.destination);
+                return true;
+            } catch (e) { Log.err('WA', e); WA.ctx = null; return false; }
+        },
+        /** cb(AudioBuffer or null) */
+        load: function (u, cb) {
+            var once = function (b) { if (cb) { var f = cb; cb = null; f(b); } };
+            try {
+                var x = new XMLHttpRequest();
+                x.open('GET', u, true);
+                x.responseType = 'arraybuffer';
+                x.timeout = 30000;
+                x.onload = function () {
+                    if (x.status < 200 || x.status >= 300 || !x.response || x.response.byteLength < 1000) { once(null); return; }
+                    try {
+                        WA.ctx.decodeAudioData(x.response, function (b) { once(b); }, function () { Log.info('WA', 'cannot decode ' + u.split('/').slice(-2).join('/')); once(null); });
+                    } catch (e) { Log.err('WA', e); once(null); }
+                };
+                x.onerror = x.ontimeout = function () { once(null); };
+                x.send();
+            } catch (e) { Log.err('WA', e); once(null); }
+        }
+    };
+
     function isOnline() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
 
     function soundLabel(name) {
@@ -406,7 +444,8 @@
             var rec = D.reciter(item.r || Store.get('q_reciter'));
             P.mode = 'quran';
             P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
-            var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test};
+            var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test,
+                wa: !!Store.get('q_wa') && WA.ok()};
             // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
             var keys = [rec].concat(D.RECITER_ALT[rec] || []);
             if (keys.indexOf('Alafasy_128kbps') < 0) keys.push('Alafasy_128kbps');
@@ -473,11 +512,113 @@
             $('plMeta').textContent = q.kind === 'quran' ? (it.n ? 'الآية ' + C.arDigits(it.n) : 'البسملة') + '  •  ' + q.rname : '';
             q.seq = (q.seq || 0) + 1;
             var my = q.seq;
+            if (q.wa && it.file) { if (!q.sched || !q.sched[q.i]) P.waGo(q); return; }      // started by the audio clock
             if (!it.file) { later(function () { if (P.q === q && q.seq === my) P.qNext(); }, 5000); return; }
             var nx = q.next;
             q.next = null;
             if (nx && nx.i === q.i && nx.el.src === nx.src) { P.qGo(nx.el, nx.src, true); return; }   // already waiting in the other player
             P.qFetch(q, q.i, function (src) { if (P.q === q && q.seq === my) P.qGo(null, src, false); });
+        },
+
+        // ---------------------------------------------------------------- Quran through Web Audio
+        /** Decoded ayah i (downloads it once; tries the other folders like the <audio> path). */
+        waLoad: function (q, i, cb) {
+            if (!q.items[i] || !q.items[i].file) { cb(null); return; }
+            if (q.bufs[i]) { cb(q.bufs[i]); return; }
+            if (q.wait[i]) { q.wait[i].push(cb); return; }
+            q.wait[i] = [cb];
+            var list = P.qUrls(q, i), k = 0;
+            var done = function (b) {
+                if (b) q.bufs[i] = b;
+                var w = q.wait[i] || [];
+                delete q.wait[i];
+                w.forEach(function (f) { f(b); });
+            };
+            var next = function () {
+                if (P.q !== q) return;
+                if (k >= list.length) { done(null); return; }
+                var u = list[k++];
+                WA.load(u, function (b) {
+                    if (P.q !== q) return;
+                    if (!b) { next(); return; }
+                    if (k > 1) {
+                        var bi = q.bases.indexOf(u.slice(0, u.length - q.items[i].file.length));
+                        if (bi > q.base) { q.base = bi; P.qBase(q); }
+                    }
+                    done(b);
+                });
+            };
+            next();
+        },
+
+        /** Schedule ayah i on the audio clock at `when` (0 = now), cutting q_join ms of its end. */
+        waStart: function (q, i, when) {
+            q.req[i] = 1;
+            var g = q.gen;
+            P.waLoad(q, i, function (b) {
+                if (P.q !== q || !q.wa || q.gen !== g) return;
+                var ctx = WA.ctx, t = Math.max(ctx.currentTime + 0.03, when || 0);
+                if (!b) {
+                    if (!q.waOn) { P.waFallback(q, 'first ayah did not load'); return; }
+                    Log.info('QURAN', 'no sound for ayah ' + (q.items[i].n || 0) + ', skipped');
+                    q.sched[i] = {t: t, d: 0.5, full: 0.5};
+                    if (i + 1 < q.items.length) P.waStart(q, i + 1, t + 0.5); else q.endAt = t + 0.5;
+                    return;
+                }
+                var cut = i + 1 < q.items.length ? Math.max(0, Math.min(800, Store.get('q_join'))) / 1000 : 0;
+                var d = Math.max(0.2, b.duration - cut);
+                var src = ctx.createBufferSource();
+                src.buffer = b;
+                src.connect(WA.gain);
+                src.start(t);
+                try { src.stop(t + d + 0.015); } catch (e) { /* older engines */ }
+                q.srcs.push(src);
+                q.sched[i] = {t: t, d: d, full: b.duration};
+                if (!q.waOn) { q.waOn = true; Log.info('QURAN', 'web audio: gapless'); }
+                if (i + 1 >= q.items.length) q.endAt = t + d;
+            });
+        },
+
+        /** Start (or restart after Next / Back) the reading at q.i through Web Audio. */
+        waGo: function (q) {
+            P.waStopSrc(q);
+            q.sched = {}; q.req = {}; q.bufs = q.bufs || {}; q.wait = q.wait || {}; q.endAt = 0;
+            q.gen = (q.gen || 0) + 1;
+            WA.gain.gain.value = Math.min(1, Store.get('adhan_vol') / 100);
+            if (WA.ctx.resume && WA.ctx.state === 'suspended' && !q.paused) WA.ctx.resume();
+            P.waStart(q, q.i, 0);
+            if (!q.waTimer) q.waTimer = setInterval(function () { P.waTick(q); }, 200);
+            var cur = q.i;
+            later(function () { if (P.q === q && q.wa && !q.waOn && q.i === cur) P.waFallback(q, 'no sound after 20 s'); }, 20000);
+        },
+
+        /** Clock tick: which ayah is sounding, its words and the bar; asks for the next ayah in time. */
+        waTick: function (q) {
+            if (P.q !== q || !q.wa) { clearInterval(q.waTimer); return; }
+            var now = WA.ctx.currentTime, c = q.i;
+            while (q.sched[c + 1] && now >= q.sched[c + 1].t) c++;
+            if (c !== q.i) { q.i = c; P.qPlay(); }
+            var sc = q.sched[q.i];
+            if (!sc) return;
+            if (q.i + 1 < q.items.length && !q.req[q.i + 1]) P.waStart(q, q.i + 1, sc.t + sc.d);   // next one, on the second
+            if (q.i + 2 < q.items.length && now > sc.t) P.waLoad(q, q.i + 2, function () { /* ready in memory */ });
+            for (var j in q.bufs) if (q.bufs.hasOwnProperty(j) && +j < q.i - 1) delete q.bufs[j];
+            P.qProgress(sc.full, Math.max(0, Math.min(sc.full, now - sc.t)));
+            if (q.endAt && now >= q.endAt) { clearInterval(q.waTimer); q.waTimer = 0; q.i = q.items.length; P.qPlay(); }
+        },
+
+        waStopSrc: function (q) {
+            (q.srcs || []).forEach(function (x) { try { x.stop(0); } catch (e) { /* already stopped */ } try { x.disconnect(); } catch (e) { /* ignore */ } });
+            q.srcs = [];
+        },
+
+        /** Web Audio failed here: the same reading goes on with the <audio> player. */
+        waFallback: function (q, why) {
+            Log.info('QURAN', 'web audio off (' + why + ') -> audio element');
+            P.waStopSrc(q);
+            clearInterval(q.waTimer); q.waTimer = 0;
+            q.wa = false; q.sched = null;
+            P.qPlay();
         },
 
         /** The files of item i, in the order to try (Quran: the reciter's folder, then its alternatives). */
@@ -596,14 +737,15 @@
             }, Math.max(0, left - cut));
         },
 
-        qNext: function () { if (!P.q) return; P.q.i++; P.qPlay(); },
-        qPrev: function () { if (!P.q) return; P.q.i = Math.max(0, P.q.i - 1); P.qPlay(); },
+        qNext: function () { var q = P.q; if (!q) return; q.i++; if (q.wa) q.sched = null; P.qPlay(); },
+        qPrev: function () { var q = P.q; if (!q) return; q.i = Math.max(0, q.i - 1); if (q.wa) q.sched = null; P.qPlay(); },
 
-        qProgress: function () {
+        qProgress: function (wDur, wPos) {
             var q = P.q;
             if (!q) return;
             var el = q.el || aMain;
-            var dur = el.duration || 0, pos = el.currentTime || 0, f = dur ? Math.min(1, pos / dur) : 0;
+            var dur = wDur !== undefined ? wDur : el.duration || 0, pos = wPos !== undefined ? wPos : el.currentTime || 0;
+            var f = dur ? Math.min(1, pos / dur) : 0;
             var n = q.items.length;
             var frac = (q.i + (q.rep - 1 + f) / q.reps) / Math.max(1, n);
             $('plFill').style.width = (frac * 100).toFixed(1) + '%';
@@ -650,6 +792,11 @@
             var q = P.q;
             if (!q) return;
             q.paused = !q.paused;
+            if (q.wa && q.sched) {
+                if (WA.ctx.suspend) { if (q.paused) WA.ctx.suspend(); else WA.ctx.resume(); }
+                else if (q.paused) { P.waStopSrc(q); q.sched = null; } else P.waGo(q);
+                return;
+            }
             var el = q.el || aMain;
             if (q.paused) el.pause(); else el.play();
             P.qProgress();
@@ -667,6 +814,8 @@
             clearTimeout(P.iqTimer);
             if (!keepMain) { stopAudio(aMain); P.prep = null; }
             stopAudio(aDua);
+            if (P.q && P.q.srcs) { P.waStopSrc(P.q); clearInterval(P.q.waTimer); }
+            if (WA.ctx && WA.ctx.suspend && WA.ctx.state === 'running') WA.ctx.suspend();      // idle: free the TV's audio output
             ['ann', 'dua', 'iq', 'player'].forEach(function (id) { UI.show($(id), false); });
             P.mode = null;
             P.q = null;
