@@ -254,8 +254,26 @@ server.listen(0, async function () {
     check(await mode() === 'adhan' && late < 500, 'adhan sound starts on its second (' + late + ' ms late)');
     await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); Store.set('adhan_pre_secs', 3); });
 
-    // Quran (the fake mosque's next adhan is ~2 min away: keep it from interrupting these checks)
-    await page.evaluate(function () { Store.set('adhan_on', false); Player.stop(false); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
+    // Quran through Web Audio: each ayah scheduled on the audio clock exactly where the previous one ends
+    await page.evaluate(function () { Store.set('adhan_on', false); Store.set('q_wa', true); Player.stop(false); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
+    await page.waitForTimeout(3000);
+    var wa = await page.evaluate(function () {
+        var q = Player.q;
+        if (!q || !q.wa || !q.waOn) return 'web audio not playing: ' + JSON.stringify(q && {wa: q.wa, on: q.waOn}) + ' ' + Log.lines().slice(-4).join(' | ');
+        var a = q.sched[q.i], b = q.sched[q.i + 1];
+        if (!b) return 'next ayah not scheduled';
+        var gap = Math.round((b.t - (a.t + a.d)) * 1000);
+        return Math.abs(gap) <= 1 && !document.getElementById('aMain').getAttribute('src') ? 'ok' : 'gap ' + gap + ' ms';
+    });
+    check(wa === 'ok', 'Quran: next ayah scheduled back to back on the audio clock, no <audio> used (' + wa + ')');
+    check(await page.evaluate(function () { return !/التحميل/.test(document.getElementById('plInfo').textContent); }), 'Web Audio reading left "loading"');
+    await page.evaluate(function () { Player.qNext(); });
+    await page.waitForTimeout(1500);
+    check(await page.evaluate(function () { var q = Player.q; return q && q.wa && q.i === 1 && q.sched && q.sched[1] && q.srcs.length > 0; }), 'Next key restarts the clock at the next ayah');
+    await page.evaluate(function () { Player.stop(false); Store.set('q_wa', false); });
+
+    // Quran through one <audio> (the switch off, or Web Audio missing)
+    await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(1500);
     var qm = await mode();
     check(qm === 'quran', 'Quran reading started (' + qm + ')');
@@ -281,6 +299,7 @@ server.listen(0, async function () {
     await shot('09-quran');
     await key(10009);
 
+    await page.evaluate(function () { Store.set('q_wa', true); });
     // adhkar
     await page.evaluate(function () { Player.azkar({z: 'ms', zt: 'أذكار الصباح'}, true); });
     await page.waitForTimeout(1500);

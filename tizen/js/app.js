@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.7.3';
+    var VERSION = '1.8.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -782,6 +782,7 @@
             {label: 'القارئ الافتراضي', go: true, value: function () { return reciterName(Store.get('q_reciter')); },
                 act: function () { pickReciter(Store.get('q_reciter'), function (k) { Store.set('q_reciter', k); back(); }, back); }},
             num('حجم خط الآيات', 'q_size', 50, 160, 5, '%', back),
+            tog('تلاوة متصلة بلا سكوت بين الآيات', 'q_wa', null, 'كل آية تبدأ بالضبط حيث تنتهي السابقة. أوقفه إذا ظهرت مشكلة في الصوت'),
             num('وصل الآيات', 'q_join', 0, 800, 50, ' ملّي ث', back, null,
                 'يحذف السكوت في آخر كل آية لتُسمع التلاوة متصلة. 0 = بدون حذف، زِده إذا بقي فاصل وأنقصه إذا انقطع آخر الآية'),
             sec('القراءات المجدولة'),
