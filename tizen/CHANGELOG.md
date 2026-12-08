@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.7.1
+- Fix: Quran (scheduled and "listen now") stayed on "loading" with no sound on the TV. 1.7.0 played files from memory (blob: URLs), which the TV's media player does not play (it stays silent without an error). Files are played from their address again; the next ayah still waits preloaded in the second player, and the adhan is still loaded into the player 20 s ahead.
+- إصلاح: القرآن (المجدول و«استمع الآن») كان يبقى على «جاري التحميل» بلا صوت على التلفاز، لأن مشغّل التلفاز لا يشغّل الملفات من الذاكرة. رجعنا للتشغيل من الرابط، مع بقاء الآية التالية جاهزة في المشغّل الثاني وتجهيز الأذان قبل 20 ث.
+
 ## 1.7.0
 - The adhan starts on its exact second: the chosen sound is downloaded into memory in the 15 minutes before the prayer, loaded into the player 20 s ahead, and played at the second itself (before the screen work). Sounds from the library used to stream from GitHub and could take more than 6 s to start, after which the built-in Makkah adhan was played instead of the chosen one (Islam Sobhi). The test adhan works the same way.
 - Quran without gaps between ayahs: two players take turns; the next ayah is downloaded and waits ready in the other player, and starts the moment the current one ends. "Join ayahs" (default 200 ms) cuts the silence at the end of each ayah file. Files are played from memory, so a slow server (Al-Ajami) no longer makes the sound stop and come back mid-surah. If a reciter's files do not load at all, the reading continues with Alafasy instead of stopping.

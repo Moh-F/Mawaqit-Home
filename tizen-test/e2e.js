@@ -242,7 +242,7 @@ server.listen(0, async function () {
     await page.evaluate(function () { Store.set('adhan_url', 'Islam_Sobhi.mp3'); Store.set('adhan_pre_secs', 1); Player.announce(2, Date.now() + 2500, false); });
     await page.waitForTimeout(1200);
     var prep = await page.evaluate(function () { return {src: document.getElementById('aMain').src, mode: Player.mode, shown: Player.annShown}; });
-    check(/^blob:/.test(prep.src) && prep.mode === 'ann' && !prep.shown, 'adhan loaded into the player before its time, no banner yet (' + prep.src.slice(0, 5) + ')');
+    check(/Islam_Sobhi\.mp3$/.test(prep.src) && prep.mode === 'ann' && !prep.shown, 'adhan loaded into the player before its time, no banner yet (' + prep.src.split('/').pop() + ')');
     await page.waitForTimeout(800);
     check(await page.evaluate(function () { return Player.annShown; }), 'banner adhan_pre_secs before the adhan');
     await page.waitForTimeout(1300);
@@ -261,7 +261,7 @@ server.listen(0, async function () {
     if (qm !== 'quran') console.log(await page.evaluate(function () { return Log.lines().slice(-12).join('\n'); }));
     var gap = await page.evaluate(function () {
         var q = Player.q, el = q.el, nx = q.next;
-        if (!nx || nx.i !== q.i + 1 || nx.el === el || !/^blob:/.test(nx.src)) return 'next ayah not ready: ' + JSON.stringify(nx && {i: nx.i, src: nx.src.slice(0, 5)});
+        if (!nx || nx.i !== q.i + 1 || nx.el === el || !/\.mp3$/.test(nx.src)) return 'next ayah not ready: ' + JSON.stringify(nx && {i: nx.i, src: nx.src.slice(-12)});
         var i0 = q.i;
         el.dispatchEvent(new Event('ended'));
         return Player.q.i === i0 + 1 && Player.q.el === nx.el ? 'ok' : 'did not switch';
@@ -269,6 +269,11 @@ server.listen(0, async function () {
     await page.waitForTimeout(300);
     var playing = await page.evaluate(function () { var q = Player.q; return q && !q.el.paused && q.el.currentTime > 0; });
     check(gap === 'ok' && playing, 'next ayah waits loaded in the other player and starts at once (' + gap + ')');
+    // the TV's player cannot play blob: URLs (1.7.0 regression): media must be real addresses, and the player must leave "loading"
+    var info = await page.evaluate(function () {
+        return {blob: ['aMain', 'aDua'].some(function (id) { return /^blob:/.test(document.getElementById(id).src); }), text: document.getElementById('plInfo').textContent};
+    });
+    check(!info.blob && !/التحميل/.test(info.text), 'Quran plays real addresses, no blob: (' + info.text + ')');
     await page.waitForTimeout(1500);
     check(await page.evaluate(function () { return /\d\d:\d\d/.test(document.getElementById('plT1').textContent) && /\d\d:\d\d/.test(document.getElementById('plKT').textContent); }),
         'player shows total and the time at the marker');
