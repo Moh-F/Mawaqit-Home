@@ -586,7 +586,14 @@
             q.gen = (q.gen || 0) + 1;
             WA.gain.gain.value = Math.min(1, Store.get('adhan_vol') / 100);
             if (WA.ctx.resume && WA.ctx.state === 'suspended' && !q.paused) WA.ctx.resume();
-            P.waStart(q, q.i, 0);
+            // The first ayah waits (up to 6 s) for the next one, so a short Bismillah is not followed by a pause
+            var g = q.gen, first = q.i, go = false;
+            var begin = function () { if (go || P.q !== q || q.gen !== g) return; go = true; P.waStart(q, first, 0); };
+            P.waLoad(q, first, function (b) {
+                if (!b || first + 1 >= q.items.length) begin();
+                else P.waLoad(q, first + 1, begin);
+            });
+            later(begin, 6000);
             if (!q.waTimer) q.waTimer = setInterval(function () { P.waTick(q); }, 200);
             var cur = q.i;
             later(function () { if (P.q === q && q.wa && !q.waOn && q.i === cur) P.waFallback(q, 'no sound after 20 s'); }, 20000);
