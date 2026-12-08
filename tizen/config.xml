@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="https://github.com/Moh-F/Mawaqit-Home" version="1.8.0" viewmodes="maximized">
+        id="https://github.com/Moh-F/Mawaqit-Home" version="1.8.1" viewmodes="maximized">
     <tizen:application id="MwqtHomeTv.MawaqitHome" package="MwqtHomeTv" required_version="3.0"/>
     <name>Mawaqit Home</name>
     <description>Live prayer-times screen (Mawaqit) with adhan, iqama, weather, adhkar and Quran for Samsung Smart TV.</description>
     <author href="https://github.com/Moh-F">Moh-F</author>
     <license>Copyright (c) 2026 Moh-F. All rights reserved.</license>
-    <icon src="icon.png"/>
+    <!-- The TV stretches the icon to 245x138 for the home bar and to 250x250 for the apps list (tools/tizen_icon.py).
+         Wide one first for the home bar; square one for the apps list, if the TV takes the size hints. -->
+    <icon src="icon-wide.png" width="490" height="276"/>
+    <icon src="icon.png" width="512" height="512"/>
     <content src="index.html"/>
     <default-locale>ar</default-locale>
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>

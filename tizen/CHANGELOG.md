@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.8.1
+- Icon in the home bar no longer stretched: the 2017 TV stretches the app icon to a wide 245×138 tile in the home bar, so the app now has a wide 16:9 icon (icon-wide.png) next to the square one for the apps list.
+- أيقونة شريط التطبيقات لم تعد ممطوطة: تلفاز 2017 يمطّ الأيقونة إلى مربع عريض 245×138 في الشريط، فصار للتطبيق أيقونة عريضة 16:9 بجانب المربعة لقائمة التطبيقات.
+
 ## 1.8.0
 - Quran with no silence between ayahs (checked on the UE50MU6170): ayahs are decoded with Web Audio and each one is scheduled on the audio clock to start exactly where the previous one ends (minus "Join ayahs"). The next two ayahs are always downloaded ahead, and the reading waits for the second ayah before it starts, so a short Bismillah is not followed by a pause. New setting "Continuous recitation" (on by default, local to the TV); turned off, or if Web Audio fails, the reading uses the single player of 1.7.2.
 - القرآن بلا سكوت بين الآيات (مُجرَّب على التلفاز): كل آية تُفك بـ Web Audio وتُجدول على ساعة الصوت لتبدأ بالضبط حيث تنتهي السابقة. آيتان قادمتان تُحمَّلان مسبقاً دائماً، والقراءة تنتظر الآية الثانية قبل البدء حتى لا يأتي سكوت بعد بسملة قصيرة. إعداد جديد «تلاوة متصلة بلا سكوت بين الآيات» (مفعّل افتراضياً، محلي للتلفاز)؛ عند إيقافه أو فشل Web Audio يرجع المشغّل الواحد كما في 1.7.2.

@@ -1,62 +1,72 @@
 #!/usr/bin/env python3
-"""Draw the Samsung TV (Tizen) launcher icon: 512x512, 24-bit RGB, full-bleed background.
+"""Draw the Samsung TV (Tizen) launcher icons: 24-bit RGB, full-bleed background, mosque centred.
 
-The TV launcher fits the config.xml icon into a SQUARE tile without keeping the aspect ratio, so a
-512x423 image (Samsung's size for the Seller Office store listing only) comes out stretched. The mosque
-is drawn in 512x423 design units and centred in the square; no transparency, everything important
-inside the centre (a rounded/squircle mask may be applied). Run: python3 tools/tizen_icon.py
+What the 2017 TV (UE50MU6170, Tizen 3.0) does with the config.xml icon (checked with `sdb shell 0 vd_applist`):
+it makes its own copies in /opt/share/webappservice/apps_icon/ - Panel/<id>/250x250.png (apps list) and
+FirstScreen/<id>/245x138.png (the home bar) - and STRETCHES the icon to each size, ignoring its aspect ratio.
+Store apps get a separate wide tile from Samsung; a sideloaded app only has config.xml. So we ship:
+  tizen/icon.png       512x512  square (apps list)
+  tizen/icon-wide.png  490x276  ~16:9  (home bar, 2x of 245x138)
+Run: python3 tools/tizen_icon.py
 """
 import os
 from PIL import Image, ImageDraw, ImageFilter
 
-W, H, S = 512, 512, 4            # final size, supersampling factor
-DY = (H - 423) / 2 - 6           # design is 512x423: centre it vertically (a little higher, the base is heavy)
-w, h = W * S, H * S
+S = 4                            # supersampling factor
 GOLD = (244, 201, 93)
-img = Image.new('RGB', (w, h))
-px = ImageDraw.Draw(img)
-top, bot = (14, 74, 58), (31, 133, 98)
-for y in range(h):               # diagonal-ish vertical gradient
-    t = y / (h - 1)
-    px.line([(0, y), (w, y)], fill=tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)))
+DOOR = (20, 92, 70)
+# The mosque is drawn in "design units": x 106..406, y 74..338 (centre 256, 206).
+MX, MY = 256, 206
 
-# soft halo behind the dome
-halo = Image.new('L', (w, h), 0)
-ImageDraw.Draw(halo).ellipse([w / 2 - 150 * S, (60 + DY) * S, w / 2 + 150 * S, (360 + DY) * S], fill=60)
-halo = halo.filter(ImageFilter.GaussianBlur(30 * S))
-img = Image.composite(Image.new('RGB', (w, h), (255, 255, 255)), img, halo)
-d = ImageDraw.Draw(img)
 
-def R(x0, y0, x1, y1):           # 512x423 design units -> supersampled box
-    return [x0 * S, (y0 + DY) * S, x1 * S, (y1 + DY) * S]
+def draw(W, H, k):
+    """W x H icon, mosque scaled by k (1 = 300 design units wide)."""
+    w, h = W * S, H * S
+    img = Image.new('RGB', (w, h))
+    px = ImageDraw.Draw(img)
+    top, bot = (14, 74, 58), (31, 133, 98)
+    for y in range(h):
+        t = y / (h - 1)
+        px.line([(0, y), (w, y)], fill=tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)))
 
-cx = W / 2
-base_y = 318                     # mosque sits in the middle ~60 % of the height
-# base
-d.rectangle(R(cx - 150, base_y, cx + 150, base_y + 20), fill=GOLD)
-# dome: half-ellipse on a short drum
-d.rectangle(R(cx - 86, base_y - 46, cx + 86, base_y), fill=GOLD)
-d.ellipse(R(cx - 86, base_y - 150, cx + 86, base_y - 6), fill=GOLD)
-d.polygon([(cx * S, (base_y - 178 + DY) * S), ((cx - 22) * S, (base_y - 140 + DY) * S), ((cx + 22) * S, (base_y - 140 + DY) * S)], fill=GOLD)
-# finial + crescent
-d.rectangle(R(cx - 3, base_y - 200, cx + 3, base_y - 170), fill=GOLD)
-m = Image.new('L', (w, h), 0)
-md = ImageDraw.Draw(m)
-md.ellipse(R(cx - 20, base_y - 244, cx + 20, base_y - 204), fill=255)
-md.ellipse(R(cx - 9, base_y - 250, cx + 25, base_y - 212), fill=0)          # bite out of the disc -> crescent
-img.paste(GOLD, (0, 0), m)
-d = ImageDraw.Draw(img)
-# minarets
-for sx in (-1, 1):
-    mx = cx + sx * 122
-    d.rectangle(R(mx - 13, base_y - 150, mx + 13, base_y), fill=GOLD)
-    d.rectangle(R(mx - 19, base_y - 110, mx + 19, base_y - 100), fill=GOLD)      # balcony
-    d.polygon([(mx * S, (base_y - 196 + DY) * S), ((mx - 15) * S, (base_y - 150 + DY) * S), ((mx + 15) * S, (base_y - 150 + DY) * S)], fill=GOLD)
-# door
-d.ellipse(R(cx - 20, base_y - 58, cx + 20, base_y - 18), fill=(20, 92, 70))
-d.rectangle(R(cx - 20, base_y - 38, cx + 20, base_y), fill=(20, 92, 70))
+    ox, oy = W / 2, H / 2 - 2 * k  # mosque centre on the canvas (a little high: the base is heavy)
 
-out = img.resize((W, H), Image.LANCZOS)
-path = os.path.join(os.path.dirname(__file__), '..', 'tizen', 'icon.png')
-out.save(path, optimize=True)
-print('wrote', os.path.normpath(path), out.size, out.mode)
+    def X(x): return (ox + (x - MX) * k) * S
+    def Y(y): return (oy + (y - MY) * k) * S
+    def R(x0, y0, x1, y1): return [X(x0), Y(y0), X(x1), Y(y1)]
+    def P(*pts): return [(X(a), Y(b)) for a, b in pts]
+
+    halo = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(halo).ellipse(R(106, 56, 406, 356), fill=60)
+    halo = halo.filter(ImageFilter.GaussianBlur(30 * k * S))
+    img = Image.composite(Image.new('RGB', (w, h), (255, 255, 255)), img, halo)
+    d = ImageDraw.Draw(img)
+
+    cx, by = 256, 318
+    d.rectangle(R(cx - 150, by, cx + 150, by + 20), fill=GOLD)                       # base
+    d.rectangle(R(cx - 86, by - 46, cx + 86, by), fill=GOLD)                         # drum
+    d.ellipse(R(cx - 86, by - 150, cx + 86, by - 6), fill=GOLD)                      # dome
+    d.polygon(P((cx, by - 178), (cx - 22, by - 140), (cx + 22, by - 140)), fill=GOLD)
+    d.rectangle(R(cx - 3, by - 200, cx + 3, by - 170), fill=GOLD)                    # finial
+    m = Image.new('L', (w, h), 0)
+    md = ImageDraw.Draw(m)
+    md.ellipse(R(cx - 20, by - 244, cx + 20, by - 204), fill=255)
+    md.ellipse(R(cx - 9, by - 250, cx + 25, by - 212), fill=0)                       # crescent
+    img.paste(GOLD, (0, 0), m)
+    d = ImageDraw.Draw(img)
+    for sx in (-1, 1):                                                               # minarets
+        mx = cx + sx * 122
+        d.rectangle(R(mx - 13, by - 150, mx + 13, by), fill=GOLD)
+        d.rectangle(R(mx - 19, by - 110, mx + 19, by - 100), fill=GOLD)
+        d.polygon(P((mx, by - 196), (mx - 15, by - 150), (mx + 15, by - 150)), fill=GOLD)
+    d.ellipse(R(cx - 20, by - 58, cx + 20, by - 18), fill=DOOR)                      # door
+    d.rectangle(R(cx - 20, by - 38, cx + 20, by), fill=DOOR)
+    return img.resize((W, H), Image.LANCZOS)
+
+
+here = os.path.join(os.path.dirname(__file__), '..', 'tizen')
+for name, W, H, k in (('icon.png', 512, 512, 1.0), ('icon-wide.png', 490, 276, 0.72)):
+    out = draw(W, H, k)
+    p = os.path.normpath(os.path.join(here, name))
+    out.save(p, optimize=True)
+    print('wrote', p, out.size, out.mode)
