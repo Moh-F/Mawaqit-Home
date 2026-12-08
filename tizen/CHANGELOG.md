@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.7.3
+- App icon no longer stretched: the TV launcher shows the icon in a square tile, so the icon is square now (512×512) instead of 512×423. It appears after installing this version once with install-tv.ps1.
+- أيقونة التطبيق لم تعد ممطوطة: شريط التطبيقات يعرضها في مربع، فصارت مربعة 512×512 بدل 512×423. تظهر بعد تثبيت هذا الإصدار مرة بـ install-tv.ps1.
+
 ## 1.7.1
 - Fix: Quran (scheduled and "listen now") stayed on "loading" with no sound on the TV. 1.7.0 played files from memory (blob: URLs), which the TV's media player does not play (it stays silent without an error). Files are played from their address again; the next ayah still waits preloaded in the second player, and the adhan is still loaded into the player 20 s ahead.
 - إصلاح: القرآن (المجدول و«استمع الآن») كان يبقى على «جاري التحميل» بلا صوت على التلفاز، لأن مشغّل التلفاز لا يشغّل الملفات من الذاكرة. رجعنا للتشغيل من الرابط، مع بقاء الآية التالية جاهزة في المشغّل الثاني وتجهيز الأذان قبل 20 ث.
