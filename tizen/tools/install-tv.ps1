@@ -32,5 +32,5 @@ $out = & $Sdb -s $dev shell 0 vd_appinstall $AppId "$TmpOnTv$name" 2>&1
 $out | Write-Host
 if (($out -join "`n") -match "(?i)fail|error") { throw "Install failed (see the lines above). Is this TV's DUID in the distributor certificate?" }
 & $Sdb -s $dev shell 0 rmfile | Out-Null
-& $Sdb -s $dev shell 0 execute $AppId | Write-Host
+& $Sdb -s $dev shell 0 was_execute $AppId | Write-Host   # "execute" does not start a web app on Tizen 3.0 (UE50MU6170)
 Write-Host "Mawaqit Home installed and started on $TvIp"
