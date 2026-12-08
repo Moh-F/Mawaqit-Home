@@ -150,6 +150,7 @@
             Snd.get(soundUrl(Store.get('adhan_dua_url')), null, true);
         },
 
+        DUAL: false,        // preload the next ayah in the second <audio> (only where the player allows two at once)
         prep: null,         // {idx, src}: the adhan file already loaded into aMain, waiting for its second
 
         /**
@@ -520,6 +521,9 @@
 
         /** Load the next items: the next one waits ready in the other player, the one after in memory. */
         qPrep: function (q) {
+            // OFF on the TV: loading a second <audio> while the first plays takes the TV's single audio decoder away
+            // from the playing one (1.7.0/1.7.1: Quran silent, stuck on "loading"). One player at a time, as in 1.6.0.
+            if (!P.DUAL) return;
             var i = q.i + 1;
             if (q.kind === 'quran' && q.items[i + 1]) P.qFetch(q, i + 1, function () { /* memory only */ });
             if (!q.items[i] || !q.items[i].file) return;
@@ -582,7 +586,7 @@
          * silence at its end (each ayah is its own file with a little silence after the voice).
          */
         qJoin: function (q, el, my) {
-            if (q.kind !== 'quran' || q.joinSet === my || q.paused || !q.next || q.next.i !== q.i + 1) return;
+            if (q.kind !== 'quran' || q.joinSet === my || q.paused || !q.items[q.i + 1]) return;
             var cut = Math.max(0, Math.min(800, Store.get('q_join')));
             var dur = el.duration, left = (dur - el.currentTime) * 1000;
             if (!cut || !isFinite(dur) || !dur || left > 1500) return;

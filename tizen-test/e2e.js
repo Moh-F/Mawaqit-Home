@@ -195,6 +195,7 @@ server.listen(0, async function () {
 
     // adhan -> du'a -> iqama, sped up
     await page.evaluate(function () {
+        Store.set('adhan_on', false);           // the fake mosque's own next adhan must not cut into these sped-up checks
         Store.set('iq_on', true); Store.set('iq_src', 'manual'); Store.set('iq_2', 1);
         Player.announce(2, Date.now() + 1500, false);
     });
@@ -253,22 +254,22 @@ server.listen(0, async function () {
     check(await mode() === 'adhan' && late < 500, 'adhan sound starts on its second (' + late + ' ms late)');
     await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); Store.set('adhan_pre_secs', 3); });
 
-    // Quran
-    await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
+    // Quran (the fake mosque's next adhan is ~2 min away: keep it from interrupting these checks)
+    await page.evaluate(function () { Store.set('adhan_on', false); Player.stop(false); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(1500);
     var qm = await mode();
     check(qm === 'quran', 'Quran reading started (' + qm + ')');
     if (qm !== 'quran') console.log(await page.evaluate(function () { return Log.lines().slice(-12).join('\n'); }));
+    // one player at a time (the TV has one audio decoder): the second <audio> stays empty, the next ayah follows at once
     var gap = await page.evaluate(function () {
-        var q = Player.q, el = q.el, nx = q.next;
-        if (!nx || nx.i !== q.i + 1 || nx.el === el || !/\.mp3$/.test(nx.src)) return 'next ayah not ready: ' + JSON.stringify(nx && {i: nx.i, src: nx.src.slice(-12)});
-        var i0 = q.i;
+        var q = Player.q, el = q.el, i0 = q.i;
+        if (document.getElementById('aDua').getAttribute('src')) return 'second player was loaded';
         el.dispatchEvent(new Event('ended'));
-        return Player.q.i === i0 + 1 && Player.q.el === nx.el ? 'ok' : 'did not switch';
+        return Player.q.i === i0 + 1 && Player.q.el === el ? 'ok' : 'did not move on';
     });
-    await page.waitForTimeout(300);
-    var playing = await page.evaluate(function () { var q = Player.q; return q && !q.el.paused && q.el.currentTime > 0; });
-    check(gap === 'ok' && playing, 'next ayah waits loaded in the other player and starts at once (' + gap + ')');
+    await page.waitForTimeout(400);
+    var playing = await page.evaluate(function () { var q = Player.q; return q && !q.el.paused && q.el.currentTime > 0 && !document.getElementById('aDua').getAttribute('src'); });
+    check(gap === 'ok' && playing, 'next ayah starts at once in the same player, second player untouched (' + gap + ')');
     // the TV's player cannot play blob: URLs (1.7.0 regression): media must be real addresses, and the player must leave "loading"
     var info = await page.evaluate(function () {
         return {blob: ['aMain', 'aDua'].some(function (id) { return /^blob:/.test(document.getElementById(id).src); }), text: document.getElementById('plInfo').textContent};
@@ -292,7 +293,7 @@ server.listen(0, async function () {
     var wait = at - Date.now() - 4000;
     if (!process.env.QUICK && wait > 0 && wait < 130000) {
         console.log('waiting ' + Math.round(wait / 1000) + ' s for the scheduled adhan…');
-        await page.evaluate(function () { Store.set('adhan_last', ''); });
+        await page.evaluate(function () { Store.set('adhan_last', ''); Store.set('adhan_on', true); });
         await page.waitForTimeout(wait + 2500);
         var m = await mode();
         check(m === 'ann' || m === 'adhan', 'scheduled adhan fires on time (' + m + ')');
