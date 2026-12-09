@@ -85,6 +85,15 @@ server.listen(0, async function () {
     await shot('03-settings');
     await key(13);                                              // adhan settings
     await shot('04-adhan-settings');
+    // a grey line too long for its row scrolls on the selected row
+    for (var g0 = 0; g0 < 12; g0++) { if (await page.evaluate(function () { var e = document.querySelector('#menuList .mi.sel .ml'); return e && /صوت التلفاز وقت الأذان/.test(e.textContent); })) break; await key(40); }
+    await page.waitForTimeout(3500);
+    var mq = await page.evaluate(function () {
+        var b = document.querySelector('#menuList .mi.sel .ms'), m = b && b.firstChild;
+        return {on: !!b && b.classList.contains('mqon'), tr: m ? (m.style.transform || m.style.webkitTransform) : ''};
+    });
+    check(mq.on && /translateX\(\d+/.test(mq.tr), 'long setting line scrolls on the selected row (' + JSON.stringify(mq) + ')');
+    await shot('04a-marquee');
     await key(10009); await key(10009);
 
     // scheduled Quran reading at a fixed hour: the time can be changed and is saved
@@ -241,7 +250,7 @@ server.listen(0, async function () {
 
     // an internet adhan is downloaded into memory before its second and starts on time
     await page.unroute('**/Islam_Sobhi.mp3');
-    await page.evaluate(function () { Store.set('adhan_url', 'Islam_Sobhi.mp3'); Store.set('adhan_pre_secs', 1); Player.announce(2, Date.now() + 2500, false); });
+    await page.evaluate(function () { Store.set('adhan_url', 'Islam_Sobhi.mp3'); Store.set('adhan_pre_secs', 1); Store.set('ann_snd', false); Player.announce(2, Date.now() + 2500, false); });
     await page.waitForTimeout(1200);
     var prep = await page.evaluate(function () { return {src: document.getElementById('aMain').src, mode: Player.mode, shown: Player.annShown}; });
     check(/Islam_Sobhi\.mp3$/.test(prep.src) && prep.mode === 'ann' && !prep.shown, 'adhan loaded into the player before its time, no banner yet (' + prep.src.split('/').pop() + ')');
@@ -297,6 +306,8 @@ server.listen(0, async function () {
     await page.waitForTimeout(1500);
     var pi = await page.evaluate(function () { return document.getElementById('plInfo').textContent; });
     var dg = await page.evaluate(function () { return document.querySelectorAll('#plInfo .num i.dg').length; });
+    var bar = await page.evaluate(function () { return [document.getElementById('plT0').textContent, document.getElementById('plKT').textContent, document.getElementById('plT1').textContent]; });
+    check(/^-\d\d:\d\d$/.test(bar[0]) && /^\d\d:\d\d$/.test(bar[1]) && bar[1] === bar[2], 'bar: time left at its start, time reached on the marker and at its end (' + bar + ')');
     check(/مضى \d\d:\d\d/.test(pi) && /بقي/.test(pi) && /زمن السورة/.test(pi) && dg > 8,
         'player line: ayah of, elapsed, left, surah time in fixed-width digits (' + pi + ')');
     check(await page.evaluate(function () { return /مكية/.test(document.getElementById('plMeta').textContent) && !!document.querySelector('#plText .an'); }),
@@ -323,8 +334,10 @@ server.listen(0, async function () {
     await key(10009);
 
     // adhkar after the prayer as text only: no sound, the next one comes by itself
-    await page.evaluate(function () { Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true}, true); });
+    await page.evaluate(function () { Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true, p: 1}, true); });
     await page.waitForTimeout(1500);
+    var az = await page.evaluate(function () { return {n: Player.q.items.length, c: document.getElementById('plCount').textContent, w: document.getElementById('plNote').textContent}; });
+    check(az.n === 13 && /يُكرَّر ٣ مرات/.test(az.c) && /مسلم/.test(az.w), 'after-prayer adhkar: one per page with times and source, Fajr/Maghrib-only ones left out at Dhuhr (' + JSON.stringify(az) + ')');
     var tx = await page.evaluate(function () {
         return {m: Player.mode, src: document.getElementById('aMain').getAttribute('src') || '', plain: document.getElementById('plText').className,
             fill: parseFloat(document.getElementById('plFill').style.width), info: document.getElementById('plInfo').textContent};
@@ -337,6 +350,8 @@ server.listen(0, async function () {
     check(await page.evaluate(function (p) { return Player.q.paused && Player.q.txt.left === p; }, p1), 'text adhkar pause');
     await key(13); await key(37);                               // resume, next
     check(await page.evaluate(function () { return Player.q.i === 1; }), 'text adhkar: next with the arrow');
+    await page.waitForTimeout(600);
+    await shot('10c-azkar-text-2');
     await key(10009);
 
     // TV volume: a level of the TV's own scale for the adhan (Fajr apart) and per scheduled reading, then back as it was
@@ -359,7 +374,12 @@ server.listen(0, async function () {
     await page.waitForTimeout(300);
     var v4 = await page.evaluate(function () { var v = window.__vol; Player.stop(false); return [v, window.__vol]; });
     check(v4[0] === 7 && v4[1] === 20, 'scheduled reading at TV volume 7, restored after (' + v4 + ')');
-    check(await page.evaluate(function () { return Player.chime(); }), 'banner chime plays (Web Audio)');
+    check(await page.evaluate(function () { Store.set('ann_snd', true); return Player.chime(); }), 'banner chime plays (Web Audio)');
+    // the spoken banner: the recorded clip is decoded ahead and plays with the banner, 4 s before the adhan
+    await page.evaluate(function () { Store.set('ann_snd', true); Store.set('adhan_pre_secs', 3); Player.voiceLoad(1, Date.now()); });
+    await page.waitForTimeout(1500);
+    var vo = await page.evaluate(function () { var b = Player.voices[Player.voiceFile(1, Date.now())]; return {ok: !!(b && b.duration), d: b && b.duration, ms: b && b.duration ? Player.voice(1, Date.now()) : 0}; });
+    check(vo.ok && vo.d > 1 && vo.d < 4 && vo.ms > 1000, 'spoken "adhan about to be called" clip decoded and played (' + JSON.stringify(vo) + ')');
     await page.evaluate(function () { delete window.tizen; Store.set('adhan_tv_vol', 0); Store.set('adhan_tv_vol_fajr', 0); });
 
     // the round "Asr in 01:23" bubble on the board before the adhan
@@ -369,7 +389,7 @@ server.listen(0, async function () {
         var e = document.getElementById('pre'), r = e.getBoundingClientRect();
         return {shown: !e.classList.contains('hidden') && r.width > 100, round: Math.abs(r.width - r.height) < 2, txt: e.textContent};
     });
-    check(pre.shown && pre.round && /بعد\d\d:\d\d/.test(pre.txt), 'pre-prayer bubble shown as a circle (' + JSON.stringify(pre) + ')');
+    check(pre.shown && pre.round && /بعد\d+:\d\d/.test(pre.txt), 'pre-prayer bubble shown as a circle (' + JSON.stringify(pre) + ')');
     await shot('11-pre-bubble');
     await page.evaluate(function () { Store.set('pre_min', 10); Store.set('adhan_pre_secs', 3); });
 

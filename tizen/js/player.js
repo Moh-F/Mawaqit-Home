@@ -172,6 +172,37 @@
          * A soft two-tone chime with the "about to be called" banner (Web Audio, nothing to download). It ends well
          * before the adhan, and the audio clock is put to sleep again so the adhan has the TV's audio output to itself.
          */
+        /** Spoken "the adhan of … is about to be called" (the TV has no Arabic speech engine: recorded clips in the .wgt). */
+        voiceFile: function (idx, at) {
+            return 'audio/ann/ann_' + (idx === 1 && new Date(at || Date.now()).getDay() === 5 ? 'fri' : idx) + '.wav';
+        },
+        voices: {},
+        /** Decode the clip ahead (Web Audio, from the .wgt itself), so it plays at once with the banner. */
+        voiceLoad: function (idx, at) {
+            var f = P.voiceFile(idx, at);
+            if (!Store.get('ann_snd') || P.voices[f] || !WA.ok()) return;
+            P.voices[f] = 'loading';
+            WA.load(f, function (b) { P.voices[f] = b || 'none'; if (!b) Log.info('ADHAN', 'no spoken clip ' + f); });
+        },
+        /** Play the clip (else the chime); returns its length in ms, 0 when nothing played. */
+        voice: function (idx, at) {
+            var b = P.voices[P.voiceFile(idx, at)];
+            if (!b || typeof b === 'string') return P.chime() ? 1600 : 0;
+            try {
+                var ctx = WA.ctx;
+                if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+                var src = ctx.createBufferSource();
+                src.buffer = b;
+                src.connect(WA.gain);
+                WA.gain.gain.value = 1;
+                src.start(ctx.currentTime + 0.05);
+                var ms = Math.round(b.duration * 1000) + 100;
+                setTimeout(function () { if (P.mode !== 'quran' && ctx.suspend && ctx.state === 'running') ctx.suspend(); }, ms + 300);
+                Log.info('ADHAN', 'spoken banner ' + ms + ' ms');
+                return ms;
+            } catch (e) { Log.err('VOICE', e); return 0; }
+        },
+
         chime: function () {
             if (!Store.get('ann_snd') || !WA.ok()) return false;
             try {
@@ -237,6 +268,8 @@
             P.mode = 'ann';
             P.idx = idx; P.test = !!test; P.at = at;
             var lead = Math.max(0, Math.min(10, Store.get('adhan_pre_secs'))) * 1000;
+            // the spoken banner needs ~3 s and must be over before the adhan: the banner comes at least 4 s ahead then
+            if (lead > 0 && Store.get('ann_snd')) { lead = Math.max(lead, 4000); P.voiceLoad(idx, at); }
             var el = $('ann');
             P.annShown = false;
             var banner = function () {
@@ -246,8 +279,8 @@
                 el.textContent = 'سيُرفع الآن أذان ' + UI.prayerName(idx, at);
                 UI.show(el, true);
                 TV.volumeTo(P.tvLevel(idx), 'adhan');
-                // the chime only when it is over at least a second before the adhan
-                if (at - Date.now() >= 2600 && P.chime()) Log.info('ADHAN', 'banner chime');
+                // the spoken line (or the chime) only when there is time for it before the adhan
+                if (Store.get('ann_snd') && at - Date.now() >= 2600) P.voice(idx, at);
             };
             Log.info('ADHAN', 'prepare ' + idx + ' in ' + (at - Date.now()) + ' ms');
             var name = P.adhanName(idx, at), u = soundUrl(name), local = offlineSound(name, idx, false);
@@ -270,11 +303,13 @@
         testAdhan: function (idx) {
             if (P.mode === 'ann' || P.mode === 'adhan' || P.mode === 'dua') return;
             var u = soundUrl(P.adhanName(idx, Date.now())), went = false;
+            P.voiceLoad(idx, Date.now());
             var go = function () {
                 if (went) return;
                 went = true;
                 if (UI.hideBubble) UI.hideBubble();
                 var lead = Math.max(0, Math.min(10, Store.get('adhan_pre_secs'))) * 1000;
+                if (lead > 0 && Store.get('ann_snd')) lead = Math.max(lead, 4000);
                 P.announce(idx, Date.now() + Math.max(1500, lead + 500), true);
             };
             if (Snd.local(u) || Snd.ready(u) || !isOnline()) { go(); return; }
@@ -447,7 +482,7 @@
             var txt = natural && App.afterAzkar(P.idx, P.at);
             if (natural && (txt || Store.get('iq_azk'))) {
                 var r = P.ret;
-                P.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: txt}, true);
+                P.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: txt, p: P.idx}, true);
                 P.ret = r;
                 return;
             }
@@ -469,8 +504,11 @@
             $('plText').className = '';
             $('plInfo').textContent = 'جاري التحميل…';
             $('plInfo')._n = null;
-            $('plHint').textContent = Store.get('q_hint') ? P.HINT : '';
+            $('plHint').textContent = (P.q && P.q.hint) || '';
             $('plFill').style.width = '0%';
+            $('plKnob').style.right = '0%';
+            ['plT0', 'plT1', 'plKT'].forEach(function (id) { $(id).textContent = ''; $(id)._n = null; });
+            $('plCount').textContent = $('plNote').textContent = '';
             UI.show(pl, true);
         },
 
@@ -505,10 +543,12 @@
             P.mode = 'quran';
             P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test,
-                wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0};
+                wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0, hint: Store.get('q_hint') ? P.HINT : ''};
             // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
-            var keys = [rec].concat(D.RECITER_ALT[rec] || []);
+            var keys = [rec].concat(D.RECITER_ALT[rec] || []).filter(function (k) { return !D.RECITER_GONE[k]; });
             if (keys.indexOf('Alafasy_128kbps') < 0) keys.push('Alafasy_128kbps');
+            // some recordings have the Bismillah at the start of ayah 1: then it is not read a second time on its own
+            var bi = D.BASMALA_IN[keys[0]], baked = s !== 1 && s !== 9 && (bi === 'all' || (bi || []).indexOf(s) >= 0);
             q.bases = keys.map(function (k) { return 'https://everyayah.com/data/' + k + '/'; });
             var rname = (D.RECITERS.filter(function (r) { return r[0] === rec; })[0] || [0, 'قارئ مخصص'])[1];
             q.rname = q.rname0 = rname;
@@ -523,10 +563,14 @@
                 q.to = to;
                 q.all = ayahs.length;
                 $('plMeta').textContent = P.quranMeta(q);
-                if (from === 1 && s !== 1 && s !== 9) q.items.push({n: 0, text: BISMILLAH, file: '001001.mp3'});
+                if (from === 1 && s !== 1 && s !== 9 && !baked) q.items.push({n: 0, text: BISMILLAH, file: '001001.mp3'});
+                if (baked) Log.info('QURAN', 'Bismillah is in the recording of ayah 1');
                 for (var n = from; n <= to; n++) {
                     var txt = ayahs[n - 1];
-                    if (n === 1 && s !== 1 && /^بِسْمِ/.test(txt)) txt = txt.split(/\s+/).slice(4).join(' ');
+                    if (n === 1 && s !== 1) {                           // the text source puts the Bismillah before ayah 1
+                        txt = C.dropBasmala(txt);
+                        if (baked && s !== 9) txt = BISMILLAH + ' ' + txt;   // heard together, shown together
+                    }
                     q.items.push({n: n, text: txt, file: ('00' + s).slice(-3) + ('00' + n).slice(-3) + '.mp3'});
                 }
                 q.total = to - from + 1;
@@ -536,29 +580,40 @@
             });
         },
 
-        /** o: {z: set key, zt: title, text: true = shown as text only, one after the other, no sound} */
+        /**
+         * o: {z: set key, zt: title, text: true = shown as text only, p: prayer index}. The adhkar after the prayer as
+         * text come one per page (MHData.AFTER_AZKAR): the dhikr, how many times to say it, and when / its source.
+         */
         azkar: function (o, test) {
             if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann') return;
             if (P.mode && P.mode !== 'iqama') P.stop(false);
-            App.azkarSet(o.z || 'ms', function (set) {
+            var textAfter = o.text && (o.z || 'ms') === 'after' && D.AFTER_AZKAR;
+            var go = function (set) {
                 if (!set) { UI.bubble('تعذّر تحميل نصوص الأذكار'); if (o.text) P.finish(P.ret); return; }
                 if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann') return;
                 P.mode = 'azkar';
                 P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
-                var q = P.q = {kind: 'azkar', items: [], i: 0, paused: false, test: test, textOnly: !!o.text};
+                var hint = !Store.get('q_hint') ? '' : o.text ? 'OK: إيقاف مؤقت / متابعة   •   يمين/يسار: السابق/التالي   •   رجوع: إنهاء' : P.HINT;
+                var q = P.q = {kind: 'azkar', items: [], i: 0, paused: false, test: test, textOnly: !!o.text, hint: hint};
                 set.items.forEach(function (it) {
-                    q.items.push({
-                        text: String(it.t).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim(),
-                        file: it.f && !o.text ? D.REPO_RAW + 'azkar/' + it.f : '',
-                        c: it.c || 1
-                    });
+                    var t = String(it.t).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
+                    q.items.push({text: t, file: it.f && !o.text ? D.REPO_RAW + 'azkar/' + it.f : '', c: it.c || 1, w: it.w || '',
+                        secs: o.text ? C.dhikrSecs(t, it.c) : 0});
                 });
                 q.total = q.items.length;
-                P.openView(o.zt || set.title, o.text ? 'تُعرض كتابةً، ذكراً بعد ذكر' : '');
-                if (o.text) $('plHint').textContent = Store.get('q_hint') ? 'OK: إيقاف مؤقت / متابعة   •   يمين/يسار: السابق/التالي   •   رجوع: إنهاء' : '';
+                var reps = Math.max(1, Store.get('azk_rep'));
+                q.lets = q.items.map(function (x) { return C.letters(x.text) * (o.text ? 1 : Math.min(x.c, reps)); });
+                q.lens = o.text ? q.items.map(function (x) { return x.secs; }) : [];
+                var pn = o.p >= 0 && o.p <= 4 ? UI.prayerName(o.p) : '';
+                P.openView(o.zt || set.title, o.text ? (pn ? 'بعد صلاة ' + pn + '   •   ' : '') + C.arDigits(q.total) + ' أذكار، كل ذكر في صفحة' : '');
                 Log.info('AZKAR', 'start ' + (o.zt || set.title) + (o.text ? ' (text)' : ''));
                 P.qPlay();
-            });
+            };
+            if (textAfter) {
+                go({title: 'الأذكار بعد السلام من الصلاة', items: D.AFTER_AZKAR.filter(function (x) { return !x.p || !(o.p >= 0) || x.p.indexOf(o.p) >= 0; })});
+                return;
+            }
+            App.azkarSet(o.z || 'ms', go);
         },
 
         qPlay: function () {
@@ -567,6 +622,8 @@
             P.txtStop(q);
             if (q.i >= q.items.length) {
                 $('plFill').style.width = '100%';
+                $('plKnob').style.right = '100%';
+                UI.setNum($('plT0'), '-00:00');
                 UI.setRuns($('plInfo'), q.kind === 'azkar' ? 'تقبّل الله' : 'صدق الله العظيم');
                 later(function () { if (P.q === q) P.stop(true); }, 3000);
                 return;
@@ -575,14 +632,16 @@
             q.words = words(it.text);
             q.wordShown = -2;
             q.rep = 1;
-            q.reps = q.kind === 'azkar' ? Math.max(1, Math.min(it.c, Math.max(1, Store.get('azk_rep')))) : 1;
+            q.reps = q.kind === 'azkar' && !q.textOnly ? Math.max(1, Math.min(it.c, Math.max(1, Store.get('azk_rep')))) : 1;
             $('plText').className = it.file ? '' : 'plain';
+            $('plCount').textContent = q.textOnly && it.c > 1 ? 'يُكرَّر ' + C.arDigits(it.c) + (it.c <= 10 ? ' مرات' : ' مرة') : q.textOnly ? 'مرة واحدة' : '';
+            $('plNote').textContent = q.textOnly ? it.w || '' : '';
             paintWords($('plText'), q.words, -1, ayahMark(it));
             P.fitText();
             q.seq = (q.seq || 0) + 1;
             var my = q.seq;
             if (q.wa && it.file) { if (!q.sched || !q.sched[q.i]) P.waGo(q); return; }      // started by the audio clock
-            if (!it.file) { P.txtStart(q, C.textSecs(it.text)); return; }                      // text only: by its length
+            if (!it.file) { P.txtStart(q, it.secs || C.textSecs(it.text)); return; }          // text only: by its length (and times)
             var nx = q.next;
             q.next = null;
             if (nx && nx.i === q.i && nx.el.src === nx.src) { P.qGo(nx.el, nx.src, true); return; }   // already waiting in the other player
@@ -854,26 +913,29 @@
             var dur = wDur !== undefined ? wDur : el.duration || 0, pos = wPos !== undefined ? wPos : el.currentTime || 0;
             if (!isFinite(dur)) dur = 0;
             var f = dur ? Math.min(1, pos / dur) : 0;
-            var n = q.items.length, info, frac;
-            var sp = '|';                                             // UI.setRuns draws it as a spaced dot
+            var n = q.items.length, info, sp = '|';                  // UI.setRuns draws "|" as a spaced dot
+            // reading time: lengths heard so far, the rest estimated from their letters (no time per ayah on the screen)
+            if (!q.lens) q.lens = [];
+            if (!q.lets) q.lets = q.items.map(function (x) { return C.letters(x.text); });
+            if (dur) q.lens[q.i] = dur * q.reps;
+            var e = C.readEst(q.lens, q.lets, q.i, (q.rep - 1) * dur + pos), ap = e.exact ? '' : '≈ ';
+            var frac = e.total ? Math.min(1, e.done / e.total) : 0;
             if (q.kind === 'azkar') {
-                frac = (q.i + (q.rep - 1 + f) / q.reps) / Math.max(1, n);
                 var c = it.c;
                 info = 'الذكر ' + (q.i + 1) + ' من ' + n;
-                if (c > 1 && q.textOnly) info += sp + 'يُقال ' + c + ' مرات';
-                else if (c > 1) info += sp + 'التكرار ' + q.rep + ' من ' + q.reps + (c > q.reps ? '  (يُقال ' + c + ' مرة)' : '');
+                if (c > 1 && !q.textOnly) info += sp + 'التكرار ' + q.rep + ' من ' + q.reps + (c > q.reps ? '  (يُقال ' + c + ' مرة)' : '');
             } else {
-                // reading time from the ayahs heard so far and the letters of the rest (no time per ayah on the screen)
-                if (dur) q.lens[q.i] = dur;
-                var e = C.readEst(q.lens || [], q.lets || [], q.i, pos), ap = e.exact ? '' : '≈ ';
-                frac = e.total ? e.done / e.total : 0;
                 info = (it.n ? 'الآية ' + it.n + ' من ' + (q.all || q.total) : 'البسملة')
                     + sp + 'مضى ' + C.hms(e.done) + sp + 'بقي ' + ap + C.hms(e.total - e.done) + sp + 'زمن ' + (q.from > 1 || q.to < q.all ? 'القراءة ' : 'السورة ') + ap + C.hms(e.total);
             }
-            $('plFill').style.width = (Math.min(1, frac) * 100).toFixed(1) + '%';
+            $('plFill').style.width = (frac * 100).toFixed(1) + '%';
+            $('plKnob').style.right = (frac * 100).toFixed(2) + '%';
+            UI.setNum($('plT0'), '-' + C.hms(e.total - e.done));          // start of the bar: time left, counting down
+            UI.setNum($('plKT'), C.hms(e.done));                          // on the marker: time reached
+            UI.setNum($('plT1'), C.hms(e.done));                          // end of the bar: time elapsed, counting up
             UI.setRuns($('plInfo'), info);
             if (q.paused) $('plHint').textContent = '⏸ متوقف مؤقتاً — OK للمتابعة';
-            else if ($('plHint').textContent.indexOf('⏸') === 0) $('plHint').textContent = Store.get('q_hint') ? P.HINT : '';
+            else if ($('plHint').textContent.indexOf('⏸') === 0) $('plHint').textContent = q.hint || '';
             if (!it.file) return;
             var cur = f <= 0.02 ? -1 : C.wordAt(q.words, Math.min(1, f / 0.97));
             if (cur !== q.wordShown) { q.wordShown = cur; paintWords($('plText'), q.words, cur, ayahMark(it)); }

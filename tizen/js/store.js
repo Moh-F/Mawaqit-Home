@@ -16,7 +16,7 @@
         adhan_vol_fajr: 60,
         adhan_tv_vol: 0,            // TV volume level (the TV's own 0-100 scale) for the adhan; 0 = leave it as it is
         adhan_tv_vol_fajr: 0,       // the same for Fajr; 0 = same as the other prayers
-        ann_snd: true,              // a soft chime with the "the adhan is about to be called" banner
+        ann_snd: true,              // speak "the adhan of … is about to be called" with the banner (recorded clips, else a chime)
         adhan_pre_secs: 3,          // banner "the adhan is about to be called" N s before
         adhan_dua_show: true,
         adhan_dua_url: 'Dua_Afasy.mp3',
