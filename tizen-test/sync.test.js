@@ -20,7 +20,7 @@ function t(name, fn) { fn(); n++; console.log('ok - ' + name); }
 
 t('device-bound and differently typed keys never travel', function () {
     var s = X.shared(D);
-    ['bg_mode', 'w_city', 'cd_events', 'quran_items', 'ui_size', 'pos_clock', 'fav_apps', 'back_stay', 'tv_min_vol', 'alarm_test_at']
+    ['bg_mode', 'w_city', 'cd_events', 'quran_items', 'ui_size', 'pos_clock', 'fav_apps', 'back_stay', 'adhan_tv_vol', 'adhan_tv_vol_fajr', 'alarm_test_at']
         .forEach(function (k) { assert.ok(s.indexOf(k) < 0, k); });
     ['adhan_on', 'adhan_vol', 'iq_0', 'nd_level', 'adhan_url', 'adhan_p2', 'url'].forEach(function (k) { assert.ok(s.indexOf(k) >= 0, k); });
 });

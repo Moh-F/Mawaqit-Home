@@ -46,7 +46,7 @@
     }
 
     function val(v) { return typeof v === 'function' ? v() : v; }
-    function selectable(it) { return it && !it.info && !it.section; }
+    function selectable(it) { return it && !it.info && it.section === undefined; }
 
     /** "OK: اختيار   •   رجوع: للخلف" -> key chips */
     function hintHtml(t) {
@@ -59,7 +59,7 @@
     }
 
     function row(it, i) {
-        if (it.section) return '<div class="msec">' + UI.esc(val(it.section)) + '</div>';
+        if (it.section !== undefined) return it.section ? '<div class="msec">' + UI.esc(val(it.section)) + '</div>' : '<div class="msec gap"></div>';
         var cls = 'mi' + (i === cur.sel ? ' sel' : '') + (it.info ? ' info' : '') + (it.mono ? ' mono' : '') + (it.dis ? ' dis' : '')
             + (it.icon ? ' big' : '') + (it.danger ? ' danger' : '');
         if (it.input !== undefined) {

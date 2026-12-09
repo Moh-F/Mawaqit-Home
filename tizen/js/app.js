@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.8.1';
+    var VERSION = '1.9.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -273,6 +273,32 @@
         });
     }
 
+    // ---------------------------------------------------------------- adhkar after the prayer (text)
+    /** Should the adhkar after prayer idx be shown as text now? (marks it done for today) */
+    function afterAzkar(idx, at) {
+        if (!Store.get('azk_after_on') || idx < 0 || idx > 4 || !(Store.get('azk_after_mask') & (1 << idx))) return false;
+        var d = new Date(at || Date.now()), key = d.toDateString() + '-' + idx;
+        if (Store.get('azk_after_last') === key) return false;
+        Store.set('azk_after_last', key);
+        return true;
+    }
+
+    /** Without the iqama screen: the same moment (iqama + iq_pray) is worked out from the times. */
+    function checkAfterAzkar(now) {
+        var t = st.pd && st.pd.times;
+        if (!t || !Store.get('azk_after_on') || Player.busy() || Menu.isOpen() || document.hidden) return;
+        for (var k = 0; k < 5; k++) {
+            var at = C.atMinute(t[k], now);
+            if (k === 1 && new Date(now).getDay() === 5 && Store.get('iq_skip_fri')) continue;   // Jumuah: no iqama time
+            var end = C.prayerEnd(t, st.pd.iqama, k, at, Store.get('iq_src'), Store.get('iq_' + k), Store.get('iq_pray'));
+            if (!end || now < end || now > end + 3 * 60000) continue;
+            if (!afterAzkar(k, at)) continue;
+            Log.info('AZKAR', 'after ' + D.PRAYERS[k] + ' (text)');
+            Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true}, false);
+            return;
+        }
+    }
+
     // ---------------------------------------------------------------- adhan trigger
     function checkAdhan(now) {
         var t = st.pd && st.pd.times;
@@ -508,6 +534,17 @@
             act: function () { Menu.number(label, k, min, max, step, unit, back, after); }};
     }
     function sec(t) { return {section: t}; }
+    /** A TV volume level (the TV's own scale); 0 = zeroText (leave the volume). get/put read and write the value. */
+    function volRow(label, get, put, zeroText, back, sub) {
+        var now = function () { var v = TV.volume(); return v === null ? '' : 'صوت التلفاز الآن: ' + v + (TV.muted() ? ' (صامت)' : ''); };
+        return {label: label, sub: function () { return [sub, now()].filter(function (x) { return x; }).join('  •  '); },
+            value: function () { return get() > 0 ? String(get()) : zeroText; },
+            lr: function (d) { put(Math.max(0, Math.min(100, get() + d))); Menu.refresh(); },
+            act: function () { Store.set('_tmp', get()); Menu.number(label, '_tmp', 0, 100, 1, '', back, function (v) { put(v); }); }};
+    }
+    function volKey(label, k, zeroText, back, sub) {
+        return volRow(label, function () { return +Store.get(k) || 0; }, function (v) { Store.set(k, v); }, zeroText, back, sub);
+    }
     function go(icon, label, sub, fn) { return {icon: icon, label: label, sub: sub, go: true, act: fn}; }
 
     function showSettings() {
@@ -577,8 +614,8 @@
                 value: function () { var v = TV.volume(); return v === null ? 'غير متاح' : (TV.muted() ? 'صامت  ' : '') + v; },
                 lr: hasVol ? function (d) { var v = TV.volume(); if (v !== null) TV.setVolume(v + d); Menu.refresh(); } : undefined,
                 act: hasVol ? function () { TV.setMute(!TV.muted()); } : undefined},
-            num('حد أدنى لصوت التلفاز وقت الأذان', 'tv_min_vol', 0, 60, 1, '', back, null,
-                'يلغي الكتم ويرفع الصوت لهذا الحد ثم يعيده كما كان. 0 = لا تغيير'),
+            volKey('صوت التلفاز وقت الأذان', 'adhan_tv_vol', 'بدون تغيير', back, 'رقم من عدّاد صوت التلفاز، ويرجع كما كان بعد الأذان'),
+            volKey('صوت التلفاز لأذان الفجر', 'adhan_tv_vol_fajr', 'مثل بقية الصلوات', back),
             {label: 'تجربة الأذان الآن', sub: 'لسماع مستوى الصوت', act: function () { Menu.close(); Player.testAdhan(1); }}
         ];
         Menu.open('التلفاز والريموت', items, showSettings);
@@ -627,12 +664,27 @@
                     return n ? n + ' مختلف' : 'كلها نفس الأذان';
                 }, act: showAdhanPer}
         ];
-        items.push(num('مستوى صوت الأذان', 'adhan_vol', 5, 100, 5, '%', back, null, 'نسبة من صوت التلفاز الحالي'));
-        items.push(num('مستوى صوت أذان الفجر', 'adhan_vol_fajr', 10, 100, 5, '%', back, null, 'نسبة من مستوى صوت الأذان، أهدأ في الليل'));
+        items.push(volKey('صوت التلفاز وقت الأذان', 'adhan_tv_vol', 'بدون تغيير', back,
+            'رقم من عدّاد صوت التلفاز (مثلاً 11)، يُضبط قبل الأذان ويرجع كما كان بعده. 0 = بدون تغيير'));
+        items.push(volKey('صوت التلفاز لأذان الفجر', 'adhan_tv_vol_fajr', 'مثل بقية الصلوات', back, 'مثلاً 5 لأذان أهدأ في الليل'));
         items.push(sec('قبل الأذان'));
         items.push(num('رسالة «سيُرفع الآن الأذان» قبله بـ', 'adhan_pre_secs', 0, 10, 1, ' ث', back, null, '0 = بدون رسالة، والأذان يبدأ في ثانيته بالضبط'));
-        items.push(tog('شارة «العصر بعد 5 د»', 'pre_on', null, 'شارة صغيرة تعدّ الوقت الباقي للأذان'));
-        items.push(num('تظهر الشارة قبل الأذان بـ', 'pre_min', 1, 120, 1, ' د', back));
+        items.push(tog('نغمة تنبيه مع الرسالة', 'ann_snd', null, 'نغمتان هادئتان تنتهيان قبل الأذان (الرسالة 3 ث أو أكثر)'));
+        items.push(tog('فقاعة «الظهر بعد 05:00»', 'pre_on', null, 'دائرة تعدّ الوقت الباقي للأذان، فوق الشاشة الرئيسية'));
+        items.push(num('تظهر الفقاعة قبل الأذان بـ', 'pre_min', 1, 120, 1, ' د', back));
+        items.push({label: 'شكل الفقاعة', value: function () { return Store.get('pre_shape') === 'pill' ? 'مستطيلة' : 'دائرة'; },
+            act: function () { Store.set('pre_shape', Store.get('pre_shape') === 'pill' ? 'circle' : 'pill'); }});
+        items.push(num('حجم الفقاعة', 'pre_size', 50, 200, 10, '%', back));
+        items.push(tog('الثواني في الفقاعة', 'pre_secs', null, 'وإلا الدقائق فقط'));
+        items.push({label: 'موضع الفقاعة', go: true, value: function () {
+            var p = Store.get('pos_pre');
+            return (UI.POS.filter(function (x) { return x[0] === p; })[0] || [0, 'الافتراضي'])[1];
+        }, act: function () {
+            Menu.choice('موضع الفقاعة', ['الافتراضي'].concat(UI.POS.map(function (p) { return p[1]; })),
+                Math.max(0, UI.POS.map(function (p) { return p[0]; }).indexOf(Store.get('pos_pre')) + 1), function (i) {
+                    Store.set('pos_pre', i ? UI.POS[i - 1][0] : ''); UI.placeAll(); back();
+                }, back);
+        }});
         items.push(sec('دعاء ما بعد الأذان'));
         items.push(tog('عرض نص الدعاء على الشاشة', 'adhan_dua_show'));
         items.push(soundRow('صوت الدعاء', 'adhan_dua_url', '', back, 'dua'));
@@ -711,7 +763,10 @@
         items.push(sec('بعد الإقامة'));
         items.push(num('مدّة عرض «أُقيمت الصلاة»', 'iq_pray', 1, 60, 1, ' د', back, null, 'ثم تعود الشاشة الرئيسية'));
         items.push(tog('بدون عدّاد يوم الجمعة', 'iq_skip_fri', null, 'لأن الخطبة بين الأذان والإقامة'));
-        items.push(tog('الأذكار بعد الصلاة تلقائياً', 'iq_azk'));
+        items.push(tog('الأذكار بعد الصلاة كتابةً على الشاشة', 'azk_after_on', null, 'بعد الإقامة وانتهاء الصلاة (مدّة العرض بالأعلى)، حتى بدون عدّاد الإقامة'));
+        items.push({label: 'صلوات الأذكار المكتوبة', go: true, value: function () { return maskNames(Store.get('azk_after_mask')); },
+            act: function () { pickMask('صلوات الأذكار المكتوبة', 'azk_after_mask', back); }});
+        items.push(tog('الأذكار بعد الصلاة بالصوت', 'iq_azk', null, 'بعد عدّاد الإقامة، بدل الكتابة فقط'));
         Menu.open('وضع الإقامة', items, showSettings);
     }
 
@@ -734,6 +789,7 @@
             sec('استمع الآن'),
             {label: 'استمع الآن: أذكار الصباح والمساء', act: function () { Menu.close(); Player.azkar({z: 'ms', zt: 'أذكار الصباح والمساء'}, true); }},
             {label: 'استمع الآن: الأذكار بعد الصلاة', act: function () { Menu.close(); Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة'}, true); }},
+            {label: 'اعرض الآن: الأذكار بعد الصلاة كتابةً', act: function () { Menu.close(); Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true}, true); }},
             {label: 'استمع الآن: أذكار النوم', act: function () { Menu.close(); Player.azkar({z: 'sleep', zt: 'أذكار النوم'}, true); }}
         ], showSettings);
     }
@@ -781,19 +837,21 @@
             {label: 'استمع الآن', sub: 'اختر سورة وتبدأ التلاوة', go: true, act: quranNow},
             {label: 'القارئ الافتراضي', go: true, value: function () { return reciterName(Store.get('q_reciter')); },
                 act: function () { pickReciter(Store.get('q_reciter'), function (k) { Store.set('q_reciter', k); back(); }, back); }},
-            num('حجم خط الآيات', 'q_size', 50, 160, 5, '%', back),
+            num('حجم خط الآيات (الأقصى)', 'q_size', 50, 160, 5, '%', back, null, 'الآية تُعرض كاملة دائماً، ويصغر الخط للآيات الطويلة فقط'),
+            num('تعتيم الشاشة الرئيسية خلف القراءة', 'q_bg', 40, 100, 5, '%', back, null, '100% = خلفية سوداء بالكامل'),
+            tog('سطر «OK: إيقاف مؤقت • رجوع: إنهاء»', 'q_hint'),
             tog('تلاوة متصلة بلا سكوت بين الآيات', 'q_wa', null, 'كل آية تبدأ بالضبط حيث تنتهي السابقة. أوقفه إذا ظهرت مشكلة في الصوت'),
             num('وصل الآيات', 'q_join', 0, 800, 50, ' ملّي ث', back, null,
                 'يحذف السكوت في آخر كل آية لتُسمع التلاوة متصلة. 0 = بدون حذف، زِده إذا بقي فاصل وأنقصه إذا انقطع آخر الآية'),
             sec('القراءات المجدولة'),
             tog('تشغيل القراءات المجدولة', 'quran_on', scheduleAlarms, 'سور تُقرأ وحدها في أوقات تختارها'),
             {label: '+ إضافة قراءة مجدولة', act: function () {
-                editItem({id: Date.now(), s: 18, a: 0, b: 0, r: '', t: 'pre', p: 1, h: 30, d: 32, on: true}, true);
+                editItem({id: Date.now(), s: 18, a: 0, b: 0, r: '', t: 'pre', p: 1, h: 30, d: 32, on: true, v: 0}, true);
             }}
         ];
         (Store.get('quran_items') || []).forEach(function (o) {
             items.push({label: (o.on === false ? '⏸ ' : '') + 'سورة ' + D.SURAHS[o.s - 1] + (o.a || o.b ? ' (' + (o.a || 1) + '–' + (o.b || 'النهاية') + ')' : ''),
-                sub: whenLabel(o) + '  •  ' + daysLabel(o.d) + (o.r ? '  •  ' + reciterName(o.r) : ''), go: true, act: function () { editItem(JSON.parse(JSON.stringify(o)), false); }});
+                sub: whenLabel(o) + '  •  ' + daysLabel(o.d) + (o.r ? '  •  ' + reciterName(o.r) : '') + (o.v > 0 ? '  •  صوت ' + o.v : ''), go: true, act: function () { editItem(JSON.parse(JSON.stringify(o)), false); }});
         });
         Menu.open('القرآن الكريم', items, showSettings);
     }
@@ -820,6 +878,8 @@
             ints('من الآية', 'a', 0, 286),
             ints('إلى الآية', 'b', 0, 286),
             {label: 'القارئ', go: true, value: function () { return o.r ? reciterName(o.r) : 'الافتراضي'; }, act: function () { pickReciter(o.r, function (k) { o.r = k; back(); }, back); }},
+            volRow('صوت التلفاز أثناء القراءة', function () { return +o.v || 0; }, function (v) { o.v = v; }, 'بدون تغيير', back,
+                'رقم من عدّاد صوت التلفاز (منخفض ليلاً، أعلى نهاراً)، ويرجع كما كان بعد القراءة'),
             sec('متى'),
             {label: 'نوع التوقيت', go: true, value: function () { return TYPES[typeIdx()][1]; }, act: function () {
                 Menu.choice('نوع التوقيت', TYPES.map(function (x) { return x[1]; }), typeIdx(), function (i) {
@@ -853,7 +913,7 @@
             }},
             {label: 'مفعّلة', sw: function () { return o.on !== false; }, act: function () { o.on = o.on === false; }},
             sec(''),
-            {label: 'حفظ', sub: function () { return 'سورة ' + D.SURAHS[o.s - 1] + '  •  ' + whenLabel(o) + '  •  ' + daysLabel(o.d); },
+            {label: 'حفظ', sub: function () { return 'سورة ' + D.SURAHS[o.s - 1] + '  •  ' + whenLabel(o) + '  •  ' + daysLabel(o.d) + (o.v > 0 ? '  •  صوت ' + o.v : ''); },
                 act: function () { delete o.hFix; saveItem(o); UI.bubble('تم حفظ القراءة: ' + whenLabel(o), 3000); showQuran(); }},
             {label: 'تجربة الآن', act: function () { Menu.close(); Player.quran(o, true); }}
         ];
@@ -1320,6 +1380,7 @@
         checkAdhan(now);
         checkAlarmTest(now);
         checkItems(now);
+        checkAfterAzkar(now);
         occRemind(now);
         saverTick(now);
         if (now - lastShift > 60000) { lastShift = now; pixelShift(); }
@@ -1356,6 +1417,7 @@
         ramadan: function () { return MHCore.ramadanNow(Store.get('ram_mode'), st.pd && st.pd.times, App.hijriAdj()); },
         imsakMin: function () { return st.pd && st.pd.imsakMin ? st.pd.imsakMin : Store.get('ram_imsak'); },
         quranText: quranText,
+        afterAzkar: afterAzkar,
         azkarSet: azkarSet,
         onMenu: function (open) { if (open) { hideStrip(); applyStage(0); } },
         click: function () {
@@ -1400,6 +1462,10 @@
         document.addEventListener('keydown', onKey);
         document.addEventListener('keyup', onKeyUp);
         if (!Store.get('mig_11')) { Store.set('mig_11', true); Store.set('bg_mode', 'own'); }   // mawaqit.net refuses the frame
+        if (!Store.get('mig_19')) {                     // 1.9.0: "minimum TV volume for the adhan" -> the adhan TV volume level
+            Store.set('mig_19', true);
+            if (Store.get('tv_min_vol') > 0 && !(Store.get('adhan_tv_vol') > 0)) Store.set('adhan_tv_vol', Store.get('tv_min_vol'));
+        }
         UI.placeAll();
         Log.info('APP', 'start v' + VERSION + ' on ' + (TV.tizen ? 'Tizen' : 'browser'));
         var cc = Store.cacheGet('conf');

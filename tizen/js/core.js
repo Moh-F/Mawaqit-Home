@@ -379,6 +379,56 @@
         return r;
     }
 
+    /** Letters of an ayah without its diacritics (the reading time follows them, as on Android). */
+    function letters(text) {
+        return String(text || '').replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED\s]/g, '').length || 1;
+    }
+
+    /**
+     * Reading time (seconds): lens[i] = known length of item i, lets[i] = its letters. Unknown items are estimated
+     * from the seconds per letter of the known ones. {total, done, exact}: done = time read up to item i at pos.
+     */
+    function readEst(lens, lets, i, pos) {
+        var kl = 0, ks = 0, n = lets.length, k;
+        for (k = 0; k < n; k++) if (lens[k] > 0) { ks += lens[k]; kl += lets[k]; }
+        var rate = kl ? ks / kl : 0.08, total = 0, done = 0, exact = true;
+        for (k = 0; k < n; k++) {
+            var l = lens[k] > 0 ? lens[k] : (exact = false, lets[k] * rate);
+            total += l;
+            if (k < i) done += l;
+        }
+        done += Math.max(0, pos || 0);
+        return {total: total, done: Math.min(done, total), exact: exact};
+    }
+
+    /** "01:02:03" over an hour, else "02:03". */
+    function hms(sec) {
+        sec = Math.max(0, Math.round(sec));
+        var h = Math.floor(sec / 3600);
+        return (h ? pad2(h) + ':' : '') + pad2(Math.floor(sec / 60) % 60) + ':' + pad2(sec % 60);
+    }
+
+    /** Seconds a dhikr stays on screen when it is shown as text only (no sound): by its length, 8 to 45 s. */
+    function textSecs(text) {
+        var w = String(text || '').split(/\s+/).filter(function (x) { return x; }).length;
+        return Math.max(8, Math.min(45, Math.round(4 + w * 0.7)));
+    }
+
+    /**
+     * When the prayer after adhan idx is over (ms): the iqama (from the mosque, else iqMin minutes after the adhan)
+     * plus prayMin minutes. 0 when there is no iqama time.
+     */
+    function prayerEnd(times, iqama, idx, at, src, iqMin, prayMin) {
+        if (!times || idx < 0 || idx > 4) return 0;
+        var iq = 0;
+        if (src === 'mosque' && iqama && iqama[idx] >= 0) {
+            iq = atMinute(iqama[idx], at);
+            if (iq < at) iq = 0;
+        }
+        if (!iq) { if (!(iqMin > 0)) return 0; iq = at + iqMin * 60000; }
+        return iq + Math.max(1, prayMin || 0) * 60000;
+    }
+
     var api = {
         phaseTheme: phaseTheme, THEME_SKY: THEME_SKY, ramadanNow: ramadanNow, ramadanTimes: ramadanTimes,
         skyPhase: skyPhase, prayerSpan: prayerSpan,
@@ -387,7 +437,7 @@
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
         mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,
-        weatherKind: weatherKind
+        weatherKind: weatherKind, letters: letters, readEst: readEst, hms: hms, textSecs: textSecs, prayerEnd: prayerEnd
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.MHCore = api;

@@ -1,5 +1,23 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.0
+- Quran screen redesigned like the Android player: surah name on top, then reciter • Meccan/Medinan • number of ayahs (• from–to). The ayah being read is shown whole, wrapped over as many lines as it needs and as large as fits (it used to stay on one line and run off the screen), with its number ﴿٤﴾ in the text. Under it: "Ayah 4 of 200 • elapsed • left • surah time" (estimated from the letters of the ayahs not heard yet), a thin progress line, and "OK: pause / resume • Back: end the reading". No time per ayah any more. The home screen stays behind, darkened (new setting, default 88%).
+- Pre-prayer bubble like the Android one: a round "Dhuhr / in / 04:59" badge in the last minutes before each adhan, now also over the prayer board (it was hidden there). Shape (circle / pill), size, seconds and position in the adhan settings. It is no longer hidden when the idle screen hides the cards.
+- Adhan volume is now a real TV volume level (the number on the TV's own volume bar) instead of a percentage of the current volume: e.g. 11 for the prayers and 5 for Fajr. The TV is unmuted and set to that level with the "about to be called" banner, and put back as it was after the adhan (unless the volume was changed meanwhile). The old "minimum TV volume" is carried over.
+- Each scheduled Quran reading has its own TV volume level (low at night, higher at noon), restored after the reading.
+- The "about to be called" banner now has a soft two-tone chime (can be turned off); it ends before the adhan starts.
+- The adhkar after the prayer are shown as text on the screen once the prayer is over (iqama + "show «prayer started» for"), one after the other, timed by their length; OK pauses, arrows go back/forward, Back ends. Works with or without the iqama countdown; per prayer.
+- Numbers that tick inside Arabic text (ticker on the board, countdown card, iqama line, Quran line) are fixed-width left-to-right islands: they no longer jitter or swap digits.
+- Fix: the scheduled-reading editor showed a row called "undefined".
+- شاشة القرآن بتصميم جديد مثل نسخة الجوال: اسم السورة، ثم القارئ • مكية/مدنية • عدد الآيات. الآية المقروءة تظهر كاملة وتلتف على عدة أسطر بأكبر خط يتسع (كانت تبقى سطراً واحداً وتُقص)، ورقمها ﴿٤﴾ داخل النص. تحتها: «الآية 4 من 200 • مضى • بقي • زمن السورة» وخط تقدّم رفيع، ثم «OK: إيقاف مؤقت / متابعة • رجوع: إنهاء القراءة». لا وقت لكل آية. الخلفية الشاشة الرئيسية معتّمة (إعداد جديد، افتراضياً 88%).
+- فقاعة ما قبل الصلاة مثل نسخة الجوال: دائرة «الظهر / بعد / 04:59» في آخر الدقائق قبل الأذان، وصارت تظهر فوق لوحة الأوقات أيضاً. الشكل والحجم والثواني والموضع في إعدادات الأذان.
+- صوت الأذان صار رقماً حقيقياً من عدّاد صوت التلفاز بدل النسبة: مثلاً 11 للصلوات و5 للفجر. يُلغى الكتم ويُضبط الرقم مع رسالة «سيُرفع الأذان»، ويرجع الصوت كما كان بعد الأذان.
+- لكل قراءة قرآن مجدولة رقم صوت خاص بها (منخفض ليلاً، أعلى ظهراً)، ويرجع الصوت بعدها.
+- رسالة «سيُرفع الآن الأذان» صار معها نغمة تنبيه هادئة تنتهي قبل الأذان (يمكن إيقافها).
+- أذكار ما بعد الصلاة تُعرض كتابةً بعد الإقامة وانتهاء الصلاة، ذكراً بعد ذكر حسب طوله، مع أو بدون عدّاد الإقامة.
+- الأرقام المتحركة داخل النص العربي (الشريط، بطاقة العدّادات، الإقامة، سطر القرآن) صارت بعرض ثابت ولا تهتز.
+- إصلاح: سطر «undefined» في محرر القراءة المجدولة.
+
 ## 1.8.1
 - App icon wide (16:9, 490×276): the 2017 TV stretches the one app icon to a wide tile in the home bar, so the mosque now looks right there (in the apps list it looks a little narrow).
 - أيقونة التطبيق عريضة (16:9): تلفاز 2017 يمطّ الأيقونة الواحدة إلى مربع عريض في شريط التطبيقات، فصار المسجد سليماً هناك (وفي قائمة التطبيقات يبدو أضيق قليلاً).

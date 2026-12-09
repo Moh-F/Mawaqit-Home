@@ -21,13 +21,14 @@
         <div id="weather" class="card w-tr"></div>
         <div id="cd" class="card w-ml"></div>
         <div id="moon" class="card w-bl"><canvas id="moonCv" width="220" height="220"></canvas><div id="moonTxt"></div></div>
-        <div id="pre" class="w-br hidden"></div>
     </div>
 
     <div id="strip" class="hidden fx"><div id="tiles"></div><div id="stripHint"></div></div>
 
     <div id="dim" class="layer"></div>
     <div id="night" class="layer"></div>
+    <!-- outside #widgets: stays visible when the idle screen hides the cards -->
+    <div id="pre" class="w-br hidden fx"></div>
 
     <div id="ann" class="panel center hidden fx"></div>
     <div id="dua" class="panel center hidden fx"></div>
@@ -35,9 +36,11 @@
     <div id="player" class="hidden fx">
         <div id="plTitle"></div>
         <div id="plMeta"></div>
-        <div id="plText"></div>
-        <div id="plTimes"><span id="plT0" class="num"></span><div id="plBar"><div id="plFill"></div><div id="plKnob"><span id="plKT" class="num"></span></div></div><span id="plT1" class="num"></span></div>
+        <div id="plLine"></div>
+        <div id="plMid"><div id="plText"></div></div>
+        <div id="plBar"><div id="plFill"></div></div>
         <div id="plInfo"></div>
+        <div id="plHint"></div>
     </div>
 
     <div id="menu" class="hidden fx">

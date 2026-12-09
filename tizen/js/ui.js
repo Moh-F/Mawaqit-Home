@@ -22,6 +22,20 @@
         el.innerHTML = num(str);
     }
 
+    /**
+     * Arabic text with numbers in it ("05 ساعة  12 دقيقة"): every number becomes a left-to-right island of fixed-width
+     * digits, so the digits neither jump while they tick nor swap places in the right-to-left line. "|" = spaced dot.
+     */
+    function numRuns(str) {
+        return esc(str).replace(/[0-9\u0660-\u0669]+(?::[0-9\u0660-\u0669]+)*/g, function (r) { return '<span class="num">' + num(r) + '</span>'; })
+            .replace(/\|/g, '<i class="sp">•</i>');
+    }
+    function setRuns(el, str) {
+        if (el._n === str) return;
+        el._n = str;
+        el.innerHTML = numRuns(str);
+    }
+
     /** Show / hide. With smooth transitions on, an element with class "fx" fades out before it is hidden. */
     function show(el, on) {
         clearTimeout(el._fx);
@@ -81,7 +95,7 @@
 
     // ---------------------------------------------------------------- widgets
     var UI = {
-        $: $, esc: esc, num: num, setNum: setNum, show: show, prayerName: prayerName, hijriText: hijriText,
+        $: $, esc: esc, num: num, setNum: setNum, numRuns: numRuns, setRuns: setRuns, show: show, prayerName: prayerName, hijriText: hijriText,
 
         clock: function () {
             var el = $('clock');
@@ -157,7 +171,7 @@
             if (!rows.length) { el.classList.add('off'); return; }
             el.classList.remove('off');
             el.innerHTML = rows.map(function (x) {
-                return '<div class="r"><div class="l">' + esc(x[0]) + '</div><div class="v">' + num(x[1]) + '</div></div>';
+                return '<div class="r"><div class="l">' + esc(x[0]) + '</div><div class="v">' + numRuns(x[1]) + '</div></div>';
             }).join('');
         },
 
@@ -231,9 +245,21 @@
             var rem = u ? u.at - Date.now() : 0;
             var lead = Store.get('adhan_pre_secs') * 1000;
             if (!u || rem <= lead || rem > Store.get('pre_min') * 60000) { show(el, false); return; }
-            show(el, true);
             var tm = Store.get('pre_secs') ? C.mmss(rem) : Math.ceil(rem / 60000) + ' د';
-            el.innerHTML = '<span class="n">' + esc(prayerName(u.idx, u.at)) + '</span><span class="a">بعد</span><span class="t num">' + num(tm) + '</span>';
+            var circ = Store.get('pre_shape') !== 'pill', k = (circ ? 'c' : 'p') + Store.get('pre_size');
+            if (el._k !== k) {                                  // shape / size changed: rebuild
+                el._k = k;
+                var d = Math.round(230 * Math.max(50, Math.min(250, Store.get('pre_size'))) / 100);
+                el.className = el.className.replace(/\b(circle|pill)\b/g, '').replace(/\s+$/, '') + (circ ? ' circle' : ' pill');
+                el.style.width = el.style.height = circ ? d + 'px' : '';
+                el.style.fontSize = circ ? Math.round(d * 0.2) + 'px' : Math.round(38 * d / 230) + 'px';
+                el.innerHTML = '<span class="n"></span><span class="a">بعد</span><span class="t num"></span>';
+                el._n = el._t = null;
+            }
+            var nm = prayerName(u.idx, u.at);
+            if (el._n !== nm) { el._n = nm; el.children[0].textContent = nm; }
+            setNum(el.children[2], tm);
+            show(el, true);
         },
 
         // ---------------------------------------------------------------- the prayer board (main screen)
@@ -451,12 +477,12 @@
                 el.className = 'b-ticker';
                 setTimeout(function () {
                     var r = UI.cdRows(t)[B.rowIdx] || rows[0];
-                    el.innerHTML = '<b>' + esc(r[0]) + '</b>  ' + esc(r[1].replace('\n', '  '));
+                    el.innerHTML = '<b>' + esc(r[0]) + '</b>  ' + numRuns(r[1].replace('\n', '  '));
                     el.className = 'b-ticker on';
                 }, 450);
             } else if (B.rowIdx !== undefined && $('bTick').className === 'b-ticker on') {
                 var rr = UI.cdRows(t)[B.rowIdx];
-                if (rr) $('bTick').innerHTML = '<b>' + esc(rr[0]) + '</b>  ' + esc(rr[1].replace('\n', '  '));
+                if (rr) { var tx = '<b>' + esc(rr[0]) + '</b>  ' + numRuns(rr[1].replace('\n', '  ')); if ($('bTick')._h !== tx) { $('bTick')._h = tx; $('bTick').innerHTML = tx; } }
             }
         },
 
@@ -480,7 +506,7 @@
         POS: [['w-tl', 'أعلى اليسار'], ['w-tr', 'أعلى اليمين'], ['w-ml', 'وسط اليسار'], ['w-mr', 'وسط اليمين'],
             ['w-bl', 'أسفل اليسار'], ['w-br', 'أسفل اليمين'], ['w-tc', 'أعلى الوسط'], ['w-bc', 'أسفل الوسط']],
         placeAll: function () {
-            var def = {clock: 'w-tl', weather: 'w-tr', cd: 'w-ml', moon: 'w-bl', pre: 'w-br'};
+            var def = {clock: 'w-tl', weather: 'w-tr', cd: 'w-ml', moon: 'w-bl', pre: Store.get('bg_mode') !== 'live' ? 'w-mr' : 'w-br'};
             Object.keys(def).forEach(function (id) {
                 var el = $(id), want = Store.get('pos_' + id) || def[id];
                 UI.POS.forEach(function (p) { el.classList.remove(p[0]); });
