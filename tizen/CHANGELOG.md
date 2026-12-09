@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.4
+- Adhkar after the prayer: Ikhlas, Falaq, Nas and Ayat al-Kursi show their ayah numbers again, in gold, with the Quran's digits ﴿١﴾ ﴿٢﴾ ﴿٣﴾ (the empty ۝ marks are gone).
+- أذكار ما بعد الصلاة: الإخلاص والفلق والناس وآية الكرسي رجعت فيها أرقام الآيات بالذهبي وبأرقام القرآن ﴿١﴾ ﴿٢﴾ ﴿٣﴾.
+
 ## 1.9.3
 - The apps / actions strip (arrow key on the home screen) is now a column on the right instead of a row at the bottom that covered the prayer times; the home screen shrinks a little to its left. Up/Down move, OK opens, Back or Left closes. Setting "apps strip as a column on the right" (on by default; off = the old bottom row).
 - شريط التطبيقات (السهم من الشاشة الرئيسية) صار عموداً طولياً على اليمين بدل الصف السفلي الذي كان يغطي أوقات الصلاة، والشاشة الرئيسية تصغر قليلاً لليسار. أعلى/أسفل للتنقل، OK للفتح، رجوع أو يسار للإغلاق. إعداد جديد في «الشكل».

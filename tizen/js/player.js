@@ -140,7 +140,10 @@
 
     function paintWords(el, ws, cur, tail) {
         var h = '';
-        for (var i = 0; i < ws.length; i++) h += '<span class="w' + (i < cur ? ' done' : i === cur ? ' cur' : '') + '">' + UI.esc(ws[i]) + '</span> ';
+        for (var i = 0; i < ws.length; i++) {
+            h += '<span class="w' + (/^\uFD3F[\u0660-\u0669]+\uFD3E$/.test(ws[i]) ? ' an' : '')     // ﴿٣﴾ inside a dhikr text: gold like the Quran's
+                + (i < cur ? ' done' : i === cur ? ' cur' : '') + '">' + UI.esc(ws[i]) + '</span> ';
+        }
         el.innerHTML = h + (tail || '');
     }
 

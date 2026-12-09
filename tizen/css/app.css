@@ -232,6 +232,7 @@ body.anim.sside #strip { -webkit-animation: menuIn .25s ease-out; animation: men
 #plText .w.done { color: #fff; } #plText .w.cur { color: #F4C95D; }
 #plText .an { color: #F4C95D; font-size: .8em; white-space: nowrap; }
 #plText.plain .w { color: #fff; }
+#plText .w.an, #plText.plain .w.an { color: #F4C95D; font-size: .8em; white-space: nowrap; }
 /* dhikr shown as text: how many times, and when / source */
 #plExtra { text-align: center; margin-top: 6px; }
 #plExtra:empty, #plExtra.off { display: none; }
