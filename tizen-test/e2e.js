@@ -379,6 +379,15 @@ server.listen(0, async function () {
     var ct2 = await page.evaluate(function () { return document.getElementById('plCtrN').textContent; });
     check(ct.on && ct.n === '33' && +ct2 < 33 && +ct2 >= 30, 'dhikr counter counts down 33, 32, ... (' + JSON.stringify(ct) + ' -> ' + ct2 + ')');
     await shot('10d-azkar-counter');
+    var an = await page.evaluate(function () {
+        var q = Player.q, i = -1;
+        q.items.forEach(function (x, k) { if (i < 0 && /الفلق/.test(x.w)) i = k; });
+        q.i = i; Player.qPlay();
+        return Array.prototype.map.call(document.querySelectorAll('#plText .an'), function (e) { return e.textContent; }).join(' ');
+    });
+    check(an === '﴿١﴾ ﴿٢﴾ ﴿٣﴾ ﴿٤﴾ ﴿٥﴾', 'Falaq in the adhkar has its ayah numbers ١..٥ (' + an + ')');
+    await page.waitForTimeout(500);
+    await shot('10e-azkar-falaq');
     var qs = await page.evaluate(function () {
         var r = {};
         Player.azkar({z: 'after', text: true, p: 0}, true);
