@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.1';
+    var VERSION = '1.9.2';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -766,6 +766,7 @@
         items.push(tog('الأذكار بعد الصلاة كتابةً على الشاشة', 'azk_after_on', null, 'بعد الإقامة وانتهاء الصلاة (مدّة العرض بالأعلى)، حتى بدون عدّاد الإقامة'));
         items.push({label: 'صلوات الأذكار المكتوبة', go: true, value: function () { return maskNames(Store.get('azk_after_mask')); },
             act: function () { pickMask('صلوات الأذكار المكتوبة', 'azk_after_mask', back); }});
+        items.push(tog('الإخلاص والمعوّذتان 3 مرات بعد كل صلاة', 'azk_after_qul3', null, 'عند الإيقاف: 3 مرات بعد الفجر والمغرب، ومرة بعد غيرهما'));
         items.push(tog('الأذكار بعد الصلاة بالصوت', 'iq_azk', null, 'بعد عدّاد الإقامة، بدل الكتابة فقط'));
         Menu.open('وضع الإقامة', items, showSettings);
     }
@@ -1031,7 +1032,9 @@
             pickFont('خط الأسماء والنصوص', 'font_names', UI.FONTS_N),
             pickFont('خط الأرقام والساعة', 'font_digits', UI.FONTS_D),
             sec('الحركة'),
-            tog('انتقالات ناعمة بين الشاشات', 'anim_on', UI.look, 'ظهور واختفاء تدريجي للقوائم والأذان والقرآن')
+            tog('انتقالات ناعمة بين الشاشات', 'anim_on', UI.look, 'ظهور واختفاء تدريجي للقوائم والأذان والقرآن'),
+            sec('قائمة الإعدادات'),
+            tog('قائمة طولية على اليمين', 'menu_side', function () { Menu.side(); }, 'الشاشة الرئيسية تصغر لليسار فلا تغطي القائمة أوقات الصلاة')
         ], showSettings);
     }
 

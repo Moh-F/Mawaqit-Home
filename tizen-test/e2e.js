@@ -82,7 +82,13 @@ server.listen(0, async function () {
     await shot('02-strip');
     await key(403);                                             // red: settings
     check(await page.evaluate(function () { return Menu.isOpen(); }), 'settings open with the red key');
+    await page.waitForTimeout(400);
     await shot('03-settings');
+    var sd = await page.evaluate(function () {
+        var m = document.getElementById('menu').getBoundingClientRect(), b = getComputedStyle(document.getElementById('bg'));
+        return {cls: document.body.className, w: Math.round(m.width), right: Math.round(window.innerWidth - m.right), tr: b.transform || b.webkitTransform};
+    });
+    check(/mside/.test(sd.cls) && /mopen/.test(sd.cls) && sd.w <= 700 && /matrix\(0\.66/.test(sd.tr), 'settings: tall column on the right, home screen shrinks to its left (' + JSON.stringify(sd) + ')');
     await key(13);                                              // adhan settings
     await shot('04-adhan-settings');
     // a grey line too long for its row scrolls on the selected row
@@ -337,7 +343,7 @@ server.listen(0, async function () {
     await page.evaluate(function () { Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true, p: 1}, true); });
     await page.waitForTimeout(1500);
     var az = await page.evaluate(function () { return {n: Player.q.items.length, c: document.getElementById('plCount').textContent, w: document.getElementById('plNote').textContent}; });
-    check(az.n === 13 && /يُكرَّر ٣ مرات/.test(az.c) && /مسلم/.test(az.w), 'after-prayer adhkar: one per page with times and source, Fajr/Maghrib-only ones left out at Dhuhr (' + JSON.stringify(az) + ')');
+    check(az.n === 13 && /يُكرَّر 3 مرات/.test(az.c) && /مسلم/.test(az.w), 'after-prayer adhkar: one per page with times and source, Fajr/Maghrib-only ones left out at Dhuhr (' + JSON.stringify(az) + ')');
     var tx = await page.evaluate(function () {
         return {m: Player.mode, src: document.getElementById('aMain').getAttribute('src') || '', plain: document.getElementById('plText').className,
             fill: parseFloat(document.getElementById('plFill').style.width), info: document.getElementById('plInfo').textContent};
@@ -352,6 +358,30 @@ server.listen(0, async function () {
     check(await page.evaluate(function () { return Player.q.i === 1; }), 'text adhkar: next with the arrow');
     await page.waitForTimeout(600);
     await shot('10c-azkar-text-2');
+    // counter on a dhikr said many times: 33, 32, ... (Western digits)
+    var ct = await page.evaluate(function () {
+        var q = Player.q, i = -1;
+        q.items.forEach(function (x, k) { if (i < 0 && x.c === 33) i = k; });
+        q.i = i; Player.qPlay();
+        return {i: i, n: document.getElementById('plCtrN').textContent, on: document.getElementById('plCtr').className !== 'off', secs: q.items[i].secs};
+    });
+    await page.waitForTimeout(3500);
+    var ct2 = await page.evaluate(function () { return document.getElementById('plCtrN').textContent; });
+    check(ct.on && ct.n === '33' && +ct2 < 33 && +ct2 >= 30, 'dhikr counter counts down 33, 32, ... (' + JSON.stringify(ct) + ' -> ' + ct2 + ')');
+    await shot('10d-azkar-counter');
+    var qs = await page.evaluate(function () {
+        var r = {};
+        Player.azkar({z: 'after', text: true, p: 0}, true);
+        r.fajr = Player.q.items.length; r.fq = Player.q.items.filter(function (x) { return /الفلق/.test(x.w); })[0].c;
+        Store.set('azk_after_qul3', false);
+        Player.azkar({z: 'after', text: true, p: 1}, true);
+        r.dq = Player.q.items.filter(function (x) { return /الفلق/.test(x.w); })[0].c;
+        Store.set('azk_after_qul3', true);
+        Player.azkar({z: 'after', text: true, p: 1}, true);
+        r.dq3 = Player.q.items.filter(function (x) { return /الفلق/.test(x.w); })[0].c;
+        return r;
+    });
+    check(qs.fajr === 16 && qs.fq === 3 && qs.dq === 1 && qs.dq3 === 3, 'Fajr adhkar (16) and the Quls 3 times (' + JSON.stringify(qs) + ')');
     await key(10009);
 
     // TV volume: a level of the TV's own scale for the adhan (Fajr apart) and per scheduled reading, then back as it was

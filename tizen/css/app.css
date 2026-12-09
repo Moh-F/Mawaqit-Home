@@ -218,6 +218,15 @@ body.devname .w-tc { top: 70px; }
 #plExtra:empty, #plExtra.off { display: none; }
 #plCount { display: inline-block; font-size: 34px; font-weight: 700; color: #1b1405; background: #F4C95D; border-radius: 30px; padding: 4px 30px; margin: 0 12px; }
 #plCount:empty { display: none; }
+#plCtr { display: inline-block; vertical-align: middle; width: 128px; height: 128px; border-radius: 50%; border: 5px solid #F4C95D; margin: 0 18px;
+    background: rgba(244, 201, 93, .10); text-align: center; box-sizing: border-box; padding-top: 14px; }
+#plCtr.off { display: none; }
+#plCtrN { display: block; font-size: 60px; font-weight: 700; line-height: 1.05; color: #fff; direction: ltr; }
+#plCtrL { display: block; font-size: 18px; color: #F4C95D; }
+#plCtr.tick { -webkit-animation: ctrTick .35s ease-out; animation: ctrTick .35s ease-out; }
+@-webkit-keyframes ctrTick { from { -webkit-transform: scale(1.12); } to { -webkit-transform: none; } }
+@keyframes ctrTick { from { transform: scale(1.12); } to { transform: none; } }
+#plCount, #plNote { vertical-align: middle; }
 #plNote { display: inline-block; font-size: 26px; color: rgba(255, 255, 255, .75); margin: 0 12px; }
 /* bar: time left at its start (right), time reached on the marker, time elapsed at its end */
 #plTimes { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
@@ -293,6 +302,23 @@ i.sp { font-style: normal; display: inline-block; width: 46px; text-align: cente
 #menuHint .hk { display: inline-block; margin-left: 26px; white-space: nowrap; }
 #menuHint .hk b { display: inline-block; min-width: 36px; padding: 0 10px; margin-left: 8px; border-radius: 8px; text-align: center;
     background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; line-height: 32px; }
+
+/* menu_side: a tall column on the right; the home screen (board, widgets) shrinks into the space on its left */
+body.mside #menu { width: 640px; top: 0; bottom: 0; right: 0; border-radius: 0; border-width: 0 1px 0 0;
+    box-shadow: -24px 0 70px rgba(0, 0, 0, .6); }
+body.mside #menuHead { padding: 28px 34px 16px; }
+body.mside #menuList { padding: 12px 18px 18px 26px; }
+body.mside #menuHint { padding: 12px 26px 14px; font-size: 18px; }
+body.mside #menuHint .hk { margin-left: 16px; }
+body.mside .mi { font-size: 26px; padding: 10px 16px; min-height: 70px; }
+body.mside .mi .mic { width: 48px; height: 48px; margin-left: 14px; }
+body.mside .mi .ms { font-size: 19px; }
+body.mside .mi .v { font-size: 24px; max-width: 230px; margin-right: 12px; }
+body.mside .msec { padding-left: 16px; padding-right: 16px; }
+#bg, #widgets { -webkit-transition: -webkit-transform .25s ease-out; transition: transform .25s ease-out; }
+body.mside.mopen #bg, body.mside.mopen #widgets { -webkit-transform-origin: 0 50%; transform-origin: 0 50%;
+    -webkit-transform: scale(.666) !important; transform: scale(.666) !important; }
+body.mside.mopen #pre, body.mside.mopen #strip { visibility: hidden; }
 
 #qr { position: absolute; z-index: 85; left: 150px; top: 50%; margin-top: -330px; width: 600px; padding: 34px 0 26px;
     background: #fff; border-radius: 34px; text-align: center; box-shadow: 0 30px 90px rgba(0, 0, 0, .75); }

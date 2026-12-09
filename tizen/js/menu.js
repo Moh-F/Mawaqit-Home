@@ -169,6 +169,7 @@
             else if (cur.title !== t) trail = trail.concat([cur.title]); // one level deeper
             cur = {title: t, items: items, back: back || Menu.close, sel: firstSelectable(items, sel), hint: hintText};
             UI.show(box, true);
+            Menu.side();
             list.scrollTop = 0;
             render();
             App.onMenu(true);
@@ -176,11 +177,19 @@
 
         refresh: function () { render(); },
 
+        /** Tall column on the right (menu_side): the home screen shrinks to the free space on its left. */
+        side: function () {
+            var b = document.body;
+            b.classList[Store.get('menu_side') ? 'add' : 'remove']('mside');
+            b.classList[cur ? 'add' : 'remove']('mopen');
+        },
+
         close: function () {
             clearTimeout(mqT);
             cur = null;
             trail = [];
             if (box) UI.show(box, false);
+            Menu.side();
             App.onMenu(false);
         },
 
