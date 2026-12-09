@@ -25,6 +25,10 @@ public class SaverDream extends DreamService {
     private long start;
     private int shift;
     private boolean slept;
+    private boolean loadOk, failed;
+    private long loadAt;
+    private String hbLast = "";
+    private int hbSame;
     private static final int[][] SHIFTS = {{0, 0}, {3, 2}, {-2, 3}, {-3, -2}, {2, -3}, {4, 0}, {0, 4}, {-4, 0}, {0, -4}};
 
     private SharedPreferences p() {
@@ -45,7 +49,39 @@ public class SaverDream extends DreamService {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(true);
-        web.setWebViewClient(new WebViewClient());
+        // same page as the launcher shows: desktop user agent + wide viewport (with the phone agent mawaqit.net
+        // can stay on its logo splash)
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        s.setUserAgentString(MainActivity.desktopUserAgent(s.getUserAgentString()));
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) {
+                loadOk = false;
+                failed = false;
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String u) {
+                if (failed) return;
+                loadOk = true;
+                hbLast = "";
+                hbSame = 0;
+            }
+
+            @android.annotation.TargetApi(23)
+            @Override
+            public void onReceivedError(WebView v, android.webkit.WebResourceRequest r,
+                                        android.webkit.WebResourceError e) {
+                if (r == null || !r.isForMainFrame()) return;
+                failed = true;
+                loadOk = false;
+                AppLog.info("DREAM", "page load failed: " + (e == null ? "?" : e.getDescription()) + " -> retry in 20 s");
+                h.removeCallbacks(reload);
+                h.postDelayed(reload, 20_000L);
+            }
+        });
         web.setBackgroundColor(Color.BLACK);
         box.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         dim = new View(this);
@@ -60,9 +96,49 @@ public class SaverDream extends DreamService {
         super.onDreamingStarted();
         start = System.currentTimeMillis();
         slept = false;
-        web.loadUrl(p().getString("url_v2", MainActivity.DEFAULT_URL));
+        load();
         AppLog.info("DREAM", "device screensaver started");
         h.post(tick);
+    }
+
+    private void load() {
+        if (web == null) return;
+        loadAt = System.currentTimeMillis();
+        loadOk = false;
+        failed = false;
+        hbLast = "";
+        hbSame = 0;
+        web.loadUrl(p().getString("url_v2", MainActivity.DEFAULT_URL));
+    }
+
+    private final Runnable reload = this::load;
+
+    /**
+     * The page must stay alive: not loaded after 90 s, or its text (it holds the ticking clock) unchanged for
+     * 3 minutes (stuck on the mawaqit.net logo splash) → load it again.
+     */
+    private void pageWatch() {
+        if (web == null) return;
+        if (!loadOk) {
+            if (!failed && System.currentTimeMillis() - loadAt > 90_000L) {
+                AppLog.info("DREAM", "page did not finish loading -> reload");
+                load();
+            }
+            return;
+        }
+        web.evaluateJavascript("(function(){try{return document.body.innerText.replace(/\\s+/g,' ').slice(0,4000);}"
+                + "catch(e){return 'x';}})()", v -> {
+            if (v == null) return;
+            if (v.equals(hbLast)) hbSame++;
+            else {
+                hbSame = 0;
+                hbLast = v;
+            }
+            if (hbSame >= 3) {
+                AppLog.info("DREAM", "page frozen (text unchanged 3 min) -> reload");
+                load();
+            }
+        });
     }
 
     private final Runnable tick = new Runnable() {
@@ -80,6 +156,7 @@ public class SaverDream extends DreamService {
             float d = getResources().getDisplayMetrics().density;
             web.setTranslationX(SHIFTS[shift][0] * d * 2);
             web.setTranslationY(SHIFTS[shift][1] * d * 2);
+            pageWatch();
             if (!slept && !prayer && sleepAt > 0 && min >= sleepAt) {
                 slept = true;
                 if (!SleepUtil.sleep(SaverDream.this, "screensaver")) dim.setAlpha(1f);
