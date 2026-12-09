@@ -6923,7 +6923,7 @@ public class MainActivity extends Activity {
         a.add(() -> promptText("عنوان IP لتلفاز Samsung (من إعدادات الشبكة في التلفاز)", "192.168.178.24", sip, v -> {
             prefs.edit().putString("stv_ip", v.trim()).apply();
             new Thread(() -> {
-                String r = SamsungTv.probe(prefs);
+                String r = SamsungTv.probe(this, prefs);
                 handler.post(() -> {
                     toast(r);
                     back.run();
@@ -6936,6 +6936,18 @@ public class MainActivity extends Activity {
             else toast("صيغة MAC غير صحيحة");
             back.run();
         }));
+        l.add("🔍  فحص الآن: هل التلفاز يعمل؟ (HDMI-CEC والشبكة، بدون تشغيل أو تبديل منفذ)");
+        a.add(() -> {
+            if (!SamsungTv.validIp(prefs.getString("stv_ip", ""))) {
+                toast("أدخل عنوان التلفاز أولاً");
+                return;
+            }
+            toast("جارٍ الفحص…");
+            new Thread(() -> {
+                String r = SamsungTv.probe(this, prefs);
+                handler.post(() -> toast(r));
+            }).start();
+        });
         l.add("📺  تجربة الآن (والتلفاز يعمل: يفتح التطبيق فقط. والتلفاز مطفأ: يشغّله ثم يفتحه)");
         a.add(() -> {
             if (!SamsungTv.on(prefs)) {
@@ -6949,7 +6961,7 @@ public class MainActivity extends Activity {
         l.add("ℹ  آخر تشغيل لتلفاز Samsung:  " + prefs.getString("stv_last", "—"));
         a.add(this::showAlexaSettings);
         l.add("ℹ  يُشغَّل التلفاز بـ HDMI-CEC إذا اخترته أعلاه (هذا الجهاز موصول بالتلفاز)، و/أو عبر الشبكة إذا كان «Power On with Mobile» مفعّلاً في التلفاز "
-                + "(الإعدادات ← عام ← الشبكة ← إعدادات الخبراء). بعد الاستيقاظ يُفتح Mawaqit Home على التلفاز (أول مرة قد يسأل التلفاز «السماح لـ Mawaqit Home؟»: اختر سماح). إذا كان التلفاز يعمل وقت الصلاة لا يحدث شيء (تطبيق التلفاز نفسه يظهر عند الأذان).");
+                + "(الإعدادات ← عام ← الشبكة ← إعدادات الخبراء). بعد الاستيقاظ يُفتح Mawaqit Home على التلفاز (أول مرة قد يسأل التلفاز «السماح لـ Mawaqit Home؟»: اختر سماح). قبل الصلاة يُسأل التلفاز أولاً عبر HDMI-CEC والشبكة: إذا كان يعمل لا يحدث شيء هنا (لا تشغيل ولا تبديل منفذ؛ تطبيق التلفاز نفسه يظهر عند الأذان)، وإذا كان مطفأ فقط يُشغَّل.");
         a.add(this::showAlexaSettings);
         l.add("📖  طريقة الإعداد خطوة بخطوة");
         a.add(() -> dialog("إعداد Alexa").setMessage(
