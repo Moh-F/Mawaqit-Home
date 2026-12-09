@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.3
+- The apps / actions strip (arrow key on the home screen) is now a column on the right instead of a row at the bottom that covered the prayer times; the home screen shrinks a little to its left. Up/Down move, OK opens, Back or Left closes. Setting "apps strip as a column on the right" (on by default; off = the old bottom row).
+- شريط التطبيقات (السهم من الشاشة الرئيسية) صار عموداً طولياً على اليمين بدل الصف السفلي الذي كان يغطي أوقات الصلاة، والشاشة الرئيسية تصغر قليلاً لليسار. أعلى/أسفل للتنقل، OK للفتح، رجوع أو يسار للإغلاق. إعداد جديد في «الشكل».
+
 ## 1.9.2
 - Settings open as a tall column on the right; the home screen shrinks into the space on its left, so the menu no longer covers the prayer times (setting "tall menu on the right", on by default; off = the old wide panel).
 - Adhkar after the prayer: a round counter counts the repetitions down (33, 32, 31 … 1) over the page, and pauses with OK. Numbers on these pages use the digits 0-9.
