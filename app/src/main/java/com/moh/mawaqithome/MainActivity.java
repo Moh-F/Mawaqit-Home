@@ -336,6 +336,10 @@ public class MainActivity extends Activity {
 
     // health
     private boolean pageOk = false, errorThisLoad = false, resumed = false;
+    /** Until this time (elapsedRealtime) no "no internet" notice: Wi-Fi needs a few seconds after standby. */
+    private long netGraceUntil = 0L;
+    private boolean bubbleNet = false;                 // the bubble shows a network notice
+    private static final long NET_GRACE_MS = 45_000L;
     private long pageLoadedAt = 0L;
     private String wdLast = "";
     private int wdSame = 0;
@@ -432,9 +436,11 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver netRx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (!online()) {
-                if (!pageOk && !adhanRunning && annView == null) showBubble("⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
+                netNoticeSoon();
                 return;
             }
+            handler.removeCallbacks(netNoticeTask);
+            if (bubbleNet) hideBubble();
             prefetchSounds();
             if (!pageOk || weatherFailed) {
                 AppLog.info("NET", "back online -> refreshing");
@@ -494,12 +500,15 @@ public class MainActivity extends Activity {
 
             boolean prayerNow = WakeScheduler.inWindow(WakeScheduler.load(prefs));
             if (prayerNow && target > 1) target = 1;
+            if (quranRunning && target > 2) target = 2;     // reading on screen: dim at most, never black
             if (target != stage && sizeH > 0) applyStage(target, true);
 
             // a downloaded update is installed only while nobody is watching the launcher
             if (readyApk != null && stage >= 1 && !prayerNow && !updBusy) installUpdate(true);
 
-            if (t4 > 0 && idleMs >= t4 * 60_000L && !prayerNow && !sleepTried) sleepDevice();
+            // never put the device to sleep in the middle of a Quran reading / athkar (it cut the sound after ~35 min)
+            if (t4 > 0 && idleMs >= t4 * 60_000L && !prayerNow && !sleepTried && !quranRunning && !adhanRunning)
+                sleepDevice();
             handler.postDelayed(this, 10_000L);
         }
     };
@@ -668,7 +677,8 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             AppLog.error("NET", "register failed", e);
         }
-        if (!online()) showBubble("⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
+        startNetGrace();
+        if (!online()) netNoticeSoon();
         WakeScheduler.scheduleNext(this);
         KeepAlive.sync(this);
         handler.postDelayed(this::prefetchSounds, 30_000L);
@@ -706,6 +716,11 @@ public class MainActivity extends Activity {
         if (intent.getBooleanExtra("wake", false)) doWake();
         boolean homeKey = intent.getBooleanExtra("from_home", false)
                 || (intent.getCategories() != null && intent.getCategories().contains(Intent.CATEGORY_HOME));
+        if (homeKey && quranRunning && !adhanRunning
+                && SystemClock.elapsedRealtime() - qStartAt > 5_000L) {    // Home during Quran / athkar: end it
+            AppLog.info("QURAN", "Home pressed -> ending the reading");
+            stopQuran(false);
+        }
         if (homeKey && !adhanRunning && !quranRunning) {                // Home button: show the main page
             intent.removeExtra("from_home");
             if (railOpen) closeRail(false);
@@ -751,6 +766,7 @@ public class MainActivity extends Activity {
                     && System.currentTimeMillis() - prefs.getLong("hw_try_at", 0L) > 6L * 3600_000L)
                 handler.postDelayed(() -> enableHomeWatch(false), 8000L);
         }
+        startNetGrace();                                         // back from standby / the background: Wi-Fi may still be joining
         if (!pageOk && online()) {                               // back from the background with the network up again
             handler.removeCallbacks(retryTask);
             handler.postDelayed(retryTask, 800L);
@@ -1048,18 +1064,47 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void startNetGrace() {
+        netGraceUntil = SystemClock.elapsedRealtime() + NET_GRACE_MS;
+    }
+
+    /** The network notice appears only if the problem is still there after the grace period. */
+    private void netNoticeSoon() {
+        handler.removeCallbacks(netNoticeTask);
+        long wait = Math.max(netGraceUntil - SystemClock.elapsedRealtime(), 15_000L);
+        handler.postDelayed(netNoticeTask, wait);
+    }
+
+    private final Runnable netNoticeTask = () -> {
+        if (destroyed) return;
+        if (online() && pageOk) {
+            if (bubbleNet) hideBubble();
+            return;
+        }
+        if (!online() || !pageOk) showNetNotice();
+    };
+
+    private void showNetNotice() {
+        if (adhanRunning || annView != null) return;                  // the adhan plays from the device: no network notice over it
+        boolean on = online();
+        if (on && pageOk) return;
+        showBubble(on ? "⚠ تعذّر تحميل الصفحة… إعادة المحاولة"
+                : "⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
+        bubbleNet = true;
+    }
+
     private void pageFailed(String why) {
         AppLog.info("PAGE", "load failed: " + why);
         errorThisLoad = true;
         pageOk = false;
-        if (!adhanRunning && annView == null)                         // the adhan plays from the device: no network notice over it
-            showBubble(online() ? "⚠ تعذّر تحميل الصفحة… إعادة المحاولة"
-                    : "⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
+        boolean grace = SystemClock.elapsedRealtime() < netGraceUntil;
+        if (!online() || grace) netNoticeSoon();                      // just woken up: give Wi-Fi / DNS time first
+        else showNetNotice();
         handler.removeCallbacks(retryTask);
-        handler.postDelayed(retryTask, RETRY_AFTER_ERROR_MS);
+        handler.postDelayed(retryTask, grace ? 5_000L : RETRY_AFTER_ERROR_MS);
     }
 
-    private static String desktopUserAgent(String ua) {
+    static String desktopUserAgent(String ua) {
         if (ua == null) ua = "";
         String chrome = "120.0.0.0";
         java.util.regex.Matcher m =
@@ -2840,6 +2885,7 @@ public class MainActivity extends Activity {
     }
 
     private void showBubble(String s, long autoHideMs) {
+        bubbleNet = false;
         bubble.setText(s);
         handler.removeCallbacks(hideBubbleTask);
         bubble.animate().cancel();
@@ -2852,6 +2898,7 @@ public class MainActivity extends Activity {
 
     private void hideBubble() {
         bubbleSticky = false;
+        bubbleNet = false;
         bubble.animate().alpha(0f).translationY(dp(10)).setDuration(ms(300)).start();
     }
 
@@ -6616,6 +6663,8 @@ public class MainActivity extends Activity {
         azkarMode = true;
         azPaused = false;
         quranReturn = prefs.getInt("quran_after", 0) == 1 && !resumed && !test && HomeWatch.previousIsRealApp();
+        qStartAt = qStallAt = SystemClock.elapsedRealtime();
+        qStallKey = "";
         AppLog.info("AZKAR", "start " + azTitle + " (" + azItems.length() + ")");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
@@ -7296,12 +7345,55 @@ public class MainActivity extends Activity {
             try {
                 if (azkarMode) azProgress();
                 else quranProgress();
+                stallCheck();
             } catch (Exception e) {
                 AppLog.error("QURAN", "progress failed", e);
             }
             handler.postDelayed(this, 120L);
         }
     };
+
+    private String qStallKey = "";
+    private long qStallAt = 0L, qStartAt = 0L;
+    private static final long Q_STALL_MS = 45_000L;
+
+    /**
+     * The sound must move on: if the ayah / dhikr and its position stay the same for 45 s (a stream that stopped
+     * buffering, a prepare that never returns after Wi-Fi dropped), the current item is loaded again or skipped.
+     */
+    private void stallCheck() {
+        long now = SystemClock.elapsedRealtime();
+        String key;
+        boolean paused;
+        if (azkarMode) {
+            int pos = 0;
+            try {
+                if (azMp != null && azReady) pos = azMp.getCurrentPosition();
+            } catch (Exception ignored) {
+            }
+            key = azIdx + ":" + azRep + ":" + pos;
+            paused = azPaused;
+        } else {
+            if (quranPlayer == null || quranPlayer.curIndex() < 0) {       // still reading the text: own time-outs
+                qStallAt = now;
+                return;
+            }
+            key = quranPlayer.curIndex() + ":" + quranPlayer.posMs();
+            paused = quranPlayer.isPaused();
+        }
+        if (paused || !key.equals(qStallKey)) {
+            qStallKey = key;
+            qStallAt = now;
+            return;
+        }
+        if (now - qStallAt < Q_STALL_MS) return;
+        qStallAt = now;
+        AppLog.info(azkarMode ? "AZKAR" : "QURAN", "sound stalled at " + key + " -> recovering (online=" + online() + ")");
+        if (azkarMode) {
+            azRelease();
+            azNext();
+        } else quranPlayer.recover(online());
+    }
 
     /** Word colouring of the current ayah + times + progress bar, from the audio position. */
     private void quranProgress() {
@@ -7458,6 +7550,8 @@ public class MainActivity extends Activity {
         quranReciterShown = QuranPlayer.reciterName(r);
         quranRunning = true;
         quranReturn = prefs.getInt("quran_after", 0) == 1 && !resumed && !test && HomeWatch.previousIsRealApp();
+        qStartAt = qStallAt = SystemClock.elapsedRealtime();
+        qStallKey = "";
         AppLog.info("QURAN", "start surah " + surah + " " + o.optInt("a") + "-" + o.optInt("b") + " reciter " + r
                 + " returnToApp=" + quranReturn);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
@@ -7750,7 +7844,8 @@ public class MainActivity extends Activity {
             quranView = null;
         }
         qBar = null;
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // FLAG_KEEP_SCREEN_ON stays: the launcher runs its own saver (dim → black → sleep). Clearing it let the
+        // device's screensaver start over the launcher 10 min after each adhan / Quran (stuck on the Mawaqit logo).
         AppLog.info("QURAN", "stopped; returning to previous app: " + (returnToApp && quranReturn));
         resumeNativeVideo();
         quranReturn = shouldReturn(quranReturn);
@@ -8645,7 +8740,8 @@ public class MainActivity extends Activity {
     private void finishReturn(boolean ret) {
         ret = shouldReturn(ret);
         if (!ret && sizeH > 0) applyStage(0, false);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // FLAG_KEEP_SCREEN_ON stays: the launcher runs its own saver (dim → black → sleep). Clearing it let the
+        // device's screensaver start over the launcher 10 min after each adhan / Quran (stuck on the Mawaqit logo).
         showStripNow();
         resumeNativeVideo();
         if (ret) moveTaskToBack(true);

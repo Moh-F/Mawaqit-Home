@@ -266,6 +266,7 @@ final class QuranPlayer {
         MediaPlayer m = new MediaPlayer();
         try {
             m.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            m.setWakeMode(ctx, android.os.PowerManager.PARTIAL_WAKE_LOCK);   // keeps playing if the screen goes off
             m.setDataSource(itUrl);
             m.setVolume(vol, vol);
             m.setOnPreparedListener(mp -> {
@@ -398,6 +399,48 @@ final class QuranPlayer {
             else startCur();
         } catch (Exception ignored) {
         }
+    }
+
+    private int stallIdx = -1, stalls;
+
+    /**
+     * Called when the sound has not moved for a while: the current ayah is loaded again; after two tries it is
+     * skipped (only while online, so a Wi-Fi outage does not run through the whole surah).
+     */
+    void recover(boolean online) {
+        if (stopped || curIdx < 0 || items.isEmpty()) return;
+        if (stallIdx != curIdx) {
+            stallIdx = curIdx;
+            stalls = 0;
+        }
+        stalls++;
+        try {
+            if (cur != null) cur.release();
+        } catch (Exception ignored) {
+        }
+        try {
+            if (nxt != null) nxt.release();
+        } catch (Exception ignored) {
+        }
+        h.removeCallbacksAndMessages(null);
+        cur = null;
+        nxt = null;
+        chained = false;
+        curPlaying = false;
+        curReady = false;
+        nxtReady = false;
+        retries = 0;
+        if (stalls > 2 && online) {
+            AppLog.info("QURAN", "ayah index " + curIdx + " stalled " + stalls + "x -> skipping it");
+            curIdx++;
+            stalls = 0;
+            stallIdx = curIdx;
+            if (curIdx >= items.size()) {
+                cb.onDone();
+                return;
+            }
+        }
+        cur = create(curIdx);
     }
 
     void stop() {
