@@ -92,6 +92,29 @@ public final class AdbShell {
         conn = null;
     }
 
+    /**
+     * Runs a shell command and waits for it (never on the main thread). Returns {"ok"|"fail", output}. The output is
+     * not written to the log (the caller logs what matters).
+     */
+    static String[] runSync(Context c, final String cmd, long timeoutMs) {
+        final Context app = c.getApplicationContext();
+        java.util.concurrent.Future<String[]> f = EXEC.submit(() -> {
+            try {
+                Object[] r = connect(app).shell(cmd);
+                return new String[]{((Integer) r[0]) == 0 ? "ok" : "fail", String.valueOf(r[1])};
+            } catch (Throwable t) {
+                reset();
+                return new String[]{"fail", String.valueOf(t)};
+            }
+        });
+        try {
+            return f.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            f.cancel(true);
+            return new String[]{"fail", "timeout " + e.getClass().getSimpleName()};
+        }
+    }
+
     /** Runs a shell command in the background; the callback is called on the main thread. */
     public static void run(Context c, final String cmd, final Callback cb) {
         final Context app = c.getApplicationContext();
