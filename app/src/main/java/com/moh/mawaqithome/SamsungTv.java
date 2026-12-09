@@ -24,8 +24,9 @@ import java.util.Random;
  * A Tizen app cannot switch its own TV on, so an always-on Android device in the same home network does it:
  * HDMI-CEC from this device when it is plugged into the TV (Settings: "this device before the adhan" = HDMI-CEC) and/or
  * Wake-on-LAN (the TV must allow "Power On with Mobile" / network standby), then the TV's own REST API
- * (http://ip:8001/api/v2/) to launch the app. When the TV is already on, nothing happens: the TV app's own
- * alarm brings it to the front at the adhan, and nobody's film is interrupted minutes early.
+ * (http://ip:8001/api/v2/) to launch the app. When the TV is already on (asked over HDMI-CEC, see {@link CecProbe},
+ * or over the network), nothing happens: the TV app's own alarm brings it to the front at the adhan, and nobody's
+ * film is interrupted or switched to this device.
  * Device-bound, never synced (keys stv_*).
  */
 final class SamsungTv {
@@ -237,22 +238,83 @@ final class SamsungTv {
         return (ok ? "✓" : "✗") + " (REST " + code + "، " + (ws.isEmpty() ? "WS ✓" : ws) + ")";
     }
 
-    /** Checks the address now: on/off and the MAC (from the menu). Runs on a worker thread. */
-    static String probe(SharedPreferences p) {
-        String ip = p.getString("stv_ip", "").trim();
-        if (!validIp(ip)) return "عنوان غير صالح";
-        JSONObject i = info(ip);
-        if (i == null) return "لا يرد (مطفأ أو العنوان خطأ)";
-        learnMac(p, i);
-        JSONObject d = i.optJSONObject("device");
-        String name = d == null ? "" : d.optString("name", d.optString("modelName", ""));
-        return "✓ " + (name.isEmpty() ? "تلفاز Samsung" : name) + (isOn(i) ? " — يعمل" : " — في وضع الاستعداد");
+    /** Any answer from the TV's address (a refused connection counts: the TV's network is up). Returns the port, or 0. */
+    static int reachable(String ip) {
+        for (int port : new int[]{8001, 8002, 9197, 7678, 26101}) {
+            Socket s = new Socket();
+            try {
+                s.connect(new InetSocketAddress(ip, port), 1200);
+                return port;
+            } catch (java.net.ConnectException e) {
+                String m = String.valueOf(e.getMessage());
+                if (m.contains("ECONNREFUSED") || m.contains("refused")) return port;
+            } catch (Exception ignored) {
+            } finally {
+                try {
+                    s.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return 0;
+    }
+
+    /** What we know about the TV right now. */
+    static final class State {
+        boolean on;
+        String how;
+        JSONObject info;
+        int cec = CecProbe.FAILED;
     }
 
     /**
-     * Before a prayer (or from the test button): wake the TV if it is off, then open Mawaqit Home on it.
-     * HDMI-CEC: the first "one touch play" after standby often times out, so it is repeated every 10 s until the TV
-     * answers on the network, and never after: the app launch must be the last word, not this device's HDMI input.
+     * Is the TV on? 1) HDMI-CEC power status when this device is plugged into the TV (asks the TV, switches nothing),
+     * 2) the TV's network API (2017 models do not answer in standby, 2018+ report PowerState),
+     * 3) any answer from the TV's address. Only when nothing says "on" is the TV treated as off.
+     * Runs on a worker thread.
+     */
+    static State state(Context ctx, SharedPreferences p, String ip) {
+        State s = new State();
+        s.info = info(ip);
+        learnMac(p, s.info);
+        boolean cec = HaHook.cecOn(ctx, p);
+        if (cec) s.cec = CecProbe.query(ctx);
+        if (CecProbe.isOn(s.cec)) {
+            s.on = true;
+            s.how = "HDMI-CEC: " + CecProbe.label(s.cec);
+        } else if (s.info != null && isOn(s.info)) {
+            s.on = true;
+            s.how = "الشبكة: يعمل";
+        } else if (CecProbe.isOff(s.cec)) {
+            s.how = "HDMI-CEC: " + CecProbe.label(s.cec);
+        } else if (s.info != null) {
+            s.how = "الشبكة: في وضع الاستعداد";
+        } else {
+            int port = reachable(ip);
+            s.on = port > 0;
+            s.how = (cec ? "HDMI-CEC: " + CecProbe.label(s.cec) + "، " : "")
+                    + (s.on ? "يرد على الشبكة (منفذ " + port + ")" : "لا يرد على الشبكة");
+        }
+        return s;
+    }
+
+    /** Checks the TV now: on/off (HDMI-CEC and network) and the MAC (from the menu). Runs on a worker thread. */
+    static String probe(Context ctx, SharedPreferences p) {
+        String ip = p.getString("stv_ip", "").trim();
+        if (!validIp(ip)) return "عنوان غير صالح";
+        State st = state(ctx, p, ip);
+        JSONObject d = st.info == null ? null : st.info.optJSONObject("device");
+        String name = d == null ? "" : d.optString("name", d.optString("modelName", ""));
+        String r = (st.on ? "✓ التلفاز يعمل" : "التلفاز مطفأ") + (name.isEmpty() ? "" : " — " + name) + " (" + st.how + ")";
+        AppLog.info("STV", "probe " + ip + ": " + r);
+        return r;
+    }
+
+    /**
+     * Before a prayer (or from the test button): when the TV is already on, nothing happens (the TV app comes to the
+     * front by itself at the adhan, and whatever is being watched on the TV is not switched to this device).
+     * When it is off: wake it (HDMI-CEC "one touch play", repeated every 10 s until the TV reports "on" over CEC or
+     * answers on the network; and/or Wake-on-LAN), then open Mawaqit Home on it.
      * The test button also opens the app when the TV is already on, so the launch can be checked by itself.
      */
     static void wakeAndOpen(final Context ctx, final String why) {
@@ -262,18 +324,18 @@ final class SamsungTv {
         new Thread(() -> {
             String ip = p.getString("stv_ip", "").trim(), res;
             try {
-                JSONObject i = info(ip);
-                learnMac(p, i);
-                if (isOn(i)) {
-                    res = test ? "كان يعمل، فتح التطبيق: " + openDetail(ip) : "كان يعمل، لا شيء";
+                State st = state(ctx, p, ip);
+                if (st.on) {
+                    res = "كان يعمل (" + st.how + ")" + (test ? "، فتح التطبيق: " + openDetail(ip) : "، لا تشغيل ولا تبديل منفذ");
                 } else {
                     String mac = p.getString("stv_mac", "");
                     boolean cec = HaHook.cecOn(ctx, p), wol = validMac(mac);
                     if (!cec && !wol) {
-                        res = "MAC غير معروف ولا HDMI-CEC — افتح الإعداد مرة والتلفاز يعمل";
+                        res = "مطفأ (" + st.how + ")، MAC غير معروف ولا HDMI-CEC — افتح الإعداد مرة والتلفاز يعمل";
                     } else {
                         long t0 = System.currentTimeMillis(), end = t0 + 90_000L, nextCec = 0;
                         JSONObject up = null;
+                        boolean cecUp = false;
                         while (System.currentTimeMillis() < end) {
                             long now = System.currentTimeMillis();
                             if (cec && now >= nextCec && now - t0 < 50_000L) {
@@ -284,13 +346,25 @@ final class SamsungTv {
                             Thread.sleep(3000L);
                             up = info(ip);
                             if (isOn(up)) break;
+                            if (cec && CecProbe.isOn(CecProbe.query(ctx))) {
+                                cecUp = true;
+                                break;
+                            }
+                        }
+                        long secs = (System.currentTimeMillis() - t0) / 1000;
+                        if (cecUp) {                                      // awake: give its network a moment to answer
+                            for (int k = 0; k < 10 && !isOn(up); k++) {
+                                Thread.sleep(3000L);
+                                up = info(ip);
+                            }
                         }
                         learnMac(p, up);
                         if (!isOn(up)) {
-                            res = "لم يرد على الشبكة خلال 90 ث" + (cec ? " (HDMI-CEC" + (wol ? " + الشبكة)" : ")") : " (هل «Power On with Mobile» مفعّل؟)");
+                            res = cecUp
+                                    ? "استيقظ (HDMI-CEC) بعد " + secs + " ث، لكن الشبكة لا ترد فلم يُفتح التطبيق من هنا (تطبيق التلفاز يظهر بنفسه عند الأذان)"
+                                    : "مطفأ (" + st.how + ")، لم يستيقظ خلال 90 ث" + (cec ? " (HDMI-CEC" + (wol ? " + الشبكة)" : ")") : " (هل «Power On with Mobile» مفعّل؟)");
                         } else {
-                            long secs = (System.currentTimeMillis() - t0) / 1000;
-                            AppLog.info("STV", why + ": TV answers after " + secs + " s");
+                            AppLog.info("STV", why + ": TV awake after " + secs + " s");
                             Thread.sleep(6000L);                         // let the TV finish starting (and a CEC input switch land)
                             String r = openDetail(ip);
                             if (r.startsWith("✗")) {
@@ -303,7 +377,7 @@ final class SamsungTv {
                                 Thread.sleep(10_000L);
                                 openDetail(ip);
                             }
-                            res = "استيقظ" + (cec ? " (HDMI-CEC)" : " (الشبكة)") + " بعد " + secs + " ث، فتح التطبيق: " + r;
+                            res = "كان مطفأ (" + st.how + ")، استيقظ" + (cec ? " (HDMI-CEC)" : " (الشبكة)") + " بعد " + secs + " ث، فتح التطبيق: " + r;
                         }
                     }
                 }
@@ -311,7 +385,7 @@ final class SamsungTv {
                 res = "خطأ: " + e.getMessage();
                 AppLog.error("STV", "wake failed", e);
             }
-            AppLog.info("STV", why + ": " + res);
+            AppLog.info("STV", why + " (" + ip + "): " + res);
             p.edit().putString("stv_last", why + " • " + res + " • " + String.format(Locale.US, "%tR", Calendar.getInstance())).apply();
         }, "samsung-wake").start();
     }
