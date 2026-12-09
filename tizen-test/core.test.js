@@ -208,4 +208,33 @@ t('parseConf: imsak minutes from the mosque', function () {
     assert.strictEqual(C.parseConf({times: ['05:00', '13:00', '16:00', '19:00', '20:30']}).imsakMin, null);
 });
 
+t('reading time: estimated by letters, exact once all lengths are known', function () {
+    assert.strictEqual(C.letters('بِسْمِ ٱللَّهِ'), 'بسمٱلله'.length);
+    var e = C.readEst([10, 0, 0], [100, 50, 200], 1, 2);
+    assert.strictEqual(Math.round(e.total), 35);          // 0.1 s per letter for the unknown ones
+    assert.strictEqual(e.done, 12);
+    assert.strictEqual(e.exact, false);
+    e = C.readEst([10, 5, 20], [100, 50, 200], 2, 0);
+    assert.deepStrictEqual(e, {total: 35, done: 15, exact: true});
+    assert.strictEqual(C.hms(65), '01:05');
+    assert.strictEqual(C.hms(3725), '01:02:05');
+});
+
+t('surah tables: 114 surahs, 6236 ayahs', function () {
+    var src = require('fs').readFileSync(require('path').join(__dirname, '../tizen/js/data.js'), 'utf8');
+    var D = new Function(src + '; return MHData;')();
+    assert.strictEqual(D.AYAHS.length, 114);
+    assert.strictEqual(D.AYAHS.reduce(function (a, b) { return a + b; }, 0), 6236);
+    assert.strictEqual(D.SURAHS.length, 114);
+    assert.ok(D.MEDINAN.indexOf(2) >= 0 && D.MEDINAN.indexOf(18) < 0);
+});
+
+t('end of the prayer: mosque iqama, else minutes after the adhan', function () {
+    var at = C.atMinute(750);
+    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'mosque', 10, 8), C.atMinute(773));
+    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, -1, -1, -1, -1], 1, at, 'mosque', 10, 8), at + 18 * 60000);
+    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'manual', 0, 8), 0);
+    assert.ok(C.textSecs('a b c') >= 8 && C.textSecs(Array(200).join('w ')) === 45);
+});
+
 console.log(n + ' tests passed');

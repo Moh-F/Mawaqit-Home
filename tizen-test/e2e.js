@@ -24,7 +24,7 @@ var weather = {current: {temperature_2m: 7.4, relative_humidity_2m: 81, weather_
         temperature_2m_min: [2, 1, -1], precipitation_probability_max: [20, 80, 5]}};
 var photo = fs.readFileSync(path.join(ROOT, 'img', 'moon_tex.jpg'));
 var mp3 = fs.readFileSync(path.join(ROOT, 'audio', 'Madinah_1.mp3'));
-var ayahs = {data: {ayahs: [{text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ٱلْحَمْدُ لِلَّهِ'}, {text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ'}, {text: 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'}]}};
+var ayahs = {data: {ayahs: [{text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ٱلْحَمْدُ لِلَّهِ'}, {text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ'}, {text: Array(9).join('يَٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوٓا۟ إِذَا تَدَايَنتُم بِدَيْنٍ إِلَىٰٓ أَجَلٍ مُّسَمًّى فَٱكْتُبُوهُ ')}]}};
 
 var server = http.createServer(function (req, res) {
     var p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
@@ -108,6 +108,7 @@ server.listen(0, async function () {
     await key(13);
     var shown = await page.evaluate(function () { return document.getElementById('menuList').textContent; });
     check(shown.indexOf('06:45') >= 0, 'time picker sets 06:45');
+    check(shown.indexOf('undefined') < 0 && shown.indexOf('صوت التلفاز أثناء القراءة') >= 0, 'reading editor: TV volume row, no "undefined" row');
     await goRow('حفظ'); await key(13);
     var items = await page.evaluate(function () { return Store.get('quran_items'); });
     check(items.length === 1 && items[0].t === 'fix' && items[0].h === 405, 'scheduled reading saved at 06:45 (' + JSON.stringify(items) + ')');
@@ -294,9 +295,23 @@ server.listen(0, async function () {
     });
     check(!info.blob && !/التحميل/.test(info.text), 'Quran plays real addresses, no blob: (' + info.text + ')');
     await page.waitForTimeout(1500);
-    check(await page.evaluate(function () { return /\d\d:\d\d/.test(document.getElementById('plT1').textContent) && /\d\d:\d\d/.test(document.getElementById('plKT').textContent); }),
-        'player shows total and the time at the marker');
+    var pi = await page.evaluate(function () { return document.getElementById('plInfo').textContent; });
+    var dg = await page.evaluate(function () { return document.querySelectorAll('#plInfo .num i.dg').length; });
+    check(/مضى \d\d:\d\d/.test(pi) && /بقي/.test(pi) && /زمن السورة/.test(pi) && dg > 8,
+        'player line: ayah of, elapsed, left, surah time in fixed-width digits (' + pi + ')');
+    check(await page.evaluate(function () { return /مكية/.test(document.getElementById('plMeta').textContent) && !!document.querySelector('#plText .an'); }),
+        'surah line (Meccan, ayahs) and the ayah number in the text');
     await shot('09-quran');
+    // a long ayah: wrapped over several lines, all of it on the screen
+    await page.evaluate(function () { Player.qNext(); });
+    await page.waitForTimeout(1200);
+    var fit = await page.evaluate(function () {
+        var t = document.getElementById('plText'), m = document.getElementById('plMid');
+        return {lines: Math.round(t.offsetHeight / parseFloat(getComputedStyle(t).lineHeight)), fits: t.offsetHeight <= m.clientHeight && t.scrollWidth <= m.clientWidth + 2,
+            fs: t.style.fontSize};
+    });
+    check(fit.lines >= 3 && fit.fits, 'long ayah wraps and fits the screen (' + JSON.stringify(fit) + ')');
+    await shot('09b-quran-long');
     await key(10009);
 
     await page.evaluate(function () { Store.set('q_wa', true); });
@@ -306,6 +321,57 @@ server.listen(0, async function () {
     check(await mode() === 'azkar', 'adhkar started');
     await shot('10-azkar');
     await key(10009);
+
+    // adhkar after the prayer as text only: no sound, the next one comes by itself
+    await page.evaluate(function () { Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true}, true); });
+    await page.waitForTimeout(1500);
+    var tx = await page.evaluate(function () {
+        return {m: Player.mode, src: document.getElementById('aMain').getAttribute('src') || '', plain: document.getElementById('plText').className,
+            fill: parseFloat(document.getElementById('plFill').style.width), info: document.getElementById('plInfo').textContent};
+    });
+    check(tx.m === 'azkar' && !tx.src && tx.plain === 'plain' && tx.fill > 0 && /الذكر 1 من/.test(tx.info), 'adhkar after the prayer shown as text (' + JSON.stringify(tx) + ')');
+    await shot('10b-azkar-text');
+    await key(13);                                              // pause
+    var p1 = await page.evaluate(function () { return Player.q.txt.left; });
+    await page.waitForTimeout(1200);
+    check(await page.evaluate(function (p) { return Player.q.paused && Player.q.txt.left === p; }, p1), 'text adhkar pause');
+    await key(13); await key(37);                               // resume, next
+    check(await page.evaluate(function () { return Player.q.i === 1; }), 'text adhkar: next with the arrow');
+    await key(10009);
+
+    // TV volume: a level of the TV's own scale for the adhan (Fajr apart) and per scheduled reading, then back as it was
+    await page.evaluate(function () {
+        window.__vol = 20; window.__mute = true;
+        window.tizen = {tvaudiocontrol: {getVolume: function () { return window.__vol; }, setVolume: function (v) { window.__vol = v; },
+            isMute: function () { return window.__mute; }, setMute: function (m) { window.__mute = m; }}};
+        Store.set('adhan_tv_vol', 11); Store.set('adhan_tv_vol_fajr', 5); Store.set('adhan_on', false);
+        Player.adhan(0, true);
+    });
+    await page.waitForTimeout(500);
+    var v1 = await page.evaluate(function () { return [window.__vol, window.__mute]; });
+    await page.evaluate(function () { Player.stop(false); });
+    var v2 = await page.evaluate(function () { return [window.__vol, window.__mute]; });
+    await page.evaluate(function () { Player.adhan(2, true); });
+    await page.waitForTimeout(300);
+    var v3 = await page.evaluate(function () { var v = window.__vol; Player.stop(false); return v; });
+    check(v1[0] === 5 && !v1[1] && v2[0] === 20 && v2[1] && v3 === 11, 'adhan TV volume: Fajr 5, others 11, restored to 20 + mute (' + v1 + ' / ' + v2 + ' / ' + v3 + ')');
+    await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: '', v: 7}, true); });
+    await page.waitForTimeout(300);
+    var v4 = await page.evaluate(function () { var v = window.__vol; Player.stop(false); return [v, window.__vol]; });
+    check(v4[0] === 7 && v4[1] === 20, 'scheduled reading at TV volume 7, restored after (' + v4 + ')');
+    check(await page.evaluate(function () { return Player.chime(); }), 'banner chime plays (Web Audio)');
+    await page.evaluate(function () { delete window.tizen; Store.set('adhan_tv_vol', 0); Store.set('adhan_tv_vol_fajr', 0); });
+
+    // the round "Asr in 01:23" bubble on the board before the adhan
+    await page.evaluate(function () { Store.set('pre_on', true); Store.set('pre_min', 120); Store.set('pre_mask', 31); Store.set('adhan_pre_secs', 0); });
+    await page.waitForTimeout(1200);
+    var pre = await page.evaluate(function () {
+        var e = document.getElementById('pre'), r = e.getBoundingClientRect();
+        return {shown: !e.classList.contains('hidden') && r.width > 100, round: Math.abs(r.width - r.height) < 2, txt: e.textContent};
+    });
+    check(pre.shown && pre.round && /بعد\d\d:\d\d/.test(pre.txt), 'pre-prayer bubble shown as a circle (' + JSON.stringify(pre) + ')');
+    await shot('11-pre-bubble');
+    await page.evaluate(function () { Store.set('pre_min', 10); Store.set('adhan_pre_secs', 3); });
 
     // the real trigger: wait for the next prayer minute from the fake page (max ~2 min)
     var at = await page.evaluate(function () { var p = App.prayerData(); return MHCore.atMinute(p.times[2]); });

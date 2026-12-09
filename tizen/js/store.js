@@ -12,8 +12,11 @@
         adhan_fri_url: '',
         adhan_p1: '', adhan_p2: '', adhan_p3: '', adhan_p4: '',
         adhan_mask: 31,             // which prayers get an adhan
-        adhan_vol: 80,
+        adhan_vol: 80,              // Android only (a % of the phone/stick volume); kept so it still syncs. The TV uses adhan_tv_vol
         adhan_vol_fajr: 60,
+        adhan_tv_vol: 0,            // TV volume level (the TV's own 0-100 scale) for the adhan; 0 = leave it as it is
+        adhan_tv_vol_fajr: 0,       // the same for Fajr; 0 = same as the other prayers
+        ann_snd: true,              // a soft chime with the "the adhan is about to be called" banner
         adhan_pre_secs: 3,          // banner "the adhan is about to be called" N s before
         adhan_dua_show: true,
         adhan_dua_url: 'Dua_Afasy.mp3',
@@ -28,7 +31,11 @@
         iq_pray: 10,
         iq_skip_fri: true,
         iq_azk: false,
+        azk_after_on: true,         // the adhkar after the prayer as text on the screen once the prayer is over (iqama + iq_pray)
+        azk_after_mask: 31,
         pre_on: true, pre_min: 10, pre_secs: true, pre_mask: 31,
+        pre_shape: 'circle',        // circle (like the Android badge) | pill
+        pre_size: 100,
         w_on: true, w_city: '', w_lat: null, w_lon: null,
         clock_on: true,
         dev_name: true,             // small "current device" label at the top centre (same key as Android)
@@ -54,12 +61,13 @@
         sounds_click: false,
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,
+        q_bg: 88,                   // how dark the Quran / adhkar screen is over the home screen behind it (%)
+        q_hint: true,               // "OK: pause / resume  •  Back: end the reading" line
         b_side: true,               // board: sunrise right of the clock, Jumuah left of it (else sunrise card + Jumuah under the name)
         photo_on: false,            // board: photo background that changes every photo_min minutes
         photo_src: 'nature',        // nature | islamic | bing | links
         photo_min: 30, photo_dim: 45, photo_links: '',
         back_stay: true,            // Back never hides the app: it stays the TV's "last app" (Autorun Last App)
-        tv_min_vol: 0,              // raise the TV volume to at least this for the adhan (0 = leave it), restored after
         alarm_test_at: 0,
         // look of the board (1.5.0)
         theme_mode: 'auto',         // auto = colours follow the prayer time; fajr / dhuhr / maghrib / night = fixed; off = classic gold
@@ -228,16 +236,21 @@
         setMute: function (on) {
             try { tizen.tvaudiocontrol.setMute(!!on); } catch (e) { Log.err('VOLUME', e); }
         },
-        /** Before an adhan: unmute and lift the TV volume to the chosen minimum; remembers how it was. */
-        volumeBoost: function (min) {
-            if (!(min > 0) || TV._vol) return;
+        /**
+         * For an adhan or a scheduled reading: unmute and set the TV volume to this level of its own scale (0 = leave
+         * it). Remembers how it was, once, so volumeRestore puts back what the viewer had.
+         */
+        volumeTo: function (level, why) {
+            level = Math.round(+level || 0);
+            if (!(level > 0)) return;
             var v = TV.volume();
             if (v === null) return;
             var m = TV.muted();
-            TV._vol = {was: v, mute: m, set: Math.max(v, min)};
+            if (!TV._vol) TV._vol = {was: v, mute: m};
+            TV._vol.set = Math.min(100, level);
             if (m) TV.setMute(false);
-            if (v < min) TV.setVolume(min);
-            Log.info('VOLUME', 'adhan: ' + v + (m ? ' (muted)' : '') + ' -> ' + TV._vol.set);
+            if (v !== TV._vol.set) TV.setVolume(TV._vol.set);
+            Log.info('VOLUME', (why || '') + ': ' + v + (m ? ' (muted)' : '') + ' -> ' + TV._vol.set);
         },
         /** After it: put it back, unless someone changed the volume meanwhile. */
         volumeRestore: function () {
