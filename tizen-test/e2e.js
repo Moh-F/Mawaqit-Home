@@ -79,7 +79,17 @@ server.listen(0, async function () {
     }), '"بعد" is on the right of the time left (RTL)');
 
     await key(40);                                              // arrow: bottom strip
+    await page.waitForTimeout(400);
     await shot('02-strip');
+    var ss = await page.evaluate(function () {
+        var r = document.getElementById('strip').getBoundingClientRect(), t = document.querySelectorAll('#tiles .tile'), b = getComputedStyle(document.getElementById('bg'));
+        return {w: Math.round(r.width), h: Math.round(r.height), col: t.length > 1 && t[1].getBoundingClientRect().top > t[0].getBoundingClientRect().bottom - 2,
+            tr: b.transform || b.webkitTransform, sel: Array.prototype.indexOf.call(t, document.querySelector('#tiles .tile.focus'))};
+    });
+    await key(40);
+    var ss2 = await page.evaluate(function () { return Array.prototype.indexOf.call(document.querySelectorAll('#tiles .tile'), document.querySelector('#tiles .tile.focus')); });
+    check(ss.w <= 340 && ss.h > 1000 && ss.col && /matrix\(0\.82/.test(ss.tr) && ss2 === ss.sel + 1, 'apps strip: column on the right, down moves, home screen shrinks (' + JSON.stringify(ss) + ',' + ss2 + ')');
+    await key(38);
     await key(403);                                             // red: settings
     check(await page.evaluate(function () { return Menu.isOpen(); }), 'settings open with the red key');
     await page.waitForTimeout(400);

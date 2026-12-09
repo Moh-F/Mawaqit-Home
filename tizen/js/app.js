@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.2';
+    var VERSION = '1.9.3';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -403,8 +403,12 @@
         });
         $('tiles').innerHTML = h;
         var f = $('tiles').children[st.tileSel];
-        if (f) $('tiles').scrollLeft = Math.max(0, f.offsetLeft - 600);
-        $('stripHint').textContent = st.moving >= 0 ? 'وضع التحريك: يمين/يسار للتحريك • OK للتثبيت'
+        var side = Store.get('strip_side');
+        if (f && side) $('tiles').scrollTop = Math.max(0, f.offsetTop - 360);
+        else if (f) $('tiles').scrollLeft = Math.max(0, f.offsetLeft - 600);
+        $('stripHint').textContent = side
+            ? (st.moving >= 0 ? 'أعلى/أسفل للتحريك • OK للتثبيت' : 'OK: فتح • OK مطوّلة: تحريك/إزالة • رجوع أو يسار: إغلاق')
+            : st.moving >= 0 ? 'وضع التحريك: يمين/يسار للتحريك • OK للتثبيت'
             : 'OK: فتح   •   OK مطوّلة على تطبيق: تحريك/إزالة   •   الأحمر: الإعدادات   •   الأخضر: القرآن   •   الأصفر: الأذكار';
     }
 
@@ -414,6 +418,7 @@
         st.stripOn = true;
         if (st.tileSel >= st.tiles.length) st.tileSel = 0;
         buildTiles();
+        document.body.classList[Store.get('strip_side') ? 'add' : 'remove']('sside');
         UI.show($('strip'), true);
         document.body.classList.add('strip-on');
         clearTimeout(stripTimer);
@@ -433,8 +438,10 @@
         stripTimer = setTimeout(hideStrip, 25000);
         var n = st.tiles.length;
         var favStart = 6;              // favourite apps sit between the fixed tiles and "+"
-        if (code === K.LEFT || code === K.RIGHT) {
-            var dir = code === K.LEFT ? 1 : -1;        // RTL row: left moves forward
+        var side = Store.get('strip_side');
+        if (side && code === K.LEFT) { hideStrip(); return true; }    // column on the right: left = away from it
+        if (side ? code === K.UP || code === K.DOWN : code === K.LEFT || code === K.RIGHT) {
+            var dir = code === K.LEFT || code === K.DOWN ? 1 : -1;   // RTL row: left moves forward; column: down
             if (st.moving >= 0) {
                 var favs = Store.get('fav_apps').slice(), i = st.moving - favStart, j = i + dir;
                 if (j >= 0 && j < favs.length) {
@@ -458,7 +465,8 @@
             }
             return true;                                // the action runs on key up (so a long press can be told apart)
         }
-        if (code === K.UP || code === K.BACK || code === K.ESC) { hideStrip(); return true; }
+        if ((code === K.UP && !side) || code === K.BACK || code === K.ESC) { hideStrip(); return true; }
+        if (side && code === K.RIGHT) return true;
         return false;
     }
 
@@ -1034,7 +1042,9 @@
             sec('الحركة'),
             tog('انتقالات ناعمة بين الشاشات', 'anim_on', UI.look, 'ظهور واختفاء تدريجي للقوائم والأذان والقرآن'),
             sec('قائمة الإعدادات'),
-            tog('قائمة طولية على اليمين', 'menu_side', function () { Menu.side(); }, 'الشاشة الرئيسية تصغر لليسار فلا تغطي القائمة أوقات الصلاة')
+            tog('قائمة طولية على اليمين', 'menu_side', function () { Menu.side(); }, 'الشاشة الرئيسية تصغر لليسار فلا تغطي القائمة أوقات الصلاة'),
+            sec('شريط التطبيقات (سهم من الشاشة الرئيسية)'),
+            tog('شريط التطبيقات طولي على اليمين', 'strip_side', null, 'بدل الصف السفلي الذي يغطي أوقات الصلاة؛ الشاشة الرئيسية تصغر قليلاً لليسار')
         ], showSettings);
     }
 

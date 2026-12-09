@@ -76,6 +76,7 @@
         font_names: 'messiri',      // tajawal | cairo | messiri | reemkufi | amiri
         font_digits: 'cairo',       // tajawal | cairo | messiri | reemkufi
         anim_on: true,              // smooth fades between screens
+        strip_side: true,           // the apps / actions strip as a column on the right (off: the old row at the bottom)
         menu_side: true,            // settings as a tall column on the right, the home screen shrinks to its left (no overlap)
         ram_mode: 'auto',           // Ramadan mode: auto (during Ramadan) | on (always, to preview) | off
         ram_imsak: 10               // imsak = minutes before Fajr when the mosque does not give it

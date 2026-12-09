@@ -181,6 +181,25 @@ body.devname .w-tc { top: 70px; }
 .tile.moving { border-color: #7BE0A4; }
 #stripHint { font-size: 20px; opacity: .7; padding: 4px 8px 0; }
 
+/* strip_side: the strip as a column on the right, the home screen shrinks to its left */
+body.sside #strip { left: auto; top: 0; width: 330px; padding: 26px 22px 18px; box-sizing: border-box;
+    background: linear-gradient(to left, rgba(0, 0, 0, .9), rgba(0, 0, 0, .75)); box-shadow: -20px 0 60px rgba(0, 0, 0, .5);
+    display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; }
+body.sside #tiles { -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1;
+    min-height: 0; padding: 8px 10px; }
+body.sside .tile { width: auto; height: 96px; margin: 7px 0; -webkit-flex-direction: row; flex-direction: row; -webkit-box-orient: horizontal;
+    -webkit-justify-content: flex-start; justify-content: flex-start; text-align: right; padding: 6px 18px; font-size: 24px; }
+body.sside .tile img, body.sside .tile .ic { margin: 0 0 0 16px; }
+body.sside .tile img { width: 56px; height: 56px; }
+body.sside .tile .ic { width: 56px; text-align: center; font-size: 40px; }
+body.sside .tile.focus { -webkit-transform: scale(1.04); transform: scale(1.04); }
+body.sside #stripHint { font-size: 18px; line-height: 1.5; padding: 10px 6px 0; }
+body.sside.strip-on #bg, body.sside.strip-on #widgets { -webkit-transform-origin: 0 50%; transform-origin: 0 50%;
+    -webkit-transform: scale(.828) !important; transform: scale(.828) !important; }
+body.sside.strip-on #pre { visibility: hidden; }
+body.sside.strip-on #widgets .w-bl, body.sside.strip-on #widgets .w-br, body.sside.strip-on #widgets .w-bc { opacity: 1; }
+body.anim.sside #strip { -webkit-animation: menuIn .25s ease-out; animation: menuIn .25s ease-out; }
+
 /* ---------------------------------------------------------------- adhan / iqama / dua */
 .panel { position: absolute; z-index: 60; background: rgba(6, 18, 13, .97); border: 3px solid #F4C95D; border-radius: 30px;
     padding: 30px 50px; text-align: center; box-shadow: 0 0 0 4000px rgba(0, 0, 0, .55), 0 10px 60px rgba(0, 0, 0, .6); }
