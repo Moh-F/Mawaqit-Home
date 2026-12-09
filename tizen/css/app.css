@@ -177,6 +177,8 @@ body.devname .w-tc { top: 70px; }
     font-size: 22px; text-align: center; padding: 6px; transition: transform .15s ease, background .15s; }
 .tile img { width: 64px; height: 64px; object-fit: contain; margin-bottom: 6px; }
 .tile .ic { font-size: 46px; line-height: 1; margin-bottom: 6px; color: #F4C95D; font-weight: 700; }
+.tile .ic svg { width: 52px; height: 52px; display: block; margin: 0 auto; }
+body.sside .tile .ic svg { width: 44px; height: 44px; }
 .tile.focus { border-color: #F4C95D; background: rgba(244, 201, 93, .25); transform: scale(1.08); }
 .tile.moving { border-color: #7BE0A4; }
 #stripHint { font-size: 20px; opacity: .7; padding: 4px 8px 0; }
