@@ -33,6 +33,7 @@
         iq_azk: false,
         azk_after_on: true,         // the adhkar after the prayer as text on the screen once the prayer is over (iqama + iq_pray)
         azk_after_mask: 31,
+        azk_after_qul3: true,       // Ikhlas, Falaq, Nas 3 times after every prayer (off: 3 after Fajr / Maghrib, once otherwise)
         pre_on: true, pre_min: 10, pre_secs: true, pre_mask: 31,
         pre_shape: 'circle',        // circle (like the Android badge) | pill
         pre_size: 100,
@@ -75,6 +76,7 @@
         font_names: 'messiri',      // tajawal | cairo | messiri | reemkufi | amiri
         font_digits: 'cairo',       // tajawal | cairo | messiri | reemkufi
         anim_on: true,              // smooth fades between screens
+        menu_side: true,            // settings as a tall column on the right, the home screen shrinks to its left (no overlap)
         ram_mode: 'auto',           // Ramadan mode: auto (during Ramadan) | on (always, to preview) | off
         ram_imsak: 10               // imsak = minutes before Fajr when the mosque does not give it
     };

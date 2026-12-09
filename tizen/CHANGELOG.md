@@ -1,5 +1,15 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.2
+- Settings open as a tall column on the right; the home screen shrinks into the space on its left, so the menu no longer covers the prayer times (setting "tall menu on the right", on by default; off = the old wide panel).
+- Adhkar after the prayer: a round counter counts the repetitions down (33, 32, 31 … 1) over the page, and pauses with OK. Numbers on these pages use the digits 0-9.
+- Ikhlas, Falaq and Nas are said 3 times after every prayer (new setting; off = 3 times after Fajr and Maghrib, once after the others).
+- "Allahumma ajirni min an-nar" ×7 added after Fajr and Maghrib only (like the other Fajr / Maghrib adhkar).
+- الإعدادات تفتح كعمود طولي على اليمين، والشاشة الرئيسية تصغر إلى يسارها فلا تتداخل مع أوقات الصلاة (إعداد «قائمة طولية على اليمين»، مفعّل افتراضياً).
+- أذكار ما بعد الصلاة: عدّاد دائري يتناقص مع التكرار (33، 32، 31 … 1)، ويتوقف مع OK. الأرقام في هذه الصفحات 0-9.
+- الإخلاص والمعوّذتان 3 مرات بعد كل صلاة (إعداد جديد؛ عند الإيقاف: 3 بعد الفجر والمغرب ومرة بعد غيرهما).
+- «اللهم أجرني من النار» 7 مرات بعد الفجر والمغرب فقط.
+
 ## 1.9.1
 - Settings: a title or value too long for its row now scrolls slowly on the selected row so the whole sentence can be read.
 - Scheduled Quran readings no longer read the Bismillah twice. The default Ajamy folder (128 kbps) no longer exists on everyayah, so playback fell back to the 64 kbps one, whose ayah-1 files already start with the Bismillah. For that folder the separate Bismillah is skipped and shown as part of ayah 1; the dead folder is skipped at once. The Bismillah is also stripped from the ayah-1 text when the text starts with a hidden mark.

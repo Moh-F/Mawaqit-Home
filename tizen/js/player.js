@@ -509,6 +509,7 @@
             $('plKnob').style.right = '0%';
             ['plT0', 'plT1', 'plKT'].forEach(function (id) { $(id).textContent = ''; $(id)._n = null; });
             $('plCount').textContent = $('plNote').textContent = '';
+            $('plCtr').className = 'off';
             UI.show(pl, true);
         },
 
@@ -597,15 +598,16 @@
                 var q = P.q = {kind: 'azkar', items: [], i: 0, paused: false, test: test, textOnly: !!o.text, hint: hint};
                 set.items.forEach(function (it) {
                     var t = String(it.t).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
-                    q.items.push({text: t, file: it.f && !o.text ? D.REPO_RAW + 'azkar/' + it.f : '', c: it.c || 1, w: it.w || '',
-                        secs: o.text ? C.dhikrSecs(t, it.c) : 0});
+                    var c = it.q3 ? (Store.get('azk_after_qul3') || o.p === 0 || o.p === 3 ? 3 : 1) : it.c || 1;
+                    q.items.push({text: t, file: it.f && !o.text ? D.REPO_RAW + 'azkar/' + it.f : '', c: c, w: it.w || '',
+                        secs: o.text ? C.dhikrSecs(t, c) : 0});
                 });
                 q.total = q.items.length;
                 var reps = Math.max(1, Store.get('azk_rep'));
                 q.lets = q.items.map(function (x) { return C.letters(x.text) * (o.text ? 1 : Math.min(x.c, reps)); });
                 q.lens = o.text ? q.items.map(function (x) { return x.secs; }) : [];
                 var pn = o.p >= 0 && o.p <= 4 ? UI.prayerName(o.p) : '';
-                P.openView(o.zt || set.title, o.text ? (pn ? 'بعد صلاة ' + pn + '   •   ' : '') + C.arDigits(q.total) + ' أذكار، كل ذكر في صفحة' : '');
+                P.openView(o.zt || set.title, o.text ? (pn ? 'بعد صلاة ' + pn + '   •   ' : '') + q.total + ' ذكراً، كل ذكر في صفحة' : '');
                 Log.info('AZKAR', 'start ' + (o.zt || set.title) + (o.text ? ' (text)' : ''));
                 P.qPlay();
             };
@@ -634,7 +636,10 @@
             q.rep = 1;
             q.reps = q.kind === 'azkar' && !q.textOnly ? Math.max(1, Math.min(it.c, Math.max(1, Store.get('azk_rep')))) : 1;
             $('plText').className = it.file ? '' : 'plain';
-            $('plCount').textContent = q.textOnly && it.c > 1 ? 'يُكرَّر ' + C.arDigits(it.c) + (it.c <= 10 ? ' مرات' : ' مرة') : q.textOnly ? 'مرة واحدة' : '';
+            $('plCount').textContent = q.textOnly && it.c > 1 ? 'يُكرَّر ' + it.c + (it.c <= 10 ? ' مرات' : ' مرة') : q.textOnly ? 'مرة واحدة' : '';
+            q.ctr = -1;
+            $('plCtr').className = q.textOnly && it.c > 1 ? '' : 'off';    // counter: c, c-1 .. 1 over the page
+            if (q.textOnly && it.c > 1) P.ctrShow(it.c);
             $('plNote').textContent = q.textOnly ? it.w || '' : '';
             paintWords($('plText'), q.words, -1, ayahMark(it));
             P.fitText();
@@ -934,11 +939,24 @@
             UI.setNum($('plKT'), C.hms(e.done));                          // on the marker: time reached
             UI.setNum($('plT1'), C.hms(e.done));                          // end of the bar: time elapsed, counting up
             UI.setRuns($('plInfo'), info);
+            if (q.textOnly && it.c > 1 && dur) P.ctrShow(Math.max(1, it.c - Math.floor(pos * it.c / dur)));
             if (q.paused) $('plHint').textContent = '⏸ متوقف مؤقتاً — OK للمتابعة';
             else if ($('plHint').textContent.indexOf('⏸') === 0) $('plHint').textContent = q.hint || '';
             if (!it.file) return;
             var cur = f <= 0.02 ? -1 : C.wordAt(q.words, Math.min(1, f / 0.97));
             if (cur !== q.wordShown) { q.wordShown = cur; paintWords($('plText'), q.words, cur, ayahMark(it)); }
+        },
+
+        /** The dhikr counter: how many times are left (Western digits, fixed width), with a short pulse on each change. */
+        ctrShow: function (n) {
+            var q = P.q, el = $('plCtrN');
+            if (!q || q.ctr === n) return;
+            q.ctr = n;
+            UI.setNum(el, String(n));
+            var r = $('plCtr');
+            r.classList.remove('tick');
+            void r.offsetWidth;
+            r.classList.add('tick');
         },
 
         togglePause: function () {
