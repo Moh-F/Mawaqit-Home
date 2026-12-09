@@ -379,6 +379,19 @@
         return r;
     }
 
+    /** Bare letters: no BOM, diacritics, Quranic marks or tatweel, alef forms as one (to compare Quran text). */
+    function bare(t) {
+        return String(t || '').replace(/[\uFEFF\u200F\u200E\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, '')
+            .replace(/[\u0671\u0622\u0623\u0625]/g, '\u0627').replace(/\s+/g, ' ').trim();
+    }
+
+    /** Ayah 1 without the Bismillah the text source puts before it (the Bismillah is read as its own item). */
+    function dropBasmala(t) {
+        var w = String(t || '').replace(/^[\uFEFF\s]+/, '').split(/\s+/);
+        if (w.length > 4 && bare(w.slice(0, 4).join(' ')) === 'بسم الله الرحمن الرحيم') return w.slice(4).join(' ');
+        return String(t || '').replace(/^\uFEFF/, '');
+    }
+
     /** Letters of an ayah without its diacritics (the reading time follows them, as on Android). */
     function letters(text) {
         return String(text || '').replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED\s]/g, '').length || 1;
@@ -414,6 +427,12 @@
         return Math.max(8, Math.min(45, Math.round(4 + w * 0.7)));
     }
 
+    /** Seconds a dhikr said c times stays on its page: time to read it, or c times its words, at most 90 s. */
+    function dhikrSecs(text, c) {
+        var w = String(text || '').split(/\s+/).filter(function (x) { return x; }).length;
+        return Math.max(textSecs(text), Math.min(90, Math.round((c || 1) * Math.max(1.3, w * 0.45))));
+    }
+
     /**
      * When the prayer after adhan idx is over (ms): the iqama (from the mosque, else iqMin minutes after the adhan)
      * plus prayMin minutes. 0 when there is no iqama time.
@@ -437,7 +456,7 @@
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
         mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,
-        weatherKind: weatherKind, letters: letters, readEst: readEst, hms: hms, textSecs: textSecs, prayerEnd: prayerEnd
+        weatherKind: weatherKind, letters: letters, bare: bare, dropBasmala: dropBasmala, readEst: readEst, hms: hms, textSecs: textSecs, dhikrSecs: dhikrSecs, prayerEnd: prayerEnd
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.MHCore = api;

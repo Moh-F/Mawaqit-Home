@@ -69,12 +69,12 @@
         var h = '<div class="' + cls + '">';
         if (it.icon) h += '<span class="mic">' + icon(it.icon) + '</span>';
         var sub = it.sub !== undefined ? val(it.sub) : '';
-        h += '<span class="mt"><span class="ml">' + UI.esc(val(it.label)) + '</span>' + (sub ? '<span class="ms">' + UI.esc(sub) + '</span>' : '') + '</span>';
+        h += '<span class="mt"><span class="ml">' + UI.esc(val(it.label)) + '</span>' + (sub ? '<span class="ms"><span class="mq">' + UI.esc(sub) + '</span></span>' : '') + '</span>';
         if (it.sw) {
             h += '<span class="sw' + (val(it.sw) ? ' on' : '') + '"><i></i></span>';
         } else {
             var v = it.value !== undefined ? val(it.value) : '';
-            if (v !== '' && v !== null) h += '<span class="v' + (it.lr || cur.adjust ? ' lr' : '') + '">' + UI.esc(v) + '</span>';
+            if (v !== '' && v !== null) h += '<span class="v' + (it.lr || cur.adjust ? ' lr' : '') + '"><span class="mq">' + UI.esc(v) + '</span></span>';
             if (it.go) h += CHEV;
         }
         return h + '</div>';
@@ -99,6 +99,40 @@
             else if (bottom > list.scrollTop + list.clientHeight - 10) list.scrollTop = bottom - list.clientHeight + 30;
         }
         scrollBar();
+        marquee(el);
+    }
+
+    /**
+     * A line too long for its row (the grey line under a setting, or its value) scrolls slowly on the selected row,
+     * pauses at the end, and starts again, so the whole sentence can be read.
+     */
+    var mqT = 0;
+    function marquee(el) {
+        clearTimeout(mqT);
+        if (!el || !el.querySelectorAll) return;
+        var boxes = el.querySelectorAll('.ms, .v'), runs = [];
+        for (var i = 0; i < boxes.length; i++) {
+            var b = boxes[i], m = b.firstChild;
+            if (!m || !m.classList || !m.classList.contains('mq')) continue;
+            var over = m.offsetWidth - b.clientWidth;
+            if (over > 4) { b.classList.add('mqon'); runs.push({m: m, over: over + 12}); }
+        }
+        if (!runs.length) return;
+        var longest = 0;
+        runs.forEach(function (r) { longest = Math.max(longest, r.over); });
+        var secs = Math.max(2, longest / 70);                        // ~70 px per second
+        var step = function () {
+            runs.forEach(function (r) { r.m.style.transition = r.m.style.webkitTransition = 'none'; r.m.style.transform = r.m.style.webkitTransform = 'none'; });
+            mqT = setTimeout(function () {
+                runs.forEach(function (r) {
+                    var tr = 'transform ' + (secs * r.over / longest).toFixed(2) + 's linear';
+                    r.m.style.webkitTransition = '-webkit-' + tr; r.m.style.transition = tr;
+                    r.m.style.transform = r.m.style.webkitTransform = 'translateX(' + r.over + 'px)';   // RTL: the hidden end is on the left
+                });
+                mqT = setTimeout(step, secs * 1000 + 2200);
+            }, 1500);
+        };
+        step();
     }
 
     function scrollBar() {
@@ -143,6 +177,7 @@
         refresh: function () { render(); },
 
         close: function () {
+            clearTimeout(mqT);
             cur = null;
             trail = [];
             if (box) UI.show(box, false);

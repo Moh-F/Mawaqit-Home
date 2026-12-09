@@ -1,5 +1,17 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.1
+- Settings: a title or value too long for its row now scrolls slowly on the selected row so the whole sentence can be read.
+- Scheduled Quran readings no longer read the Bismillah twice. The default Ajamy folder (128 kbps) no longer exists on everyayah, so playback fell back to the 64 kbps one, whose ayah-1 files already start with the Bismillah. For that folder the separate Bismillah is skipped and shown as part of ayah 1; the dead folder is skipped at once. The Bismillah is also stripped from the ayah-1 text when the text starts with a hidden mark.
+- Quran bar back as before: time left at its start (counting down), time reached on the moving marker, and at its end (counting up). The ayah / elapsed / left / surah-time line stays under it.
+- Adhkar after the prayer in detail: one dhikr per page with how many times to repeat it (e.g. "3 times", "33 times") and its source; each page stays on long enough for the repetitions. 15 adhkar from the Sunnah (istighfar, tasbih 33/33/33, Ayat al-Kursi, the three Quls…); the Fajr/Maghrib-only ones only after those prayers.
+- The "the adhan of … is about to be called" sentence is now spoken on the TV, like on Android (recorded clips, one per prayer and one for Jumuah). The banner shows at least 4 s so the sentence ends before the adhan. If a clip fails, the chime plays.
+- الإعدادات: النص الطويل في السطر المختار يتحرك ببطء حتى تُقرأ الجملة كاملة.
+- القراءة المجدولة لا تقرأ البسملة مرتين. مجلد العجمي 128 لم يعد موجوداً فكان التشغيل ينتقل لنسخة 64 التي فيها البسملة داخل الآية الأولى؛ صارت البسملة المنفصلة لا تُضاف لهذه النسخة.
+- شريط تقدم القرآن رجع كما كان: الوقت ببدايته متناقص، الوقت على المؤشر، والوقت بنهايته متزايد.
+- أذكار ما بعد الصلاة مفصّلة: كل ذكر بصفحة، مع عدد مرات التكرار ومصدره.
+- جملة «سيُرفع الآن أذان …» صارت منطوقة على التلفاز مثل نسخة الجوال.
+
 ## 1.9.0
 - Quran screen redesigned like the Android player: surah name on top, then reciter • Meccan/Medinan • number of ayahs (• from–to). The ayah being read is shown whole, wrapped over as many lines as it needs and as large as fits (it used to stay on one line and run off the screen), with its number ﴿٤﴾ in the text. Under it: "Ayah 4 of 200 • elapsed • left • surah time" (estimated from the letters of the ayahs not heard yet), a thin progress line, and "OK: pause / resume • Back: end the reading". No time per ayah any more. The home screen stays behind, darkened (new setting, default 88%).
 - Pre-prayer bubble like the Android one: a round "Dhuhr / in / 04:59" badge in the last minutes before each adhan, now also over the prayer board (it was hidden there). Shape (circle / pill), size, seconds and position in the adhan settings. It is no longer hidden when the idle screen hides the cards.

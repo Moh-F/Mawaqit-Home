@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.0';
+    var VERSION = '1.9.1';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -294,7 +294,7 @@
             if (!end || now < end || now > end + 3 * 60000) continue;
             if (!afterAzkar(k, at)) continue;
             Log.info('AZKAR', 'after ' + D.PRAYERS[k] + ' (text)');
-            Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true}, false);
+            Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: true, p: k}, false);
             return;
         }
     }
@@ -669,7 +669,7 @@
         items.push(volKey('صوت التلفاز لأذان الفجر', 'adhan_tv_vol_fajr', 'مثل بقية الصلوات', back, 'مثلاً 5 لأذان أهدأ في الليل'));
         items.push(sec('قبل الأذان'));
         items.push(num('رسالة «سيُرفع الآن الأذان» قبله بـ', 'adhan_pre_secs', 0, 10, 1, ' ث', back, null, '0 = بدون رسالة، والأذان يبدأ في ثانيته بالضبط'));
-        items.push(tog('نغمة تنبيه مع الرسالة', 'ann_snd', null, 'نغمتان هادئتان تنتهيان قبل الأذان (الرسالة 3 ث أو أكثر)'));
+        items.push(tog('نطق «سيُرفع الآن أذان …» بالصوت', 'ann_snd', null, 'تُسمع الجملة مع الرسالة وتنتهي قبل الأذان (الرسالة تظهر 4 ث على الأقل)'));
         items.push(tog('فقاعة «الظهر بعد 05:00»', 'pre_on', null, 'دائرة تعدّ الوقت الباقي للأذان، فوق الشاشة الرئيسية'));
         items.push(num('تظهر الفقاعة قبل الأذان بـ', 'pre_min', 1, 120, 1, ' د', back));
         items.push({label: 'شكل الفقاعة', value: function () { return Store.get('pre_shape') === 'pill' ? 'مستطيلة' : 'دائرة'; },

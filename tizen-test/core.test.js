@@ -237,4 +237,10 @@ t('end of the prayer: mosque iqama, else minutes after the adhan', function () {
     assert.ok(C.textSecs('a b c') >= 8 && C.textSecs(Array(200).join('w ')) === 45);
 });
 
+t('ayah 1 loses the Bismillah the text source puts before it (BOM, Uthmani marks)', function () {
+    assert.strictEqual(C.dropBasmala('\uFEFFبِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ٱلْحَمْدُ لِلَّهِ'), 'ٱلْحَمْدُ لِلَّهِ');
+    assert.strictEqual(C.dropBasmala('بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ تَبَٰرَكَ'), 'تَبَٰرَكَ');
+    assert.strictEqual(C.dropBasmala('الٓمٓ'), 'الٓمٓ');
+});
+
 console.log(n + ' tests passed');
