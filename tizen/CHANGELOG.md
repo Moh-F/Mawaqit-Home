@@ -1,5 +1,11 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.5
+- Fix: the spoken "the adhan of … is about to be called" was never played on the TV (only the chime): files inside the app answer with status 0, which was taken as an error. A clip that fails is tried again next time.
+- Fix: the "today's times" and "auto-open test" tiles had no icon (the TV's fonts lack ◷ ◴). All tiles now use drawn (SVG) icons; the ⏸ sign in the Quran screen and the reading list is gone too.
+- إصلاح: جملة «سيُرفع الآن أذان …» لم تكن تُسمع على التلفاز (كانت تُسمع النغمة فقط): ملفات التطبيق نفسه ترد بحالة 0 فكانت تُعتبر خطأ.
+- إصلاح: أيقونتا «أوقات اليوم» و«تجربة الفتح التلقائي» لم تظهرا (خطوط التلفاز بلا ◷ ◴). كل أيقونات الشريط صارت مرسومة (SVG).
+
 ## 1.9.4
 - Adhkar after the prayer: Ikhlas, Falaq, Nas and Ayat al-Kursi show their ayah numbers again, in gold, with the Quran's digits ﴿١﴾ ﴿٢﴾ ﴿٣﴾ (the empty ۝ marks are gone).
 - أذكار ما بعد الصلاة: الإخلاص والفلق والناس وآية الكرسي رجعت فيها أرقام الآيات بالذهبي وبأرقام القرآن ﴿١﴾ ﴿٢﴾ ﴿٣﴾.

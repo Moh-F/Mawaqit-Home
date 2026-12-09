@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.4';
+    var VERSION = '1.9.5';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -384,12 +384,13 @@
     // ---------------------------------------------------------------- bottom strip
     function buildTiles() {
         var t = [
-            {ic: '⚙', name: 'الإعدادات', act: showSettings},
-            {ic: '۞', name: 'استمع للقرآن', act: quranNow},
-            {ic: '❁', name: 'الأذكار', act: azkarNow},
-            {ic: '◷', name: 'أوقات اليوم', act: showStatus},
-            {ic: '◴', name: 'تجربة الفتح التلقائي', act: alarmTest},
-            {ic: '↻', name: 'تحديث الأوقات', act: function () { loadPage(); fetchPrayer(); fetchWeather(); UI.bubble('جاري التحديث…'); }}
+            // inline SVG icons: the TV's fonts lack many symbols (◷ ◴ showed as empty boxes on the UE50MU6170)
+            {ic: 'gear', name: 'الإعدادات', act: showSettings},
+            {ic: 'quran', name: 'استمع للقرآن', act: quranNow},
+            {ic: 'azkar', name: 'الأذكار', act: azkarNow},
+            {ic: 'clock', name: 'أوقات اليوم', act: showStatus},
+            {ic: 'alarm', name: 'تجربة الفتح التلقائي', act: alarmTest},
+            {ic: 'reload', name: 'تحديث الأوقات', act: function () { loadPage(); fetchPrayer(); fetchWeather(); UI.bubble('جاري التحديث…'); }}
         ];
         (Store.get('fav_apps') || []).forEach(function (a) {
             t.push({img: a.icon, name: a.name, app: a.id, act: function () { TV.launch(a.id); }});
@@ -398,7 +399,7 @@
         var h = '';
         t.forEach(function (x, i) {
             h += '<div class="tile' + (i === st.tileSel ? ' focus' : '') + (i === st.moving ? ' moving' : '') + '">'
-                + (x.img ? '<img src="' + UI.esc(x.img) + '" onerror="this.style.display=\'none\'">' : '<div class="ic">' + x.ic + '</div>')
+                + (x.img ? '<img src="' + UI.esc(x.img) + '" onerror="this.style.display=\'none\'">' : '<div class="ic">' + Menu.icon(x.ic) + '</div>')
                 + '<div>' + UI.esc(x.name) + '</div></div>';
         });
         $('tiles').innerHTML = h;
@@ -859,7 +860,7 @@
             }}
         ];
         (Store.get('quran_items') || []).forEach(function (o) {
-            items.push({label: (o.on === false ? '⏸ ' : '') + 'سورة ' + D.SURAHS[o.s - 1] + (o.a || o.b ? ' (' + (o.a || 1) + '–' + (o.b || 'النهاية') + ')' : ''),
+            items.push({label: (o.on === false ? '(موقوفة) ' : '') + 'سورة ' + D.SURAHS[o.s - 1] + (o.a || o.b ? ' (' + (o.a || 1) + '–' + (o.b || 'النهاية') + ')' : ''),
                 sub: whenLabel(o) + '  •  ' + daysLabel(o.d) + (o.r ? '  •  ' + reciterName(o.r) : '') + (o.v > 0 ? '  •  صوت ' + o.v : ''), go: true, act: function () { editItem(JSON.parse(JSON.stringify(o)), false); }});
         });
         Menu.open('القرآن الكريم', items, showSettings);

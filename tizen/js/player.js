@@ -116,7 +116,8 @@
                 x.responseType = 'arraybuffer';
                 x.timeout = 30000;
                 x.onload = function () {
-                    if (x.status < 200 || x.status >= 300 || !x.response || x.response.byteLength < 1000) { once(null); return; }
+                    // files inside the .wgt (and file://) answer with status 0: that is fine when the bytes are there
+                    if ((x.status !== 0 && (x.status < 200 || x.status >= 300)) || !x.response || x.response.byteLength < 1000) { once(null); return; }
                     try {
                         WA.ctx.decodeAudioData(x.response, function (b) { once(b); }, function () { Log.info('WA', 'cannot decode ' + u.split('/').slice(-2).join('/')); once(null); });
                     } catch (e) { Log.err('WA', e); once(null); }
@@ -185,12 +186,16 @@
             var f = P.voiceFile(idx, at);
             if (!Store.get('ann_snd') || P.voices[f] || !WA.ok()) return;
             P.voices[f] = 'loading';
-            WA.load(f, function (b) { P.voices[f] = b || 'none'; if (!b) Log.info('ADHAN', 'no spoken clip ' + f); });
+            WA.load(f, function (b) {
+                if (b) { P.voices[f] = b; return; }
+                delete P.voices[f];                                     // try again next time instead of the chime for good
+                Log.info('ADHAN', 'no spoken clip ' + f);
+            });
         },
         /** Play the clip (else the chime); returns its length in ms, 0 when nothing played. */
         voice: function (idx, at) {
             var b = P.voices[P.voiceFile(idx, at)];
-            if (!b || typeof b === 'string') return P.chime() ? 1600 : 0;
+            if (!b || typeof b === 'string') { Log.info('ADHAN', 'spoken clip not ready (' + (b || 'none') + '), chime'); return P.chime() ? 1600 : 0; }
             try {
                 var ctx = WA.ctx;
                 if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
@@ -943,8 +948,8 @@
             UI.setNum($('plT1'), C.hms(e.done));                          // end of the bar: time elapsed, counting up
             UI.setRuns($('plInfo'), info);
             if (q.textOnly && it.c > 1 && dur) P.ctrShow(Math.max(1, it.c - Math.floor(pos * it.c / dur)));
-            if (q.paused) $('plHint').textContent = '⏸ متوقف مؤقتاً — OK للمتابعة';
-            else if ($('plHint').textContent.indexOf('⏸') === 0) $('plHint').textContent = q.hint || '';
+            if (q.paused) $('plHint').textContent = 'متوقف مؤقتاً — OK للمتابعة';
+            else if ($('plHint').textContent.indexOf('متوقف مؤقتاً') === 0) $('plHint').textContent = q.hint || '';
             if (!it.file) return;
             var cur = f <= 0.02 ? -1 : C.wordAt(q.words, Math.min(1, f / 0.97));
             if (cur !== q.wordShown) { q.wordShown = cur; paintWords($('plText'), q.words, cur, ayahMark(it)); }
