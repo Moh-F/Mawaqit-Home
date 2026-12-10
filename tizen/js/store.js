@@ -25,6 +25,7 @@
         adhan_wait: 3,
         adhan_return: true,         // after adhan/iqama go back to whatever was on the TV
         adhan_autoopen: true,       // bring the app to the front for the adhan (Tizen alarm)
+        autoopen_secs: 10,          // seconds before the adhan the alarm brings the app to the front (Moh: 10)
         iq_on: false,
         iq_src: 'mosque',           // mosque = iqama times from Mawaqit, manual = minutes below
         iq_0: 20, iq_1: 15, iq_2: 15, iq_3: 7, iq_4: 15,

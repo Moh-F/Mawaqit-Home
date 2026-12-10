@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.5';
+    var VERSION = '1.9.6';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -227,7 +227,8 @@
         if (t && Store.get('adhan_on') && Store.get('adhan_autoopen')) {
             for (var k = 0; k < 5; k++) {
                 if (!(Store.get('adhan_mask') & (1 << k))) continue;
-                var at = C.nextPrayer(t, k, now + 90000) - 60000;
+                // the app comes to the front only this many seconds before the adhan (Moh: 10 s; it keeps running behind)
+                var at = C.nextPrayer(t, k, now + 90000) - Math.max(5, Math.min(120, +Store.get('autoopen_secs') || 10)) * 1000;
                 list.push({at: at, kind: 'adhan', arg: k});
             }
         }
@@ -701,6 +702,7 @@
         items.push(num('بقاء الشاشة بعد انتهاء الدعاء', 'adhan_wait', 0, 60, 1, ' ث', back, null, 'ثم تبدأ الإقامة أو يعود التلفاز لما كان عليه'));
         items.push(sec('فتح التطبيق والرجوع'));
         items.push(tog('فتح التطبيق تلقائياً وقت الأذان', 'adhan_autoopen', scheduleAlarms, 'إذا كان التلفاز يعمل على قناة أو تطبيق آخر'));
+        items.push(num('يظهر التطبيق قبل الأذان بـ', 'autoopen_secs', 5, 120, 5, 'ث', back, scheduleAlarms, 'ما يُشاهَد يتوقف من هذه اللحظة فقط'));
         items.push(tog('الرجوع لما كان يُعرض بعد الأذان', 'adhan_return', null, 'يكمل الفيديو أو القناة من حيث توقّف'));
         items.push(sec('تجربة'));
         items.push({label: 'تجربة الفتح التلقائي', sub: 'يُخفى التطبيق، وبعد دقيقتين يجب أن يظهر وحده بأذان تجريبي', act: alarmTest});
