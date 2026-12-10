@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.6
+- The app comes to the front only 10 seconds before the adhan (was 60), so a video keeps playing until then. New setting "app shows before the adhan by" (5-120 s) under "opening the app and going back".
+- التطبيق يظهر قبل الأذان بـ 10 ثوانٍ فقط (كان 60)، فما يُشاهَد يستمر حتى ذلك الوقت. إعداد جديد «يظهر التطبيق قبل الأذان بـ» (5–120 ث).
+
 ## 1.9.5
 - Fix: the spoken "the adhan of … is about to be called" was never played on the TV (only the chime): files inside the app answer with status 0, which was taken as an error. A clip that fails is tried again next time.
 - Fix: the "today's times" and "auto-open test" tiles had no icon (the TV's fonts lack ◷ ◴). All tiles now use drawn (SVG) icons; the ⏸ sign in the Quran screen and the reading list is gone too.
