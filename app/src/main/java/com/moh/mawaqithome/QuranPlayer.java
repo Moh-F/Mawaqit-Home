@@ -297,12 +297,74 @@ final class QuranPlayer {
         return m;
     }
 
+    private int nxtRetries, skipsInRow;
+
     private void onFail(final MediaPlayer mp, final int idx) {
         try {
             mp.release();
         } catch (Exception ignored) {
         }
-        if (retries >= 3) {
+        if (idx == curIdx + 1) {
+            // The ayah after the one playing did not load: never end the reading for that. After 3 tries it is left
+            // alone and loaded again when its turn comes (advance), with the stall check behind it.
+            if (chained) {
+                try {
+                    if (cur != null) cur.setNextMediaPlayer(null);
+                } catch (Exception ignored) {
+                }
+            }
+            nxt = null;
+            nxtReady = false;
+            chained = false;
+            if (nxtRetries >= 3) {
+                AppLog.info("QURAN", "next ayah index " + idx + " did not load, trying again when its turn comes");
+                return;
+            }
+            nxtRetries++;
+            h.postDelayed(() -> {
+                if (stopped || idx != curIdx + 1) return;
+                nxtReady = false;
+                nxt = create(idx);
+            }, 1500L);
+            return;
+        }
+        if (idx != curIdx) return;                                   // an old ayah: nothing waits for it
+        if (started && retries >= 5) {
+            // Mid-surah: skip this ayah instead of ending the whole reading; only many in a row (no internet) end it
+            if (baseIdx + 1 < bases.size()) {
+                baseIdx++;
+                retries = 0;
+                AppLog.info("QURAN", "switching to folder " + bases.get(baseIdx));
+            } else if (++skipsInRow >= 3) {
+                if (!stopped) cb.onError("تعذّر تحميل صوت الآية — تحقق من الإنترنت أو من القارئ (" + url(idx) + ")");
+                return;
+            } else {
+                AppLog.info("QURAN", "ayah index " + idx + " did not load -> skipping it");
+                retries = 0;
+                curIdx++;
+                if (nxt != null) {
+                    try {
+                        nxt.release();
+                    } catch (Exception ignored) {
+                    }
+                    nxt = null;
+                    nxtReady = false;
+                }
+                chained = false;
+                if (curIdx >= items.size()) {
+                    cb.onDone();
+                    return;
+                }
+            }
+            h.postDelayed(() -> {
+                if (stopped) return;
+                curReady = false;
+                curPlaying = false;
+                cur = create(curIdx);
+            }, 1500L);
+            return;
+        }
+        if (retries >= 3 && !started) {
             if (!started && baseIdx + 1 < bases.size()) {           // first ayah never played: try the next folder name
                 baseIdx++;
                 retries = 0;
@@ -319,15 +381,11 @@ final class QuranPlayer {
         }
         retries++;
         h.postDelayed(() -> {
-            if (stopped) return;
-            if (idx == curIdx) {
-                curReady = false;
-                cur = create(idx);
-            } else if (idx == curIdx + 1) {
-                nxtReady = false;
-                nxt = create(idx);
-            }
-        }, 1500L);
+            if (stopped || idx != curIdx) return;
+            curReady = false;
+            curPlaying = false;
+            cur = create(idx);
+        }, started ? 3000L : 1500L);
     }
 
     private void startCur() {
@@ -335,12 +393,14 @@ final class QuranPlayer {
         try {
             curPlaying = true;
             retries = 0;
+            skipsInRow = 0;
             Item it = items.get(curIdx);
             cb.onAyah(it.ayah, it.text, it.bism, curIdx, items.size());
             cur.start();
             started = true;
             if (nxt == null && curIdx + 1 < items.size()) {
                 nxtReady = false;
+                nxtRetries = 0;
                 nxt = create(curIdx + 1);
             } else tryChain();
         } catch (Exception e) {
@@ -379,6 +439,7 @@ final class QuranPlayer {
             }
             if (curIdx + 1 < items.size()) {
                 nxtReady = false;
+                nxtRetries = 0;
                 nxt = create(curIdx + 1);
             }
         } else if (curReady) startCur();
@@ -414,6 +475,19 @@ final class QuranPlayer {
             stalls = 0;
         }
         stalls++;
+        int d = durMs(), p = posMs();
+        if (cur != null && curPlaying && d > 0 && p >= d - 2500) {
+            // stuck at the very end (no completion came, or the gapless switch did not happen): this ayah is done
+            AppLog.info("QURAN", "ayah index " + curIdx + " stuck at its end (" + p + "/" + d + " ms) -> next");
+            try {
+                cur.setNextMediaPlayer(null);
+            } catch (Exception ignored) {
+            }
+            chained = false;
+            stalls = 0;
+            advance();
+            return;
+        }
         try {
             if (cur != null) cur.release();
         } catch (Exception ignored) {

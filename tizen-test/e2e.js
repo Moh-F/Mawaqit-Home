@@ -298,6 +298,25 @@ server.listen(0, async function () {
     check(await page.evaluate(function () { var q = Player.q; return q && q.wa && q.i === 1 && q.sched && q.sched[1] && q.srcs.length > 0; }), 'Next key restarts the clock at the next ayah');
     await page.evaluate(function () { Player.stop(false); Store.set('q_wa', false); });
 
+    // 1.9.7: a long reading must not keep every played ayah in memory, and must never hang on one that does not come
+    var clip = fs.readFileSync(path.join(ROOT, 'audio', 'ann', 'ann_0.wav'));          // ~2 s "ayahs"
+    await page.route('**/everyayah.com/**', function (route) {
+        if (/001003\.mp3$/.test(route.request().url())) return;                       // ayah 3: never answers
+        route.fulfill({status: 200, contentType: 'audio/wav', headers: {'Access-Control-Allow-Origin': '*'}, body: clip});
+    });
+    await page.evaluate(function () { Store.set('q_wa', true); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
+    await page.waitForTimeout(3800);
+    var mem = await page.evaluate(function () { var q = Player.q; return q && {i: q.i, n: q.srcs.length, wa: q.wa}; });
+    check(mem && mem.wa && mem.i === 1 && mem.n === 1, 'played ayahs are let go (' + JSON.stringify(mem) + ')');
+    await page.waitForTimeout(30000);
+    var hang = await page.evaluate(function () {
+        var l = Log.lines().join('\n');
+        return {again: /not ready \d+ s after/.test(l), off: /web audio off \(ayah 3 not ready after 15 s\)|web audio off \(.*again\)/.test(l), wa: Player.q && Player.q.wa};
+    });
+    check(hang.again && hang.off && hang.wa === false, 'an ayah that never loads: tried again, then the <audio> player goes on (' + JSON.stringify(hang) + ')');
+    await page.evaluate(function () { Player.stop(false); Store.set('q_wa', false); });
+    await page.unroute('**/everyayah.com/**');
+
     // Quran through one <audio> (the switch off, or Web Audio missing)
     await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(1500);
