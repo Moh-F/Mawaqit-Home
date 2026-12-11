@@ -1,5 +1,11 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.7
+- Fix: a long scheduled reading (al-Baqarah) froze after ~11 minutes. Every ayah already played stayed in the TV's memory (about 20 MB a minute) until the memory ran out; played ayahs are now let go.
+- The reading can no longer hang: if the audio clock stops, or the next ayah does not arrive 6 s after the previous one ended, it starts again from there; a second time (or 15 s without the ayah) it goes on with the normal audio player. A decode that never answers is given up after 25 s, and an ayah that stops moving in the audio player for 25 s moves on to the next one.
+- إصلاح: القراءة المجدولة الطويلة (البقرة) كانت تعلق بعد ~11 دقيقة؛ كل آية انقرأت كانت تبقى بذاكرة التلفاز (~20 ميغا بالدقيقة) لحد ما تخلص الذاكرة. صارت الآيات المقروءة تُحذف.
+- القراءة ما عاد تعلق: إذا وقف الصوت أو ما وصلت الآية التالية خلال 6 ث، تعيد من مكانها؛ وإذا تكرر (أو 15 ث بلا آية) تكمل بالمشغّل العادي. وإذا وقفت آية بالمشغّل العادي 25 ث تنتقل للتالية.
+
 ## 1.9.6
 - The app comes to the front only 10 seconds before the adhan (was 60), so a video keeps playing until then. New setting "app shows before the adhan by" (5-120 s) under "opening the app and going back".
 - التطبيق يظهر قبل الأذان بـ 10 ثوانٍ فقط (كان 60)، فما يُشاهَد يستمر حتى ذلك الوقت. إعداد جديد «يظهر التطبيق قبل الأذان بـ» (5–120 ث).
