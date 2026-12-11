@@ -25,9 +25,14 @@ public final class CecProbe {
     /** Runs on a worker thread (blocks up to ~15 s). Returns one of the constants above. */
     static int query(Context ctx) {
         String apk = ctx.getApplicationInfo().sourceDir;
-        String[] r = AdbShell.runSync(ctx, "CLASSPATH=" + apk + " app_process /system/bin " + CecProbe.class.getName(), 15_000L);
-        Matcher m = OUT.matcher(r[1]);
-        int st = m.find() ? Integer.parseInt(m.group(1)) : FAILED;
+        String cmd = "CLASSPATH=" + apk + " app_process /system/bin " + CecProbe.class.getName();
+        String[] r = null;
+        int st = FAILED;
+        for (int k = 0; k < 2 && st == FAILED; k++) {                // one retry: a dropped adb stream is not an answer
+            r = AdbShell.runSync(ctx, cmd, 15_000L);
+            Matcher m = OUT.matcher(r[1]);
+            if (m.find()) st = Integer.parseInt(m.group(1));
+        }
         AppLog.info("CEC", "TV power status: " + st + " (" + label(st) + ")"
                 + (st == FAILED ? " — " + r[1].trim().replace('\n', ' ') : ""));
         return st;

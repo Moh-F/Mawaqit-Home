@@ -193,19 +193,29 @@ final class MiniAdb implements AutoCloseable {
         }
     }
 
-    /** Runs "shell:cmd" and returns {exitCode, output}. */
+    private int nextLocal = 0;
+
+    /**
+     * Runs "shell:cmd" and returns {exitCode, output}. One shell command on a new stream. Every stream gets its own local id and messages for older streams are
+     * skipped: adbd's late CLSE for the previous command used to end the next one at once with empty output
+     * (every second command on a reused connection "failed").
+     */
     Object[] shell(String cmd) throws Exception {
-        send(A_OPEN, 1, 0, ("shell:" + cmd + "; echo __rc=$?\0").getBytes("UTF-8"));
+        int local = ++nextLocal;
+        if (nextLocal > 1_000_000) nextLocal = 0;
+        send(A_OPEN, local, 0, ("shell:" + cmd + "; echo __rc=$?\0").getBytes("UTF-8"));
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         int remote = 0;
         while (true) {
             Msg m = recv();
+            if (m.a1 != local) continue;                       // left over from an earlier stream
             if (m.cmd == A_OKAY) {
                 remote = m.a0;
             } else if (m.cmd == A_WRTE) {
                 all.write(m.data);
-                send(A_OKAY, 1, m.a0, new byte[0]);
+                send(A_OKAY, local, m.a0, new byte[0]);
             } else if (m.cmd == A_CLSE) {
+                if (m.a0 != 0) send(A_CLSE, local, m.a0, new byte[0]);
                 break;
             }
         }
