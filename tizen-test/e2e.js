@@ -15,8 +15,13 @@ var d = new Date(), nowMin = d.getHours() * 60 + d.getMinutes();
 var next = nowMin + 2;
 var times = [next - 600, next - 300, next, next + 120, next + 240].map(function (m) { return Math.max(1, Math.min(1438, m)); });
 for (var i = 1; i < 5; i++) if (times[i] <= times[i - 1]) times[i] = times[i - 1] + 1;
-var conf = {name: 'مسجد التجربة', times: times.map(hm), shuruq: hm(times[0] + 90), jumua: '13:30', latitude: '49.24', longitude: '6.99',
-    hijriAdjustment: 0, iqamaCalendar: [], calendar: []};
+// the times live only in the mosque calendar (today + tomorrow); confData.times is deliberately stale (a cached /m/ page)
+var calendar = [], tmr = new Date(d.getTime() + 86400000);
+for (var mi = 0; mi < 12; mi++) calendar.push({});
+calendar[d.getMonth()][String(d.getDate())] = [hm(times[0]), hm(times[0] + 90)].concat(times.slice(1).map(hm));
+calendar[tmr.getMonth()][String(tmr.getDate())] = [hm(times[0]), hm(times[0] + 90)].concat(times.slice(1).map(hm));
+var conf = {name: 'مسجد التجربة', times: times.map(function (m) { return hm(m - 30); }), shuruq: '07:45', jumua: '13:30', latitude: '49.24', longitude: '6.99',
+    hijriAdjustment: 0, iqamaCalendar: [], calendar: calendar};
 var mosque = '<!doctype html><html><body style="margin:0;background:#0b3d2e;color:#fff;font:60px sans-serif;display:flex;align-items:center;'
     + 'justify-content:center;height:100vh">صفحة Mawaqit (وهمية للاختبار)<script>var confData = ' + JSON.stringify(conf) + ';</script></body></html>';
 var weather = {current: {temperature_2m: 7.4, relative_humidity_2m: 81, weather_code: 3, apparent_temperature: 4.1, wind_speed_10m: 14, is_day: 1},
@@ -70,7 +75,9 @@ server.listen(0, async function () {
     await page.waitForFunction(function () { return document.getElementById('splash').classList.contains('gone'); }, null, {timeout: 15000});
     await page.waitForTimeout(800);
     var pd = await page.evaluate(function () { return App.prayerData(); });
-    check(pd && pd.times[2] === times[2], 'prayer times read from the Mawaqit page (confData)');
+    check(pd && pd.times[2] === times[2], 'prayer times read from the mosque calendar, not the stale confData.times');
+    var ts = await page.evaluate(function () { var e = document.getElementById('tstat'); return e.className + '|' + e.textContent; });
+    check(/^ts-online\|● أونلاين$/.test(ts), 'green "● أونلاين" status (' + ts + ')');
     check(await page.evaluate(function () { return !document.getElementById('weather').classList.contains('off'); }), 'weather card shown');
     await shot('01-main');
     check(await page.evaluate(function () {

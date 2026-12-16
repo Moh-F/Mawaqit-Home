@@ -29,23 +29,7 @@ t('extractConfData handles braces in strings', function () {
     assert.strictEqual(C.extractConfData('<html>nothing</html>'), null);
 });
 
-t('parseConf: today uses confData.times, iqama relative and absolute', function () {
-    var c = C.extractConfData(page);
-    var today = new Date();
-    var p = C.parseConf(c, today);
-    assert.deepStrictEqual(p.times, [370, 750, 901, 1040, 1125]);
-    assert.strictEqual(p.jumua, 780);
-    assert.strictEqual(p.lat, 49.24);
-    assert.strictEqual(p.hijriAdj, -1);
-    if (today.getDate() === 1) {
-        assert.deepStrictEqual(p.iqama, [390, 760, 920, 1045, 1140]);
-        assert.strictEqual(p.shuruq, 460);
-    } else {
-        assert.strictEqual(p.shuruq, 470);
-    }
-});
-
-t('parseConf: another day falls back to the calendar (6 values incl. shuruq)', function () {
+t('parseConf: always the calendar of the date, never the (possibly weeks-old) confData.times', function () {
     var c = C.extractConfData(page);
     var d = new Date();
     d.setMonth(d.getMonth() + 1, 1);
@@ -53,6 +37,31 @@ t('parseConf: another day falls back to the calendar (6 values incl. shuruq)', f
     assert.deepStrictEqual(p.times, [360, 720, 840, 960, 1080]);
     assert.strictEqual(p.shuruq, 460);
     assert.deepStrictEqual(p.iqama, [380, 730, 920, 965, 1140]);
+    assert.strictEqual(p.jumua, 780);
+    assert.strictEqual(p.lat, 49.24);
+    assert.strictEqual(p.hijriAdj, -1);
+    var today = new Date();
+    if (today.getDate() === 1) assert.deepStrictEqual(C.parseConf(c, today).times, [360, 720, 840, 960, 1080]);
+    else assert.strictEqual(C.parseConf(c, today), null);      // no calendar entry for today -> no times (no guessing)
+});
+
+t('parseConf: no calendar -> null even when confData.times exists', function () {
+    assert.strictEqual(C.parseConf({times: ['06:10', '12:30', '15:01', '17:20', '18:45']}, new Date()), null);
+});
+
+t('extractConfData decodes the obfuscated screen-payload of desktop pages', function () {
+    var conf = {name: 'بيتي', calendar: [{'16': ['06:28', '08:16', '12:28', '14:18', '16:37', '18:07']}]};
+    var json = unescape(encodeURIComponent(JSON.stringify(conf)));       // UTF-8 bytes as chars
+    var salt = 'ABCDEFGHIJKLMNOP', key = C.MW_KEY, out = salt;
+    for (var i = 0; i < json.length; i++) out += String.fromCharCode(json.charCodeAt(i) ^ salt.charCodeAt(i % 16) ^ key.charCodeAt(i % 32));
+    var html = '<script>let mosqueId = 1</script><script type="application/octet-stream" id="screen-payload">'
+        + Buffer.from(out, 'latin1').toString('base64') + '\n</script>';
+    var c = C.extractConfData(html);
+    assert.strictEqual(c.name, 'بيتي');
+    assert.deepStrictEqual(C.timesFromArray(c.calendar[0]['16']), [388, 748, 858, 997, 1087]);
+    assert.strictEqual(C.extractConfData(html, 'wrongkeywrongkeywrongkeywrongkey'), null);
+    assert.strictEqual(C.payloadKey('var i="k3Yq9vT2mW8xR4pL7nB1cZ6hJ0sD5fGa";document.getElementById("screen-payload")'), C.MW_KEY);
+    assert.strictEqual(C.payloadKey('nothing here'), null);
 });
 
 t('timesFromArray rejects unordered times', function () {
@@ -203,9 +212,12 @@ t('Ramadan: starts at the Maghrib before the 1st, ends at the last Maghrib', fun
 });
 
 t('parseConf: imsak minutes from the mosque', function () {
-    var p = C.parseConf({times: ['05:00', '13:00', '16:00', '19:00', '20:30'], imsakNbMinBeforeFajr: 15});
+    var cal = [], d = new Date(), m = {};
+    m[String(d.getDate())] = ['05:00', '13:00', '16:00', '19:00', '20:30'];
+    for (var i = 0; i < 12; i++) cal.push(i === d.getMonth() ? m : {});
+    var p = C.parseConf({calendar: cal, imsakNbMinBeforeFajr: 15}, d);
     assert.strictEqual(p.imsakMin, 15);
-    assert.strictEqual(C.parseConf({times: ['05:00', '13:00', '16:00', '19:00', '20:30']}).imsakMin, null);
+    assert.strictEqual(C.parseConf({calendar: cal}, d).imsakMin, null);
 });
 
 t('reading time: estimated by letters, exact once all lengths are known', function () {

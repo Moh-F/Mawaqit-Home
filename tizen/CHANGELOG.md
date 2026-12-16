@@ -1,5 +1,14 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.8
+- Fix: wrong adhan times. The desktop Mawaqit page (e.g. "byty") no longer has `confData` in its HTML (it is now an obfuscated `screen-payload`), so the app fell back to calculated Aladhan (Diyanet) times — e.g. Asr 14:22 instead of the mosque's 14:18. The payload is now decoded (the key is read from the page scripts if Mawaqit changes it).
+- Times come ONLY from the mosque's own calendar for today's date. `confData.times` is no longer used: the /m/ pages are served from a cache that was 26 days old. The Aladhan fallback is removed. Offline, the last calendar of the same page is used; with none, there are no times and no adhan, and a red message says so.
+- Tomorrow's alarms (auto-open before Fajr) use tomorrow's calendar entry.
+- New status at the top: green dot "أونلاين" when the mosque page was read in the last 3 h, amber when the saved calendar is used. Setting under the cards ("times_badge", synced with Android).
+- إصلاح: أوقات أذان خاطئة. صفحة Mawaqit (مثل «بيتي») صارت تخفي الأوقات بصيغة مشفّرة فكان التطبيق يأخذ أوقات Aladhan المحسوبة (العصر 14:22 بدل 14:18). صار يفك الصيغة الجديدة.
+- الأوقات من تقويم المسجد نفسه لتاريخ اليوم فقط، لا مصدر بديل أبداً. بدون إنترنت: آخر تقويم محفوظ لنفس الصفحة؛ وإذا لا يوجد: لا أذان ورسالة حمراء «تعذّر جلب أوقات الصلاة الصحيحة».
+- نقطة خضراء «أونلاين» بأعلى الشاشة عندما تُقرأ صفحة المسجد بنجاح.
+
 ## 1.9.7
 - Fix: a long scheduled reading (al-Baqarah) froze after ~11 minutes. Every ayah already played stayed in the TV's memory (about 20 MB a minute) until the memory ran out; played ayahs are now let go.
 - The reading can no longer hang: if the audio clock stops, or the next ayah does not arrive 6 s after the previous one ended, it starts again from there; a second time (or 15 s without the ayah) it goes on with the normal audio player. A decode that never answers is given up after 25 s, and an ayah that stops moving in the audio player for 25 s moves on to the next one.

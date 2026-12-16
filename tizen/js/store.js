@@ -40,6 +40,7 @@
         pre_size: 100,
         w_on: true, w_city: '', w_lat: null, w_lon: null,
         clock_on: true,
+        times_badge: true,          // "● أونلاين" when the mosque page was read (same key as Android)
         dev_name: true,             // small "current device" label at the top centre (same key as Android)
         cd_on: true, cd_ramadan: true, cd_fitr: true, cd_adha: true, cd_fajr: true, cd_maghrib: true, cd_pray_ramadan: true,
         cd_events: [],

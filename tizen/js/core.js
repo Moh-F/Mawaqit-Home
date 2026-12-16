@@ -28,8 +28,49 @@
         return h * 60 + mi;
     }
 
+    /** The key of Mawaqit's page script (build/3109.*.js); if it changes, the app reads the new one from the page scripts. */
+    var MW_KEY = 'k3Yq9vT2mW8xR4pL7nB1cZ6hJ0sD5fGa';
+
+    /** The base64 text of <script id="screen-payload"> (desktop Mawaqit pages since 12-2026), or null. */
+    function screenPayload(html) {
+        var m = typeof html === 'string' && /id=["']screen-payload["'][^>]*>([^<]+)</.exec(html);
+        return m ? m[1].replace(/\s+/g, '') : null;
+    }
+
+    /** Same as the page: atob, 16-byte salt, byte ^ salt[i % 16] ^ key[i % 32], UTF-8, JSON. Null on failure. */
+    function decodePayload(b64, key) {
+        try {
+            var e = atob(b64), n = '';
+            key = key || MW_KEY;
+            if (e.length <= 16) return null;
+            for (var s = 16; s < e.length; s++) {
+                var o = s - 16;
+                n += String.fromCharCode(e.charCodeAt(s) ^ e.charCodeAt(o % 16) ^ key.charCodeAt(o % key.length));
+            }
+            try { n = decodeURIComponent(escape(n)); } catch (x) { /* plain ASCII / escaped JSON */ }
+            return JSON.parse(n);
+        } catch (err) {
+            return null;
+        }
+    }
+
+    /** The decode key read from a Mawaqit page script, or null. */
+    function payloadKey(js) {
+        if (typeof js !== 'string' || js.indexOf('screen-payload') < 0) return null;
+        var m = /["']([A-Za-z0-9]{32})["']/.exec(js);
+        return m ? m[1] : null;
+    }
+
+    /** confData of a Mawaqit page: the "confData = {...}" literal (/m/ pages) or the obfuscated payload. Null if neither. */
+    function extractConfData(html, key) {
+        var lit = confLiteral(html);
+        if (lit) return lit;
+        var p = screenPayload(html);
+        return p ? decodePayload(p, key) : null;
+    }
+
     /** The JSON object literal that follows "confData =" in the Mawaqit page, or null. */
-    function extractConfData(html) {
+    function confLiteral(html) {
         if (typeof html !== 'string') return null;
         var i = html.search(/confData\s*=\s*\{/);
         if (i < 0) return null;
@@ -82,16 +123,13 @@
     function parseConf(conf, date) {
         if (!conf || typeof conf !== 'object') return null;
         date = date || new Date();
-        var today = new Date();
-        var sameDay = date.toDateString() === today.toDateString();
+        // Only the mosque's calendar for this exact date. Never confData.times: the /m/ pages come from Cloudflare's
+        // cache (26 days old seen on 12-16), so "times" can be weeks out of date.
         var times = null, shuruq = -1;
         var cal = calEntry(conf.calendar, date);
-        if (sameDay && conf.times) times = timesFromArray(conf.times);
-        if (!times && cal) times = timesFromArray(cal);
-        if (!times && conf.times) times = timesFromArray(conf.times);
+        if (cal) times = timesFromArray(cal);
         if (!times) return null;
         if (cal && cal.length === 6) shuruq = parseHm(cal[1]);
-        if (shuruq < 0 && sameDay) shuruq = parseHm(conf.shuruq);
         var iq = [-1, -1, -1, -1, -1];
         var ic = calEntry(conf.iqamaCalendar, date);
         if (ic && ic.length >= 5) {
@@ -451,7 +489,8 @@
     var api = {
         phaseTheme: phaseTheme, THEME_SKY: THEME_SKY, ramadanNow: ramadanNow, ramadanTimes: ramadanTimes,
         skyPhase: skyPhase, prayerSpan: prayerSpan,
-        DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, timesFromArray: timesFromArray,
+        DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, MW_KEY: MW_KEY,
+        screenPayload: screenPayload, decodePayload: decodePayload, payloadKey: payloadKey, timesFromArray: timesFromArray,
         parseConf: parseConf, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
         mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, moonAge: moonAge,
