@@ -27,7 +27,25 @@ public final class WakeScheduler {
         return c.getSharedPreferences("cfg", Context.MODE_PRIVATE);
     }
 
+    /** Today's five prayer minutes (from the mosque's Mawaqit calendar), or null when not known. */
     public static int[] load(SharedPreferences p) {
+        return loadFor(p, 0);
+    }
+
+    /**
+     * The prayer minutes for today + dayOffset. Only the mosque's own calendar counts (MosqueTimes); the plain
+     * "prayers" copy is used only for the exact day it was saved, and never if it came from a calculated source.
+     */
+    public static int[] loadFor(SharedPreferences p, int dayOffset) {
+        Calendar day = Calendar.getInstance();
+        day.add(Calendar.DAY_OF_YEAR, dayOffset);
+        String url = p.getString("url_v2", "");
+        if (url.isEmpty() || MosqueTimes.hasFor(p, url)) {
+            int[] t = MosqueTimes.forDate(p, day);
+            if (t != null) return t;
+        }
+        if (!MosqueTimes.dayKey(day).equals(p.getString("prayers_day", ""))) return null;
+        if (p.getString("prayers_src", "").contains("Aladhan")) return null;
         String s = p.getString("prayers", "");
         if (s.isEmpty()) return null;
         String[] parts = s.split(",");
@@ -47,7 +65,8 @@ public final class WakeScheduler {
             if (i > 0) sb.append(',');
             sb.append(t[i]);
         }
-        p.edit().putString("prayers", sb.toString()).putString("prayers_src", source).apply();
+        p.edit().putString("prayers", sb.toString()).putString("prayers_src", source)
+                .putString("prayers_day", MosqueTimes.dayKey(Calendar.getInstance())).apply();
     }
 
     /** True from LEAD_MIN before an adhan until AFTER_MIN after it. */
@@ -62,8 +81,8 @@ public final class WakeScheduler {
     }
 
     /**
-     * Schedules one exact alarm for the next "adhan minus LEAD_MIN" (today or tomorrow;
-     * tomorrow uses today's times, which is accurate to a couple of minutes).
+     * Schedules one exact alarm for the next "adhan minus LEAD_MIN" (today or tomorrow, each from its own
+     * calendar day of the mosque).
      * Returns the alarm time in ms, or 0 if prayer times are not known.
      */
     public static long scheduleNext(Context ctx) {
@@ -71,12 +90,13 @@ public final class WakeScheduler {
         QuranSched.schedule(ctx);
         HaHook.schedule(ctx);
         SharedPreferences p = prefs(ctx);
-        int[] t = load(p);
-        if (t == null) return 0L;
+        if (load(p) == null && loadFor(p, 1) == null) return 0L;
 
         long now = System.currentTimeMillis();
         long best = Long.MAX_VALUE;
         for (int d = 0; d <= 1; d++) {
+            int[] t = loadFor(p, d);
+            if (t == null) continue;
             Calendar c = Calendar.getInstance();
             c.set(Calendar.HOUR_OF_DAY, 0);
             c.set(Calendar.MINUTE, 0);
@@ -123,14 +143,15 @@ public final class WakeScheduler {
                 am.cancel(PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT));
                 return;
             }
-            int[] t = load(p);
-            if (t == null) return;
+            if (load(p) == null && loadFor(p, 1) == null) return;
             int mask = p.getInt("adhan_mask", 31);
             long now = System.currentTimeMillis();
             long lead = leadMs(p);   // media pause + announcement before the adhan
             long best = Long.MAX_VALUE;
             int bi = -1;
             for (int d = 0; d <= 1; d++) {
+                int[] t = loadFor(p, d);
+                if (t == null) continue;
                 Calendar c = Calendar.getInstance();
                 c.set(Calendar.HOUR_OF_DAY, 0);
                 c.set(Calendar.MINUTE, 0);

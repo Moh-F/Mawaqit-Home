@@ -2,13 +2,15 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.7';
+    var VERSION = '1.9.8';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
     var st = {
         prefetchAt: {},      // prayer index -> when its adhan was last downloaded ahead
         conf: null,          // raw Mawaqit confData (cached)
+        confAt: 0,           // when the mosque page was last read
+        confFresh: false,    // the last read of the page worked (else: saved calendar)
         pd: null,            // parsed for today: {times, shuruq, jumua, iqama, name, lat, lon, hijriAdj}
         source: '—',
         weather: null,
@@ -60,42 +62,70 @@
     function parseToday() {
         if (!st.conf) return false;
         var pd = C.parseConf(st.conf, new Date());
-        if (!pd) return false;
-        setPrayer(pd, 'صفحة Mawaqit (confData)');
+        if (!pd) { st.pd = null; st.source = '—'; scheduleAlarms(); timesBadge(); return false; }
+        setPrayer(pd, st.confFresh ? 'صفحة المسجد (Mawaqit)' : 'أوقات المسجد المحفوظة');
+        timesBadge();
         return true;
     }
 
+    /**
+     * Prayer times come ONLY from the mosque's Mawaqit page (its calendar). No calculated fallback: if the page
+     * cannot be read, the last calendar of this page is kept (still the mosque's own times for today's date);
+     * with none there are no times, no adhan, and the screen says so.
+     */
     function fetchPrayer(done) {
         var url = Store.get('url');
+        function finish() { if (done) done(); }
         http(url, function (html) {
-            var conf = C.extractConfData(html);
-            if (conf && C.parseConf(conf, new Date())) {
-                st.conf = conf;
-                Store.cachePut('conf', {url: url, at: Date.now(), conf: conf});
-                parseToday();
-            } else {
-                Log.info('PRAYER', 'confData not found in page -> fallback');
-                fetchAladhan();
-            }
-            if (done) done();
+            var conf = C.extractConfData(html, Store.cacheGet('mwkey') || C.MW_KEY);
+            if (conf && C.parseConf(conf, new Date())) { gotConf(url, conf); finish(); return; }
+            var p = C.screenPayload(html);
+            if (!p) { noTimes('no prayer calendar in the page'); finish(); return; }
+            findKey(url, html, function (k) {                      // Mawaqit changed the page key: read the new one
+                var c2 = k && C.decodePayload(p, k);
+                if (c2 && C.parseConf(c2, new Date())) { Store.cachePut('mwkey', k); gotConf(url, c2); }
+                else noTimes('page payload could not be read');
+                finish();
+            });
         }, function (e) {
             Log.err('PRAYER', e);
-            if (!st.pd) fetchAladhan();
-            if (done) done();
+            noTimes(String(e && e.message || e));
+            finish();
         }, 25000);
     }
 
-    function fetchAladhan() {
-        var loc = location();
-        var d = new Date();
-        var day = C.pad2(d.getDate()) + '-' + C.pad2(d.getMonth() + 1) + '-' + d.getFullYear();
-        json('https://api.aladhan.com/v1/timings/' + day + '?latitude=' + loc.lat + '&longitude=' + loc.lon + '&method=13', function (o) {
-            var tm = o && o.data && o.data.timings;
-            var t = tm && C.timesFromArray([tm.Fajr, tm.Dhuhr, tm.Asr, tm.Maghrib, tm.Isha]);
-            if (!t) return;
-            setPrayer({times: t, shuruq: C.parseHm(tm.Sunrise), jumua: -1, iqama: [-1, -1, -1, -1, -1], name: '', lat: loc.lat, lon: loc.lon, hijriAdj: null},
-                'Aladhan (Diyanet) — بديل');
-        }, function (e) { Log.err('ALADHAN', e); });
+    function gotConf(url, conf) {
+        st.conf = conf;
+        st.confAt = Date.now();
+        st.confFresh = true;
+        Store.cachePut('conf', {url: url, at: st.confAt, conf: conf});
+        parseToday();
+    }
+
+    function noTimes(why) {
+        st.confFresh = false;
+        if (parseToday()) { Log.info('PRAYER', 'mosque page not read (' + why + ') -> saved mosque calendar'); return; }
+        st.pd = null;
+        st.source = '—';
+        Log.err('PRAYER', 'no prayer times from the mosque page: ' + why + ' (no adhan until it loads)');
+        scheduleAlarms();
+        timesBadge();
+    }
+
+    function findKey(url, html, cb) {
+        var origin = (/^https?:\/\/[^\/]+/.exec(url) || [''])[0], srcs = [], m, re = /src="(\/build\/[^"]+\.js)"/g;
+        while ((m = re.exec(html))) srcs.push(origin + m[1]);
+        (function next(i) {
+            if (i >= srcs.length) { cb(null); return; }
+            http(srcs[i], function (js) { var k = C.payloadKey(js); if (k) cb(k); else next(i + 1); },
+                function () { next(i + 1); }, 15000);
+        })(0);
+    }
+
+    /** "● أونلاين" (green dot) when the mosque page was read in the last 3 h; red message when there are no times. */
+    function timesBadge() {
+        var state = !st.pd ? 'none' : (st.confFresh && navigator.onLine !== false && Date.now() - st.confAt < 3 * 3600000) ? 'online' : 'saved';
+        UI.timesStat(state);
     }
 
     function location() {
@@ -221,6 +251,18 @@
     }
 
     // ---------------------------------------------------------------- alarms: bring the app forward for each event
+    /** Next time (ms) of prayer k after 'from', each day from the mosque calendar of that day (tomorrow's Fajr is exact). */
+    function prayerAt(k, from) {
+        for (var d = 0; d < 3; d++) {
+            var day = new Date(from + d * C.DAY), pd = st.conf ? C.parseConf(st.conf, day) : (d === 0 ? st.pd : null);
+            var t = pd && pd.times;
+            if (!t) continue;
+            var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(t[k] / 60), t[k] % 60, 0, 0).getTime();
+            if (at > from) return at;
+        }
+        return C.nextPrayer(st.pd.times, k, from);
+    }
+
     function scheduleAlarms() {
         var list = [], now = Date.now();
         var t = st.pd && st.pd.times;
@@ -228,7 +270,7 @@
             for (var k = 0; k < 5; k++) {
                 if (!(Store.get('adhan_mask') & (1 << k))) continue;
                 // the app comes to the front only this many seconds before the adhan (Moh: 10 s; it keeps running behind)
-                var at = C.nextPrayer(t, k, now + 90000) - Math.max(5, Math.min(120, +Store.get('autoopen_secs') || 10)) * 1000;
+                var at = prayerAt(k, now + 90000) - Math.max(5, Math.min(120, +Store.get('autoopen_secs') || 10)) * 1000;
                 list.push({at: at, kind: 'adhan', arg: k});
             }
         }
@@ -989,6 +1031,7 @@
             tog('الشروق والجمعة بجانب الساعة', 'b_side', null, 'الشروق يمين الساعة، والجمعة يسارها'),
             tog('الساعة والتاريخ', 'clock_on', UI.clock),
             tog('اسم الجهاز بأعلى الشاشة', 'dev_name', UI.devName),
+            tog('حالة أوقات الصلاة بأعلى الشاشة (● أونلاين)', 'times_badge', timesBadge),
             posItem('clock', 'الساعة'),
             tog('بطاقة الطقس', 'w_on', function () { UI.weather(st.weather); }),
             posItem('weather', 'الطقس'),
@@ -1345,7 +1388,7 @@
         Menu.info('حول Mawaqit Home', 'Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار ' + VERSION
             + '\n\nالجهاز: ' + TV.model()
             + '\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.'
-            + '\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك (المحتوى لأصحابه)، والبديل Aladhan. الطقس: Open-Meteo (CC BY 4.0). '
+            + '\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك فقط (المحتوى لأصحابه)، بدون أي مصدر بديل. الطقس: Open-Meteo (CC BY 4.0). '
             + 'نص القرآن: api.alquran.cloud، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).'
             + '\n\n© 2026 Moh-F. جميع الحقوق محفوظة.', showSettings);
     }
@@ -1383,7 +1426,7 @@
     }
 
     // ---------------------------------------------------------------- main loop
-    var lastMoon = 0, lastWeather = Date.now(), lastPrayerFetch = Date.now(), lastShift = 0, lastBackup = '';
+    var lastMoon = 0, lastWeather = Date.now(), lastPrayerFetch = Date.now(), lastShift = 0, lastBackup = '', lastBadge = 0;
 
     function tick() {
         var now = Date.now(), d = new Date(now);
@@ -1408,7 +1451,9 @@
         }
         netWatch(now);
         if (now - lastWeather > 600000) { lastWeather = now; fetchWeather(); }
-        if (now - lastPrayerFetch > 3600000) { lastPrayerFetch = now; fetchPrayer(); }
+        // hourly; every 2 min while there are no mosque times at all
+        if (now - lastPrayerFetch > (st.pd ? 3600000 : 120000)) { lastPrayerFetch = now; fetchPrayer(); }
+        if (now - lastBadge > 30000) { lastBadge = now; timesBadge(); }
         if (Store.get('bg_mode') === 'live' && now - st.pageLoadedAt > Store.get('reload_h') * 3600000 && !Player.busy()) loadPage();
     }
 
@@ -1485,7 +1530,8 @@
         UI.placeAll();
         Log.info('APP', 'start v' + VERSION + ' on ' + (TV.tizen ? 'Tizen' : 'browser'));
         var cc = Store.cacheGet('conf');
-        if (cc && cc.conf && cc.url === Store.get('url')) { st.conf = cc.conf; parseToday(); }
+        if (cc && cc.conf && cc.url === Store.get('url')) { st.conf = cc.conf; st.confAt = cc.at || 0; parseToday(); }
+        timesBadge();
         st.weather = Store.cacheGet('weather');
         UI.weather(st.weather);
         UI.splash(30);

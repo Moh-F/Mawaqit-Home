@@ -158,9 +158,12 @@ public class MainActivity extends Activity {
     private static final String[] CAT_ICONS = {"📁", "📡", "🎬", "🛠", "🎮", "📚", "🎵", "⭐",
             "🏠", "🌐", "📺", "🔧"};
 
+    /** The mosque's full-year calendar from the page (never confData.times: it can be a weeks-old cached copy). */
     private static final String JS_TIMES =
             "(function(){try{var c=(typeof confData!=='undefined')?confData:window.confData;"
-                    + "if(!c||!c.times)return null;return JSON.stringify(c.times);}catch(e){return null;}})()";
+                    + "if(!c||!c.calendar||c.calendar.length!==12)return null;"
+                    + "return JSON.stringify({calendar:c.calendar,iqamaCalendar:c.iqamaCalendar||null,"
+                    + "name:c.name||'',jumua:c.jumua||''});}catch(e){return null;}})()";
 
     private static class Shortcut {
         final String icon, label;
@@ -338,6 +341,8 @@ public class MainActivity extends Activity {
     private boolean pageOk = false, errorThisLoad = false, resumed = false;
     /** Until this time (elapsedRealtime) no "no internet" notice: Wi-Fi needs a few seconds after standby. */
     private long netGraceUntil = 0L;
+    private boolean timesMissing = false;    // no mosque times for today (already reported once)
+    private TextView timesBadge;             // "● أونلاين" / offline / "تعذر جلب أوقات الصلاة"
     private boolean bubbleNet = false;                 // the bubble shows a network notice
     private static final long NET_GRACE_MS = 45_000L;
     private long pageLoadedAt = 0L;
@@ -461,6 +466,7 @@ public class MainActivity extends Activity {
             }
             if (d != lastDay) autoBackup();
             lastDay = d;
+            updateTimesBadge();
             maybeShowNotice();
             handler.postDelayed(this, 30_000L);
         }
@@ -620,6 +626,7 @@ public class MainActivity extends Activity {
         buildBubble();
         buildRail();
         buildDevLabel();
+        buildTimesBadge();
 
         overlay = new View(this);
         overlay.setBackgroundColor(Color.BLACK);
@@ -1097,6 +1104,7 @@ public class MainActivity extends Activity {
         AppLog.info("PAGE", "load failed: " + why);
         errorThisLoad = true;
         pageOk = false;
+        updateTimesBadge();
         boolean grace = SystemClock.elapsedRealtime() < netGraceUntil;
         if (!online() || grace) netNoticeSoon();                      // just woken up: give Wi-Fi / DNS time first
         else showNetNotice();
@@ -1935,20 +1943,85 @@ public class MainActivity extends Activity {
 
     // --------------------------------------------------------- Prayer times
 
+    /**
+     * Prayer times come only from the mosque's Mawaqit page (its calendar): first from the page shown in the WebView,
+     * else by downloading the same page. If both fail, the last calendar of this page is kept (still the mosque's
+     * own times for today's date); if there is none, there are no times and the screen says so. Never a calculated
+     * fallback.
+     */
     private void extractPrayerTimes() {
         if (destroyed) return;
         handler.removeCallbacks(prayerTask);
         handler.postDelayed(prayerTask, PRAYER_EVERY_MS);
         webView.evaluateJavascript(JS_TIMES, new ValueCallback<String>() {
             @Override public void onReceiveValue(String v) {
-                int[] t = parseTimesFromPage(v);
-                if (t != null) setPrayerTimes(t, "صفحة Mawaqit (confData)");
-                else {
-                    AppLog.info("PRAYER", "page times unavailable (" + v + ") -> fallback");
-                    fetchAladhan();
+                JSONObject c = parseConfFromPage(v);
+                if (c != null) {
+                    MosqueTimes.store(prefs, url, c, "page");
+                    applyMosqueTimes("صفحة المسجد (Mawaqit)");
+                } else {
+                    AppLog.info("PRAYER", "calendar not in the shown page -> downloading the mosque page");
+                    downloadMosqueTimes();
                 }
             }
         });
+    }
+
+    private static JSONObject parseConfFromPage(String v) {
+        try {
+            if (v == null || v.equals("null")) return null;
+            Object o = new JSONTokener(v).nextValue();
+            if (!(o instanceof String)) return null;
+            JSONObject c = new JSONObject((String) o);
+            return MosqueTimes.hasCalendar(c) ? c : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void downloadMosqueTimes() {
+        final String u = url;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                JSONObject c = null;
+                try {
+                    c = MosqueTimes.fetch(prefs, u);
+                } catch (Exception e) {
+                    AppLog.info("PRAYER", "mosque page download failed: " + e);
+                }
+                final JSONObject fc = c;
+                handler.post(new Runnable() {
+                    @Override public void run() {
+                        if (destroyed) return;
+                        if (fc != null) {
+                            MosqueTimes.store(prefs, u, fc, "download");
+                            applyMosqueTimes("صفحة المسجد (Mawaqit، تنزيل)");
+                        } else {
+                            applyMosqueTimes("أوقات المسجد المحفوظة (بدون اتصال)");
+                            handler.removeCallbacks(prayerTask);
+                            handler.postDelayed(prayerTask, PRAYER_RETRY_MS);
+                        }
+                    }
+                });
+            }
+        }, "mosque-times").start();
+    }
+
+    /** Today's times from the stored mosque calendar; none -> no adhan and a clear message. */
+    private void applyMosqueTimes(String source) {
+        int[] t = MosqueTimes.hasFor(prefs, url) ? MosqueTimes.forDate(prefs, Calendar.getInstance()) : null;
+        if (t != null) {
+            timesMissing = false;
+            setPrayerTimes(t, source);
+        } else {
+            prefs.edit().remove("prayers").remove("prayers_day").putString("prayers_src", "—").apply();
+            WakeScheduler.scheduleNext(this);
+            String msg = "no prayer times from the mosque page (" + url + "): no adhan until it loads";
+            if (!timesMissing) AppLog.error("PRAYER", msg, null);
+            else AppLog.info("PRAYER", msg);
+            timesMissing = true;
+        }
+        updateTimesBadge();
     }
 
     private static int parseHm(String s) {
@@ -1959,64 +2032,6 @@ public class MainActivity extends Activity {
         int h = Integer.parseInt(m.group(1)), mi = Integer.parseInt(m.group(2));
         if (h > 23 || mi > 59) return -1;
         return h * 60 + mi;
-    }
-
-    private static int[] parseTimesFromPage(String v) {
-        try {
-            if (v == null || v.equals("null")) return null;
-            Object o = new JSONTokener(v).nextValue();
-            if (!(o instanceof String)) return null;
-            JSONArray a = new JSONArray((String) o);
-            int[] idx;
-            if (a.length() == 6) idx = new int[]{0, 2, 3, 4, 5};
-            else if (a.length() == 5) idx = new int[]{0, 1, 2, 3, 4};
-            else return null;
-            int[] t = new int[5];
-            for (int i = 0; i < 5; i++) {
-                t[i] = parseHm(a.getString(idx[i]));
-                if (t[i] < 0) return null;
-            }
-            for (int i = 1; i < 5; i++) if (t[i] <= t[i - 1]) return null;
-            return t;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private void fetchAladhan() {
-        new Thread(new Runnable() {
-            @Override public void run() {
-                int[] t = null;
-                try {
-                    double[] loc = resolveLocation();
-                    String day = new SimpleDateFormat("dd-MM-yyyy", Locale.US).format(new Date());
-                    String u = "https://api.aladhan.com/v1/timings/" + day
-                            + "?latitude=" + loc[0] + "&longitude=" + loc[1] + "&method=13";
-                    JSONObject tm = new JSONObject(httpGet(u))
-                            .getJSONObject("data").getJSONObject("timings");
-                    String[] keys = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
-                    int[] r = new int[5];
-                    for (int i = 0; i < 5; i++) {
-                        r[i] = parseHm(tm.getString(keys[i]));
-                        if (r[i] < 0) throw new IOException("bad time");
-                    }
-                    t = r;
-                } catch (Exception e) {
-                    AppLog.error("PRAYER", "Aladhan fallback failed", e);
-                }
-                final int[] result = t;
-                handler.post(new Runnable() {
-                    @Override public void run() {
-                        if (destroyed) return;
-                        if (result != null) setPrayerTimes(result, "Aladhan (Diyanet) — بديل");
-                        else {
-                            handler.removeCallbacks(prayerTask);
-                            handler.postDelayed(prayerTask, PRAYER_RETRY_MS);
-                        }
-                    }
-                });
-            }
-        }, "aladhan").start();
     }
 
     private void setPrayerTimes(int[] t, String source) {
@@ -2035,9 +2050,14 @@ public class MainActivity extends Activity {
         int[] t = WakeScheduler.load(prefs);
         StringBuilder sb = new StringBuilder();
         if (t == null) {
-            sb.append("لم تُقرأ أوقات الصلاة بعد.\nانتظر دقيقة بعد فتح الصفحة، أو اضغط «تحديث الصفحة».");
+            sb.append("تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد.\nالأذان لا يُرفع إلا بأوقات المسجد نفسه، فتأكد من الإنترنت ورابط الصفحة ثم اضغط «تحديث الصفحة».");
         } else {
             sb.append("المصدر: ").append(prefs.getString("prayers_src", "—")).append("\n");
+            String mq = prefs.getString("mq_name", "");
+            if (!mq.isEmpty()) sb.append("المسجد: ").append(mq).append("\n");
+            long mqAt = prefs.getLong("mq_at", 0L);
+            if (mqAt > 0) sb.append("آخر قراءة ناجحة لصفحة المسجد: ").append(TimeCfg.dateTime(prefs, mqAt))
+                    .append(MosqueTimes.fresh(prefs, url) ? "  ● أونلاين" : "  (محفوظة)").append("\n");
             long ts = prefs.getLong("prayers_ts", 0L);
             if (ts > 0) {
                 sb.append("آخر قراءة: ").append(TimeCfg.dateTime(prefs, ts))
@@ -3126,6 +3146,65 @@ public class MainActivity extends Activity {
     private void applyDevLabelVis(boolean animate) {
         if (devLabel == null) return;
         devLabel.animate().alpha(stage == 0 ? 1f : 0f).setDuration(animate ? ms(600L) : 0L).start();
+        if (timesBadge != null && !timesMissing)
+            timesBadge.animate().alpha(stage == 0 ? 1f : 0f).setDuration(animate ? ms(600L) : 0L).start();
+    }
+
+    // ------------------------------------------------------------ Prayer-times status pill
+
+    /** Top-left pill: green dot "أونلاين" when the mosque page was read fresh, red message when there are no times. */
+    private void buildTimesBadge() {
+        timesBadge = text(12, false);
+        timesBadge.setGravity(Gravity.CENTER);
+        timesBadge.setTextColor(0xEEFFFFFF);
+        timesBadge.setShadowLayer(0f, 0f, 0f, 0);
+        timesBadge.setPadding(dp(10), dp(2), dp(10), dp(3));
+        timesBadge.setFocusable(false);
+        timesBadge.setClickable(false);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = dp(6);
+        shiftLayer.addView(timesBadge, lp);
+        updateTimesBadge();
+    }
+
+    private void updateTimesBadge() {
+        if (timesBadge == null) return;
+        boolean have = WakeScheduler.load(prefs) != null;
+        boolean fresh = have && pageOk && online() && MosqueTimes.fresh(prefs, url);
+        String text;
+        int dot, bgc;
+        if (!have) {
+            text = "⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ";
+            dot = 0;
+            bgc = 0xCCB3261E;
+        } else if (fresh) {
+            text = "● أونلاين";
+            dot = 0xFF34D058;
+            bgc = 0x59000000;
+        } else {
+            text = "● غير متصل — أوقات المسجد المحفوظة";
+            dot = 0xFFF4B400;
+            bgc = 0x59000000;
+        }
+        SpannableString sp = new SpannableString(text);
+        if (dot != 0) sp.setSpan(new ForegroundColorSpan(dot), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        timesBadge.setText(sp);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        bg.setColor(bgc);
+        timesBadge.setBackground(bg);
+        boolean show = !have || prefs.getBoolean("times_badge", true);
+        timesBadge.setVisibility(show ? View.VISIBLE : View.GONE);
+        ViewGroup.LayoutParams lp = timesBadge.getLayoutParams();
+        if (lp instanceof FrameLayout.LayoutParams) {            // under the device-name pill when that is shown
+            int top = dp(prefs.getBoolean("dev_name", true) ? 30 : 6);
+            if (((FrameLayout.LayoutParams) lp).topMargin != top) {
+                ((FrameLayout.LayoutParams) lp).topMargin = top;
+                timesBadge.setLayoutParams(lp);
+            }
+        }
+        if (!have) timesBadge.setAlpha(1f);
     }
 
     /** The name the owner gave the device (Fire TV / Android settings), else make + model, e.g. "Amazon AFTMM". */
@@ -4514,6 +4593,13 @@ public class MainActivity extends Activity {
         a.add(() -> {
             prefs.edit().putBoolean("dev_name", !prefs.getBoolean("dev_name", true)).apply();
             updateDevLabel();
+            updateTimesBadge();
+            showGroupScreen();
+        });
+        l.add("🟢  حالة أوقات الصلاة بأعلى الشاشة (أونلاين):  " + onOff(prefs.getBoolean("times_badge", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("times_badge", !prefs.getBoolean("times_badge", true)).apply();
+            updateTimesBadge();
             showGroupScreen();
         });
         l.add("🎯  تحريك عناصر صفحة المواقيت");
@@ -4810,7 +4896,7 @@ public class MainActivity extends Activity {
         aboutRow(box, "الإصدار", Updater.currentName(this) + "   (build " + Updater.currentCode(this) + ")", false);
         aboutRow(box, "حقوق النشر", "© Moh-F — جميع الحقوق محفوظة", false);
         aboutRow(box, "بيانات الطقس", "Open-Meteo.com (CC BY 4.0)", false);
-        aboutRow(box, "أوقات الصلاة", "Mawaqit / Aladhan", false);
+        aboutRow(box, "أوقات الصلاة", "صفحة المسجد على Mawaqit فقط (بدون أي مصدر بديل)", false);
         aboutRow(box, "الخطوط", "Tajawal · Almarai · Amiri · Scheherazade · Lalezar (OFL)", false);
         aboutRow(box, "الصفحة", url, true);
         aboutRow(box, "ملف السجل", AppLog.file() != null ? AppLog.file().getAbsolutePath() : "—", true);
@@ -6340,11 +6426,11 @@ public class MainActivity extends Activity {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
-                || k.startsWith("media_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
+                || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.equals("strip_lift")) return true;
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
-            case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "profiles":
+            case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "prayers_day": case "profiles":
             case "tab_id": case "boot": case "watchdog": case "px_shift": case "bg_keep": case "bg_battery_asked":
                 return true;
             default:
