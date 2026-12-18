@@ -54,15 +54,59 @@ public final class WakeScheduler {
                 .putString("prayers_day", MosqueTimes.dayKey(Calendar.getInstance())).apply();
     }
 
-    /** True from LEAD_MIN before an adhan until AFTER_MIN after it. */
-    public static boolean inWindow(int[] t) {
-        if (t == null) return false;
-        Calendar c = Calendar.getInstance();
-        int now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-        for (int m : t) {
-            if (now >= m - LEAD_MIN && now <= m + AFTER_MIN) return true;
+    /** True around an adhan only when the matching dated Mawaqit row exists. */
+    public static boolean inWindow(SharedPreferences p) {
+        long now = System.currentTimeMillis();
+        Calendar today = Calendar.getInstance();
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        for (int offset = -1; offset <= 1; offset++) {
+            Calendar day = (Calendar) today.clone();
+            day.add(Calendar.DAY_OF_YEAR, offset);
+            int[] times = loadFor(p, offset);
+            if (times == null) continue;
+            for (int minute : times) {
+                Calendar prayer = (Calendar) day.clone();
+                prayer.add(Calendar.MINUTE, minute);
+                long at = prayer.getTimeInMillis();
+                if (now >= at - LEAD_MIN * 60_000L && now <= at + AFTER_MIN * 60_000L) return true;
+            }
         }
         return false;
+    }
+
+    /** Night dimming requires yesterday's Isha, today's Fajr/Isha and tomorrow's Fajr as applicable. */
+    public static boolean inNight(SharedPreferences p, int afterMinutes, int beforeMinutes) {
+        long now = System.currentTimeMillis();
+        Calendar today = Calendar.getInstance();
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        int[] current = loadFor(p, 0);
+        if (current == null) return false;
+        Calendar fajrLimit = (Calendar) today.clone();
+        fajrLimit.add(Calendar.MINUTE, current[0] - Math.max(0, beforeMinutes));
+        if (now < fajrLimit.getTimeInMillis()) {
+            Calendar yesterday = (Calendar) today.clone();
+            yesterday.add(Calendar.DAY_OF_YEAR, -1);
+            int[] previous = loadFor(p, -1);
+            if (previous == null) return false;
+            Calendar ishaLimit = (Calendar) yesterday.clone();
+            ishaLimit.add(Calendar.MINUTE, previous[4] + Math.max(0, afterMinutes));
+            return now >= ishaLimit.getTimeInMillis() && now < fajrLimit.getTimeInMillis();
+        }
+        Calendar ishaLimit = (Calendar) today.clone();
+        ishaLimit.add(Calendar.MINUTE, current[4] + Math.max(0, afterMinutes));
+        Calendar tomorrow = (Calendar) today.clone();
+        tomorrow.add(Calendar.DAY_OF_YEAR, 1);
+        int[] next = loadFor(p, 1);
+        if (next == null) return false;
+        Calendar nextFajrLimit = (Calendar) tomorrow.clone();
+        nextFajrLimit.add(Calendar.MINUTE, next[0] - Math.max(0, beforeMinutes));
+        return now >= ishaLimit.getTimeInMillis() && now < nextFajrLimit.getTimeInMillis();
     }
 
     /**
