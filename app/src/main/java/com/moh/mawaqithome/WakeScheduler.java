@@ -101,7 +101,15 @@ public final class WakeScheduler {
                 if (at > now + 3000L && at < best) best = at;
             }
         }
-        if (best == Long.MAX_VALUE) return 0L;
+        if (best == Long.MAX_VALUE) {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            Intent i = new Intent(ctx, WakeReceiver.class);
+            PendingIntent stale = PendingIntent.getBroadcast(ctx, 7, i, PendingIntent.FLAG_UPDATE_CURRENT);
+            am.cancel(stale);
+            stale.cancel();
+            p.edit().remove("next_wake").apply();
+            return 0L;
+        }
 
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         Intent i = new Intent(ctx, WakeReceiver.class);
@@ -166,7 +174,13 @@ public final class WakeScheduler {
                     }
                 }
             }
-            if (bi < 0) return;
+            if (bi < 0) {
+                PendingIntent stale = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);
+                am.cancel(stale);
+                stale.cancel();
+                p.edit().remove("next_adhan").remove("next_adhan_idx").apply();
+                return;
+            }
             i.putExtra("idx", bi);
             i.putExtra("target", best);
             PendingIntent pi = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);
