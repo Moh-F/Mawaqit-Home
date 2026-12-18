@@ -40,23 +40,9 @@ public final class WakeScheduler {
         Calendar day = Calendar.getInstance();
         day.add(Calendar.DAY_OF_YEAR, dayOffset);
         String url = p.getString("url_v2", "");
-        if (url.isEmpty() || MosqueTimes.hasFor(p, url)) {
-            int[] t = MosqueTimes.forDate(p, day);
-            if (t != null) return t;
-        }
-        if (!MosqueTimes.dayKey(day).equals(p.getString("prayers_day", ""))) return null;
-        if (p.getString("prayers_src", "").contains("Aladhan")) return null;
-        String s = p.getString("prayers", "");
-        if (s.isEmpty()) return null;
-        String[] parts = s.split(",");
-        if (parts.length != 5) return null;
-        int[] t = new int[5];
-        try {
-            for (int i = 0; i < 5; i++) t[i] = Integer.parseInt(parts[i]);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-        return t;
+        // Never accept an unbound calendar or the legacy per-day copy: it may belong to another mosque.
+        if (url.isEmpty() || !MosqueTimes.hasFor(p, url)) return null;
+        return MosqueTimes.forDate(p, day);
     }
 
     public static void save(SharedPreferences p, int[] t, String source) {
