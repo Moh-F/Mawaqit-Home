@@ -1305,7 +1305,10 @@
             });
             if (pd.shuruq >= 0) txt += 'الشروق:  ' + C.hm(pd.shuruq) + '\n';
             if (pd.jumua >= 0) txt += 'الجمعة:  ' + C.hm(pd.jumua) + '\n';
-            var u = C.upcoming(pd.times, 31);
+            var tomorrowDate = new Date();
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
+            var u = C.upcoming(pd.times, 31, Date.now(), tomorrowPd && tomorrowPd.times);
             if (u) txt += '\nالقادمة: ' + UI.prayerName(u.idx, u.at) + ' بعد ' + C.remaining(u.at, false);
         } else txt = 'أوقات الصلاة غير معروفة بعد. تحقق من الإنترنت ومن رابط صفحة المسجد.';
         txt += '\n\nالأذان: ' + (Store.get('adhan_on') ? 'مفعّل' : 'متوقف') + '  •  الإقامة: ' + (Store.get('iq_on') ? 'مفعّلة' : 'متوقفة');
