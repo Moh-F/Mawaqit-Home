@@ -415,12 +415,16 @@
             var m = Store.get('st_' + i);
             if (m > 0 && idle >= m) s = i + 1;
         }
-        if (s > 1 && C.nearAdhan(st.pd && st.pd.times, now)) s = 1;     // never dark around an adhan
+        var timesForDate = function (date) {
+            var pd = st.conf ? C.parseConf(st.conf, date) : null;
+            return pd && pd.times;
+        };
+        if (s > 1 && C.nearAdhan(timesForDate, now)) s = 1;     // never dark around an adhan with a known dated row
         applyStage(s);
-        // night dimming
+        // night dimming; never carry yesterday's/today's times across dates
         var target = 0;
-        if (Store.get('nd_on') && !Player.busy() && now > st.nightLiftUntil && st.pd &&
-            C.inNight(st.pd.times, new Date(now), Store.get('nd_after'), Store.get('nd_before'))) {
+        if (Store.get('nd_on') && !Player.busy() && now > st.nightLiftUntil &&
+            C.inNight(timesForDate, new Date(now), Store.get('nd_after'), Store.get('nd_before'))) {
             target = Math.max(10, Math.min(90, Store.get('nd_level'))) / 100;
         }
         $('night').style.opacity = target;
