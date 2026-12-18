@@ -512,7 +512,7 @@ public class MainActivity extends Activity {
             else if (t2 > 0 && idleMs >= t2 * 60_000L) target = 2;
             else if (t1 > 0 && idleMs >= t1 * 60_000L) target = 1;
 
-            boolean prayerNow = WakeScheduler.inWindow(WakeScheduler.load(prefs));
+            boolean prayerNow = WakeScheduler.inWindow(prefs);
             if (prayerNow && target > 1) target = 1;
             if (quranRunning && target > 2) target = 2;     // reading on screen: dim at most, never black
             if (target != stage && sizeH > 0) applyStage(target, true);
@@ -7502,14 +7502,8 @@ public class MainActivity extends Activity {
         boolean on = prefs.getBoolean("nd_on", true);
         float target = 0f;
         if (on && !adhanRunning && !quranRunning && iqView == null && SystemClock.elapsedRealtime() > nightLiftUntil) {
-            int[] t = WakeScheduler.load(prefs);
-            if (t != null) {
-                Calendar c = Calendar.getInstance();
-                int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-                int from = (t[4] + prefs.getInt("nd_after", 60)) % 1440;
-                int to = ((t[0] - prefs.getInt("nd_before", 30)) % 1440 + 1440) % 1440;
-                boolean night = from > to ? (m >= from || m < to) : (m >= from && m < to);
-                if (night) target = Math.max(10, Math.min(90, prefs.getInt("nd_level", 40))) / 100f;
+            if (WakeScheduler.inNight(prefs, prefs.getInt("nd_after", 60), prefs.getInt("nd_before", 30))) {
+                target = Math.max(10, Math.min(90, prefs.getInt("nd_level", 40))) / 100f;
             }
         }
         if (nightView == null) {
