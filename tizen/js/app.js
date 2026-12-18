@@ -615,7 +615,7 @@
                 return on('adhan_on', 'مفعّل', 'متوقف') + '  •  ' + Player.soundLabel(Store.get('adhan_url')) + '  •  ' + maskNames(Store.get('adhan_mask'));
             }, function () { showAdhan(); }),
             go('iqama', 'وضع الإقامة', function () {
-                return on('iq_on', Store.get('iq_src') === 'mosque' ? 'مفعّل  •  أوقات المسجد' : 'مفعّل  •  يدوي', 'متوقف');
+                return on('iq_on', 'مفعّل • من تقويم المسجد', 'متوقف');
             }, function () { showIqama(); }),
             sec('التلاوة والذكر'),
             go('quran', 'القرآن الكريم', function () {
@@ -810,15 +810,10 @@
     function showIqama() {
         var back = showIqama;
         var items = [
-            tog('عدّاد الإقامة بعد الأذان', 'iq_on', null, 'يعدّ حتى الإقامة، ثم يعرض «أُقيمت الصلاة»'),
-            {label: 'مصدر وقت الإقامة', value: function () { return Store.get('iq_src') === 'mosque' ? 'من المسجد' : 'يدوي'; },
-                sub: function () { return Store.get('iq_src') === 'mosque' ? 'من إعدادات المسجد في Mawaqit' : 'دقائق بعد الأذان (بالأسفل)'; },
-                act: function () { Store.set('iq_src', Store.get('iq_src') === 'mosque' ? 'manual' : 'mosque'); }},
-            sec('دقائق بعد الأذان (يدوي، أو احتياطي إذا لم يحدّدها المسجد)')
+            tog('عدّاد الإقامة بعد الأذان', 'iq_on', null, 'يعتمد حصراً على وقت الإقامة المحدد في تقويم المسجد على Mawaqit'),
+            {label: 'مصدر وقت الإقامة', sub: 'من تقويم المسجد فقط؛ عند غياب الوقت لا يبدأ العدّاد', info: true},
+            sec('بعد الإقامة')
         ];
-        D.PRAYERS.forEach(function (p, k) {
-            items.push(num(p, 'iq_' + k, 0, 60, 1, ' د', back));
-        });
         items.push(sec('بعد الإقامة'));
         items.push(num('مدّة عرض «أُقيمت الصلاة»', 'iq_pray', 1, 60, 1, ' د', back, null, 'ثم تعود الشاشة الرئيسية'));
         items.push(tog('بدون عدّاد يوم الجمعة', 'iq_skip_fri', null, 'لأن الخطبة بين الأذان والإقامة'));
