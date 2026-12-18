@@ -208,24 +208,28 @@
         return d.getTime() + min * 60000;
     }
 
-    /** Next occurrence (ms) of prayer idx given today's minutes. */
-    function nextPrayer(times, idx, now) {
-        if (!times) return 0;
+    /** Next occurrence; after today's row, tomorrow's own dated row is mandatory. */
+    function nextPrayer(times, idx, now, tomorrowTimes) {
+        if (!times || idx < 0 || idx > 4) return 0;
         now = now || Date.now();
         var t = atMinute(times[idx], now);
-        if (t <= now) t = atMinute(times[idx], now + DAY);
-        return t;
+        if (t > now) return t;
+        if (!tomorrowTimes || tomorrowTimes[idx] === undefined || tomorrowTimes[idx] < 0) return 0;
+        var d = new Date(now);
+        d.setDate(d.getDate() + 1);
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(),
+            Math.floor(tomorrowTimes[idx] / 60), tomorrowTimes[idx] % 60, 0, 0).getTime();
     }
 
-    /** {idx, at} of the next prayer among the mask (bit k = prayer k). */
-    function upcoming(times, mask, now) {
+    /** {idx, at} of the next prayer among the mask; no same-day approximation for tomorrow. */
+    function upcoming(times, mask, now, tomorrowTimes) {
         var best = null;
         if (!times) return null;
         if (mask === undefined) mask = 31;
         for (var k = 0; k < 5; k++) {
             if (!(mask & (1 << k))) continue;
-            var t = nextPrayer(times, k, now);
-            if (!best || t < best.at) best = {idx: k, at: t};
+            var t = nextPrayer(times, k, now, tomorrowTimes);
+            if (t && (!best || t < best.at)) best = {idx: k, at: t};
         }
         return best;
     }
@@ -288,13 +292,15 @@
     }
 
     /** Next fire time (ms) of an item within 8 days, honouring its day mask (bit0 = Sunday). */
-    function itemNext(o, times, now) {
+    function itemNext(o, timesForDate, now) {
         now = now || Date.now();
-        var m = itemMinute(o, times);
-        if (m < 0) return 0;
         var mask = o.d === undefined ? 127 : o.d;
         for (var i = 0; i < 8; i++) {
             var base = now + i * DAY;
+            var date = new Date(base);
+            var times = typeof timesForDate === 'function' ? timesForDate(date) : timesForDate;
+            var m = itemMinute(o, times);
+            if (m < 0) continue;
             var t = atMinute(m, base);
             if (t <= now) continue;
             if (mask & (1 << new Date(t).getDay())) return t;
@@ -471,18 +477,11 @@
         return Math.max(textSecs(text), Math.min(90, Math.round((c || 1) * Math.max(1.3, w * 0.45))));
     }
 
-    /**
-     * When the prayer after adhan idx is over (ms): the iqama (from the mosque, else iqMin minutes after the adhan)
-     * plus prayMin minutes. 0 when there is no iqama time.
-     */
+    /** End of prayer from the mosque's iqama only; missing iqama means no prayer-end event. */
     function prayerEnd(times, iqama, idx, at, src, iqMin, prayMin) {
-        if (!times || idx < 0 || idx > 4) return 0;
-        var iq = 0;
-        if (src === 'mosque' && iqama && iqama[idx] >= 0) {
-            iq = atMinute(iqama[idx], at);
-            if (iq < at) iq = 0;
-        }
-        if (!iq) { if (!(iqMin > 0)) return 0; iq = at + iqMin * 60000; }
+        if (!times || !iqama || idx < 0 || idx > 4 || iqama[idx] < 0) return 0;
+        var iq = atMinute(iqama[idx], at);
+        if (iq < at) return 0;
         return iq + Math.max(1, prayMin || 0) * 60000;
     }
 
