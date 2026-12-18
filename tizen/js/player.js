@@ -1056,7 +1056,7 @@
 
         // ---------------------------------------------------------------- end / stop
         finish: function (ret) {
-            App.afterEvent(ret);
+            App.afterEvent(ret, true);
         },
 
         /** Stop whatever runs. userBack = the viewer pressed Back. */

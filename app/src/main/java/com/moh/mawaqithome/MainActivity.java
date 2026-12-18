@@ -627,6 +627,7 @@ public class MainActivity extends Activity {
         handler.postDelayed(logCloudTick, 25_000L);
         handler.postDelayed(() -> azPrefetch(false), 90_000L);
         buildPreBadge();
+        notice = new NoticeBar(this, root, tf(true));
         initTts();
         sync = new RemoteSync(this, prefs, syncHost);
         if (RemoteSync.configured(prefs)) sync.start();
@@ -825,6 +826,7 @@ public class MainActivity extends Activity {
             if (tts != null) tts.shutdown();
         } catch (Exception ignored) {
         }
+        if (notice != null) notice.destroy();
         if (preInWm) {
             try {
                 ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(preBadge);
@@ -5478,6 +5480,11 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 AppLog.error("PRE", "update failed", e);
             }
+            try {
+                quranNoticeUpdate();
+            } catch (Exception e) {
+                AppLog.error("NOTICE", "update failed", e);
+            }
             handler.postDelayed(this, 1000L);
         }
     };
@@ -6117,6 +6124,65 @@ public class MainActivity extends Activity {
         cdNum(l, a, "خارجي: أعلى", "moon_f_mt", fineSteps(wsc(10)), 0, 400, "", back, true);
         cdNum(l, a, "خارجي: أسفل", "moon_f_mb", fineSteps(wsc(10)), 0, 400, "", back, true);
         menu("🌙 القمر", l, a, this::backToGroup);
+    }
+
+    // ------------------------------------------------------------------ Text notices (before a scheduled reading, on return)
+
+    private NoticeBar notice;
+    private long qNoteAt, qNoteId = -1L, retNoteUntil;
+
+    /**
+     * Lead time of a scheduled reading = how long "سوف تبدأ قراءة سورة … بعد قليل" shows before it. One setting with
+     * "open the app before a scheduled reading" (q_open_secs, 1..600 s, default 20).
+     */
+    private int quranNoticeSecs() { return Math.max(1, Math.min(600, prefs.getInt("q_open_secs", 20))); }
+
+    private CharSequence quranNoticeText(JSONObject o, long rem) {
+        String what = o.has("z") ? "سوف تبدأ " + o.optString("zt", "الأذكار")
+                : "سوف تبدأ قراءة سورة " + SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1];
+        long sec = Math.max(0L, (rem + 999L) / 1000L);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(what + " بعد قليل   ");
+        int t0 = sb.length();
+        sb.append("\u202A").append(tabDigits(String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60))).append("\u202C");
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFF4C95D), t0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
+    /** Runs every second: the notice from (start - lead) until the reading starts (or 60 s after its time). */
+    private void quranNoticeUpdate() {
+        if (notice == null) return;
+        long now = System.currentTimeMillis();
+        if (retNoteUntil > 0) {                                      // "returning to the last app" has the screen
+            if (now < retNoteUntil) return;
+            retNoteUntil = 0;
+            notice.hide();
+        }
+        long lead = quranNoticeSecs() * 1000L;
+        if (qNoteAt <= now) {                                        // (the alarm may re-arm next_quran early: own lookup)
+            long[] nx = QuranSched.nextWithin(this, now, lead);
+            if (nx != null) {
+                qNoteAt = nx[0];
+                qNoteId = nx[1];
+            }
+        }
+        JSONObject o = qNoteAt > 0 ? QuranSched.find(prefs, qNoteId) : null;
+        boolean show = o != null && !quranRunning && !adhanRunning && now < qNoteAt + 60_000L
+                && o.optBoolean("on", true) && (o.has("z") || prefs.getBoolean("quran_on", true)) && soundMode() == 0;
+        if (!show) {
+            if (qNoteAt > 0 && (quranRunning || now >= qNoteAt + 60_000L)) qNoteAt = 0;
+            if (notice.isShown()) notice.hide();
+            return;
+        }
+        notice.show(quranNoticeText(o, qNoteAt - now));
+    }
+
+    /** "جارٍ العودة لآخر تطبيق مفتوح…" at the end of an adhan / reading; returns the delay before going back. */
+    private long returnNotice(boolean toApp) {
+        if (notice == null || !prefs.getBoolean("ret_notice", true)) return 0L;
+        qNoteAt = 0;
+        retNoteUntil = System.currentTimeMillis() + (toApp ? 3500L : 2500L);
+        notice.show(toApp ? "جارٍ العودة لآخر تطبيق مفتوح…" : "جارٍ العودة للشاشة الرئيسية…");
+        return toApp ? 1500L : 0L;
     }
 
     // ------------------------------------------------------------------ Pre-prayer badge
@@ -6840,6 +6906,8 @@ public class MainActivity extends Activity {
         azTitle = o.optString("zt", set.optString("title"));
         quranRunning = true;
         azkarMode = true;
+        qNoteAt = 0;
+        if (notice != null && retNoteUntil == 0) notice.hide();
         azPaused = false;
         quranReturn = prefs.getInt("quran_after", 0) == 1 && !resumed && !test && HomeWatch.previousIsRealApp();
         qStartAt = qStallAt = SystemClock.elapsedRealtime();
@@ -7740,6 +7808,8 @@ public class MainActivity extends Activity {
         for (String alt : QuranPlayer.altFolders(r)) bases.add("https://everyayah.com/data/" + alt + "/");
         quranReciterShown = QuranPlayer.reciterName(r);
         quranRunning = true;
+        qNoteAt = 0;
+        if (notice != null && retNoteUntil == 0) notice.hide();
         quranReturn = prefs.getInt("quran_after", 0) == 1 && !resumed && !test && HomeWatch.previousIsRealApp();
         qStartAt = qStallAt = SystemClock.elapsedRealtime();
         qStallKey = "";
@@ -8040,9 +8110,11 @@ public class MainActivity extends Activity {
         AppLog.info("QURAN", "stopped; returning to previous app: " + (returnToApp && quranReturn));
         resumeNativeVideo();
         quranReturn = shouldReturn(quranReturn);
-        if (returnToApp && quranReturn) moveTaskToBack(true);
+        final boolean back = returnToApp && quranReturn;
+        long wait = returnToApp ? returnNotice(back) : 0L;
+        if (back) moveBackSoon(wait);
         else if (sizeH > 0) applyStage(0, false);                      // the launcher's main page
-        handler.postDelayed(() -> WakeUtil.resumeMedia(this), returnToApp && quranReturn ? 2000L : 400L);
+        handler.postDelayed(() -> WakeUtil.resumeMedia(this), wait + (back ? 2000L : 400L));
         syncAfterIdle();
     }
 
@@ -8178,6 +8250,11 @@ public class MainActivity extends Activity {
                     prefs.edit().putInt("quran_after", i).apply();
                     showQuranSettings();
                 }, back));
+        l.add("💬  رسالة «جارٍ العودة لآخر تطبيق» بعد الأذان والقرآن:  " + onOff(prefs.getBoolean("ret_notice", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("ret_notice", !prefs.getBoolean("ret_notice", true)).apply();
+            showQuranSettings();
+        });
         l.add("🎨  مظهر صفحة القرآن (تتبّع الكلمات، شريط التقدم، الألوان…)");
         a.add(this::showQuranLook);
         l.add("🔗  رابط قارئ مخصص (مجلد ملفات 001001.mp3 …):  "
@@ -8956,9 +9033,22 @@ public class MainActivity extends Activity {
         // device's screensaver start over the launcher 10 min after each adhan / Quran (stuck on the Mawaqit logo).
         showStripNow();
         resumeNativeVideo();
-        if (ret) moveTaskToBack(true);
-        handler.postDelayed(() -> WakeUtil.resumeMedia(this), ret ? 2000L : 400L);
+        long wait = returnNotice(ret);
+        if (ret) moveBackSoon(wait);
+        handler.postDelayed(() -> WakeUtil.resumeMedia(this), wait + (ret ? 2000L : 400L));
         syncAfterIdle();
+    }
+
+    /** Back to the previous app, after the "returning…" notice had a moment on screen (unless something new started). */
+    private void moveBackSoon(long wait) {
+        if (wait <= 0) {
+            moveTaskToBack(true);
+            return;
+        }
+        handler.postDelayed(() -> {
+            if (destroyed || adhanRunning || quranRunning || iqView != null) return;
+            moveTaskToBack(true);
+        }, wait);
     }
 
     private void endAdhan() {

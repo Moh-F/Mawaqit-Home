@@ -359,6 +359,12 @@ body.mside.mopen #pre, body.mside.mopen #strip { visibility: hidden; }
     background: rgba(8, 21, 16, .95); border: 2px solid #F4C95D; border-radius: 40px; padding: 18px 40px; font-size: 32px;
     text-align: center; }
 
+/* text notice: "سوف تبدأ قراءة سورة … بعد قليل", "جارٍ العودة لآخر تطبيق مفتوح…" */
+#notice { position: absolute; z-index: 91; left: 50%; top: 70px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    max-width: 1600px; background: rgba(11, 30, 23, .94); border: 3px solid #F4C95D; border-radius: 44px; padding: 16px 44px 18px;
+    font-size: 38px; line-height: 1.35; color: #fff; text-align: center; direction: rtl; box-shadow: 0 6px 30px rgba(0, 0, 0, .45); }
+#notice .t { color: #F4C95D; margin-right: 18px; }
+
 /* ---------------------------------------------------------------- splash */
 #splash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 100; background: #04100b; display: flex;
     flex-direction: column; align-items: center; justify-content: center; transition: opacity .6s ease; }
@@ -461,5 +467,6 @@ body.anim #strip { -webkit-animation: fxUp .35s ease-out; animation: fxUp .35s e
 body.anim #bubble { -webkit-animation: fxBubble .3s ease-out; animation: fxBubble .3s ease-out; }
 body.anim #board { -webkit-animation: fxFade 1s ease-out; animation: fxFade 1s ease-out; }
 body.anim #pre { -webkit-animation: fxFade .5s ease-out; animation: fxFade .5s ease-out; }
+body.anim #notice { -webkit-animation: fxFade .4s ease-out; animation: fxFade .4s ease-out; }
 body.anim .fx.fx-out { -webkit-animation: fxOut .28s ease-in forwards !important; animation: fxOut .28s ease-in forwards !important; pointer-events: none; }
 body:not(.anim) #menu { -webkit-animation: none; animation: none; }
