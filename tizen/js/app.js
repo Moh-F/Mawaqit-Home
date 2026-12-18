@@ -253,8 +253,12 @@
     // ---------------------------------------------------------------- alarms: bring the app forward for each event
     /** Next time (ms) of prayer k after 'from', each day from the mosque calendar of that day (tomorrow's Fajr is exact). */
     function prayerAt(k, from) {
+        var firstDay = new Date(from);
+        firstDay.setHours(0, 0, 0, 0);
         for (var d = 0; d < 3; d++) {
-            var day = new Date(from + d * C.DAY), pd = st.conf ? C.parseConf(st.conf, day) : (d === 0 ? st.pd : null);
+            var day = new Date(firstDay.getTime());
+            day.setDate(firstDay.getDate() + d);
+            var pd = st.conf ? C.parseConf(st.conf, day) : (d === 0 ? st.pd : null);
             var t = pd && pd.times;
             if (!t) continue;
             var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(t[k] / 60), t[k] % 60, 0, 0).getTime();
