@@ -158,8 +158,18 @@
             var ram = times && App.ramadan() ? C.ramadanTimes(times, App.imsakMin()) : null;
             if (ram) r.unshift([ram.next === 'iftar' ? 'باقي على الإفطار' : 'باقي على الإمساك', C.remaining(ram.at, false)]);
             var showPray = !ram && (!Store.get('cd_pray_ramadan') || hm === 9);
-            if (times && showPray && Store.get('cd_fajr')) r.push(['باقي للفجر', C.remaining(C.nextPrayer(times, 0), false)]);
-            if (times && showPray && Store.get('cd_maghrib')) r.push(['باقي للمغرب', C.remaining(C.nextPrayer(times, 3), false)]);
+            var tomorrowDate = new Date(now);
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
+            var tomorrowTimes = tomorrowPd && tomorrowPd.times;
+            if (times && showPray && Store.get('cd_fajr')) {
+                var fajrAt = C.nextPrayer(times, 0, now, tomorrowTimes);
+                if (fajrAt) r.push(['باقي للفجر', C.remaining(fajrAt, false)]);
+            }
+            if (times && showPray && Store.get('cd_maghrib')) {
+                var maghribAt = C.nextPrayer(times, 3, now, tomorrowTimes);
+                if (maghribAt) r.push(['باقي للمغرب', C.remaining(maghribAt, false)]);
+            }
             if (Store.get('occ_rows')) {
                 var win = Math.max(1, Store.get('occ_win')) * C.DAY;
                 D.OCC.forEach(function (o) {
