@@ -1543,6 +1543,7 @@
     var App = {
         version: VERSION,
         prayerData: function () { return st.pd; },
+        prayerForDate: function (date) { return st.conf ? C.parseConf(st.conf, date) : null; },
         hijriAdj: function () {
             if (Store.get('hijri_auto') && st.pd && st.pd.hijriAdj !== null) return st.pd.hijriAdj;
             return Store.get('hijri_adj');
