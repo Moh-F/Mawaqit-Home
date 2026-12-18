@@ -256,7 +256,7 @@
         if (k < 0 || k > 4) return 0;
         var firstDay = new Date(from);
         firstDay.setHours(0, 0, 0, 0);
-        for (var d = 0; d < 3; d++) {
+        for (var d = 0; d < 8; d++) {
             var day = new Date(firstDay.getTime());
             day.setDate(firstDay.getDate() + d);
             var pd = st.conf ? C.parseConf(st.conf, day) : null;
@@ -271,8 +271,7 @@
 
     function scheduleAlarms() {
         var list = [], now = Date.now();
-        var t = st.pd && st.pd.times;
-        if (t && Store.get('adhan_on') && Store.get('adhan_autoopen')) {
+        if (Store.get('adhan_on') && Store.get('adhan_autoopen')) {
             for (var k = 0; k < 5; k++) {
                 if (!(Store.get('adhan_mask') & (1 << k))) continue;
                 var prayerTime = prayerAt(k, now + 90000);
