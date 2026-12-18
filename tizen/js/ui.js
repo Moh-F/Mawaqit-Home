@@ -107,16 +107,16 @@
                 + '<div class="c-h">' + esc(hijriText(App.hijriAdj())) + '</div>';
         },
 
-        /** Prayer-times status: 'online' (green dot), 'saved' (amber, offline), 'none' (red message, always shown). */
+        /** Prayer-times status: 'online' (green dot); 'saved' (page not read, saved mosque calendar) and 'none' (no times): red, always shown. */
         timesStat: function (state) {
             var el = $('tstat');
             if (!el) return;
-            var on = state === 'none' || !!Store.get('times_badge');
+            var on = state !== 'online' || !!Store.get('times_badge');    // red messages stay until the page is read
             document.body.classList[on ? 'add' : 'remove']('tstat');
             if (!on) { el.className = 'off'; return; }
             el.className = 'ts-' + state;
             el.innerHTML = state === 'online' ? '<b>●</b> أونلاين'
-                : state === 'saved' ? '<b>●</b> غير متصل — أوقات المسجد المحفوظة'
+                : state === 'saved' ? '⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم'
                 : '⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ';
         },
 

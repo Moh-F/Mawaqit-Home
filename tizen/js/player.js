@@ -348,7 +348,11 @@
             var play = function (src, canFallBack, ready) {
                 if (!ready) stopAudio(aMain);
                 aMain.volume = P.volume(idx);
-                aMain.onplaying = function () { started = true; Log.info('ADHAN', 'sound after ' + (Date.now() - P.at) + ' ms'); };
+                aMain.onplaying = function () {
+                    started = true;
+                    var d = new Date(P.at);      // match record: the sound vs the mosque's time for this prayer
+                    Log.info('ADHAN', 'sound after ' + (Date.now() - P.at) + ' ms of the mosque time ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()));
+                };
                 aMain.onended = function () { P.afterAdhan(); };
                 aMain.onerror = function () {
                     Log.info('ADHAN', 'audio error ' + src);
