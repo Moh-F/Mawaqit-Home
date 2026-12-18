@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
     private boolean wMove = false;
     private LinearLayout daysBox;
     private final LinearLayout[] dayView = new LinearLayout[3];
-    private final Map<String, Integer> lastPos = new HashMap<>();
+    private static final Map<String, Integer> lastPos = new HashMap<>();   // survives a rebuild of the screen
     private ServerSocket logSrv;
     private WeatherData weather;
     private long weatherAt = 0L;
@@ -699,6 +699,13 @@ public class MainActivity extends Activity {
         KeepAlive.sync(this);
         handler.postDelayed(this::prefetchSounds, 30_000L);
         handler.postDelayed(this::maybeAskBatteryExempt, 45_000L);
+        if (sReopen != null) {                       // a settings change rebuilt the screen: back to the same menu
+            final String back = sReopen;
+            sReopen = null;
+            handler.postDelayed(() -> {
+                if (!isFinishing() && topDlg == null) openScreen(back);
+            }, 600L);
+        }
         AppLog.info("APP", "created v" + Updater.currentName(this) + " url=" + url);
 
         if (getIntent().getBooleanExtra("wake", false)) doWake();
@@ -3775,6 +3782,8 @@ public class MainActivity extends Activity {
         ListView listView;
         View focusFirst;
         Runnable backAction;
+        int dock = -1;                                  // -1 floating, else DOCK_RIGHT / DOCK_LEFT / DOCK_BOTTOM
+        int dockSize;                                   // panel width (side) or height (bottom), px
 
         @Override public void onBackPressed() {
             dismiss();                                  // Back = one step back (the "رجوع" button), not out of the menus
@@ -3788,25 +3797,80 @@ public class MainActivity extends Activity {
         ListView getListView() { return listView; }
 
         @Override public boolean dispatchKeyEvent(KeyEvent e) {
-            lastInput = SystemClock.elapsedRealtime();
+            lastInput = dlgInputAt = SystemClock.elapsedRealtime();
             return super.dispatchKeyEvent(e);
         }
 
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
-            lastInput = SystemClock.elapsedRealtime();
+            lastInput = dlgInputAt = SystemClock.elapsedRealtime();
             return super.dispatchTouchEvent(e);
         }
 
         @Override protected void onStart() {
             super.onStart();
             openDialogs++;
+            if (dock >= 0) {
+                dockedOpen++;
+                handler.removeCallbacks(undockTask);
+                dockMain(dock, dockSize);
+            }
         }
 
         @Override protected void onStop() {
             super.onStop();
             openDialogs = Math.max(0, openDialogs - 1);
             lastInput = SystemClock.elapsedRealtime();
+            if (dock >= 0) {
+                dockedOpen = Math.max(0, dockedOpen - 1);
+                handler.removeCallbacks(undockTask);
+                handler.postDelayed(undockTask, 250L);  // the next menu usually opens within this: no bounce
+            }
         }
+    }
+
+    // ---- settings side panel: the menu sits beside the screen, which shrinks so every change is seen live
+
+    private static final int DOCK_RIGHT = 0, DOCK_LEFT = 1, DOCK_BOTTOM = 2;
+    private int dockedOpen = 0;
+    private long dlgInputAt;
+    private final Runnable undockTask = () -> {
+        if (dockedOpen == 0) dockMain(-1, 0);
+    };
+
+    /** Where menus go: -1 = floating window (the old style), else a docked side panel. */
+    private int dockSide() {
+        int m = prefs.getInt("ui_panel", 0);           // 0 side panel right, 1 side panel left, 2 floating
+        if (m >= 2 || root == null || root.getWidth() <= 0) return -1;
+        if (root.getHeight() > root.getWidth()) return DOCK_BOTTOM;   // phone held upright
+        return m == 1 ? DOCK_LEFT : DOCK_RIGHT;
+    }
+
+    private int dockSizeFor(int side) {
+        int w = root.getWidth(), h = root.getHeight();
+        if (side == DOCK_BOTTOM) return Math.round(h * 0.56f);
+        return Math.max(Math.min(dp(340), Math.round(w * 0.5f)), Math.min(Math.round(w * 0.34f), Math.round(w * 0.48f)));
+    }
+
+    /** Shrinks the whole screen into the space beside the panel (side < 0 = full size again). */
+    private void dockMain(int side, int size) {
+        if (root == null) return;
+        int w = root.getWidth(), h = root.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float s = 1f;
+        if (side == DOCK_BOTTOM) {
+            s = Math.max(0.2f, (h - size) / (float) h);
+            root.setPivotX(w / 2f);
+            root.setPivotY(0f);
+        } else if (side >= 0) {
+            s = Math.max(0.2f, (w - size) / (float) w);
+            root.setPivotX(side == DOCK_RIGHT ? 0f : w);
+            root.setPivotY(h / 2f);
+        }
+        getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+        root.animate().cancel();
+        if (Math.abs(root.getScaleX() - s) < 0.001f) return;
+        root.animate().scaleX(s).scaleY(s).setDuration(prefs.getInt("anim_pct", 100) * 220L / 100L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     private int openDialogs = 0;
@@ -3821,7 +3885,8 @@ public class MainActivity extends Activity {
         }
 
         @Override protected void onMeasure(int w, int h) {
-            super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST));
+            if (maxH <= 0) super.onMeasure(w, h);       // docked panel: the panel height decides
+            else super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST));
         }
     }
 
@@ -3907,13 +3972,23 @@ public class MainActivity extends Activity {
             });
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
             final android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            final int dock = dockSide();
+            d.dock = dock;
+            d.dockSize = dock >= 0 ? dockSizeFor(dock) : 0;
             int pct = Math.max(30, Math.min(100, prefs.getInt("ui_alpha", 92)));
+            if (dock >= 0) pct = Math.max(pct, 94);          // nothing behind the panel to see through to
             LinearLayout root = new LinearLayout(MainActivity.this);
             root.setOrientation(LinearLayout.VERTICAL);
             root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(argb(pct * 255 / 100, 0x0B, 0x1E, 0x17));
-            bg.setCornerRadius(dp(22));
+            if (dock < 0) bg.setCornerRadius(dp(22));
+            else {
+                float r = dp(22);
+                bg.setCornerRadii(dock == DOCK_RIGHT ? new float[]{r, r, 0, 0, 0, 0, r, r}
+                        : dock == DOCK_LEFT ? new float[]{0, 0, r, r, r, r, 0, 0}
+                        : new float[]{r, r, r, r, 0, 0, 0, 0});
+            }
             bg.setStroke(dp(1), withAlpha(acc(), Math.min(255, pct * 255 / 100)));
             root.setBackground(bg);
             root.setPadding(dp(10), dp(6), dp(10), dp(14));
@@ -3931,7 +4006,7 @@ public class MainActivity extends Activity {
             root.addView(tt, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            int maxH = Math.max(dp(160), Math.round(dm.heightPixels * 0.92f) - dp(150));
+            int maxH = dock >= 0 ? 0 : Math.max(dp(160), Math.round(dm.heightPixels * 0.92f) - dp(150));
             CapFrame body = new CapFrame(maxH);
             if (adapter != null || multi) {
                 final BaseAdapter ad;
@@ -3942,7 +4017,7 @@ public class MainActivity extends Activity {
                         @Override public long getItemId(int i) { return i; }
                         @Override public View getView(int p, View cv, ViewGroup par) {
                             TextView t = cv instanceof TextView ? (TextView) cv : newMenuRow();
-                            t.setText((checked[p] ? "☑  " : "☐  ") + multiNames[p]);
+                            t.setText(rowText((checked[p] ? "☑  " : "☐  ") + multiNames[p]));
                             return t;
                         }
                     };
@@ -3981,7 +4056,7 @@ public class MainActivity extends Activity {
                     vv = vs;
                 }
                 body.addView(vv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                        ViewGroup.LayoutParams.WRAP_CONTENT, dock >= 0 ? Gravity.CENTER_VERTICAL : Gravity.TOP));
             } else if (msg != null) {
                 ScrollView sv = new ScrollView(MainActivity.this);
                 sv.setFocusable(true);
@@ -3998,8 +4073,8 @@ public class MainActivity extends Activity {
                 body.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
             }
-            root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            root.addView(body, dock >= 0 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                    : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             LinearLayout row = new LinearLayout(MainActivity.this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -4076,7 +4151,9 @@ public class MainActivity extends Activity {
             if (adapter instanceof MenuAdapter) {
                 mp.setTextSize(fs(17));
                 for (String lb : ((MenuAdapter) adapter).labels) {
-                    need = Math.max(need, Math.round(mp.measureText(lb)) + dp(18 * 2 + 8 * 2 + 20 + 12));
+                    for (String part : rowText(lb).toString().split("\n")) {
+                        need = Math.max(need, Math.round(mp.measureText(part)) + dp(18 * 2 + 8 * 2 + 20 + 12));
+                    }
                 }
             } else if (multi) {
                 mp.setTextSize(fs(17));
@@ -4085,6 +4162,28 @@ public class MainActivity extends Activity {
                 }
             }
             width = Math.min(maxW, Math.max(width, need));
+            if (dock >= 0) {
+                int pw = dock == DOCK_BOTTOM ? ViewGroup.LayoutParams.MATCH_PARENT : d.dockSize;
+                int ph = dock == DOCK_BOTTOM ? d.dockSize : ViewGroup.LayoutParams.MATCH_PARENT;
+                d.setContentView(root, new ViewGroup.LayoutParams(pw, ph));
+                final Window w = d.getWindow();
+                if (w != null) {
+                    w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                    w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                    w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                    w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                    w.setLayout(pw, ph);
+                    WindowManager.LayoutParams lp = w.getAttributes();
+                    lp.gravity = dock == DOCK_BOTTOM ? Gravity.BOTTOM | Gravity.FILL_HORIZONTAL
+                            : (dock == DOCK_RIGHT ? Gravity.RIGHT : Gravity.LEFT) | Gravity.FILL_VERTICAL;
+                    lp.x = 0;
+                    lp.y = 0;
+                    lp.windowAnimations = 0;
+                    w.setAttributes(lp);
+                    w.getDecorView().setPadding(0, 0, 0, 0);
+                }
+                return finishCreate(d, w);
+            }
             d.setContentView(root, new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
             final Window w = d.getWindow();
             if (w != null) {
@@ -4100,6 +4199,10 @@ public class MainActivity extends Activity {
                 lp.y = 0;
                 w.setAttributes(lp);
             }
+            return finishCreate(d, w);
+        }
+
+        private Dlg finishCreate(final Dlg d, final Window w) {
             d.setOnShowListener(x -> {
                 if (w != null) { applySounds(w.getDecorView()); applyFont(w.getDecorView()); }
                 if (d.listView != null) d.listView.requestFocus();
@@ -4140,10 +4243,23 @@ public class MainActivity extends Activity {
 
         @Override public View getView(int pos, View cv, ViewGroup parent) {
             TextView t = cv instanceof TextView ? (TextView) cv : newMenuRow();
-            t.setText(labels[pos]);
+            t.setText(rowText(labels[pos]));
             t.setTypeface(tf(false));
             return t;
         }
+    }
+
+    /** "Name:  value" rows show as two lines: the name, and under it the current value, smaller and quieter. */
+    private CharSequence rowText(String s) {
+        int i = s == null ? -1 : s.lastIndexOf(":  ");
+        if (i <= 0 || s.substring(i + 3).trim().isEmpty()) return s;
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(s.substring(0, i).trim());
+        b.append('\n');
+        int st = b.length();
+        b.append(s.substring(i + 3).trim());
+        b.setSpan(new android.text.style.RelativeSizeSpan(0.82f), st, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.setSpan(new ForegroundColorSpan(0xFFA8C4B8), st, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return b;
     }
 
     private TextView newMenuRow() {
@@ -4509,23 +4625,56 @@ public class MainActivity extends Activity {
 
     private void showLauncherSettings() {
         lastGroup = null;
+        curScreen = "top";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📊  لوحة الحالة");
-        a.add(this::showStatus);
-        l.add("🔗  رابط الصفحة");
-        a.add(this::promptUrl);
-        l.add("🕌  الصلاة والأذان والقرآن والعدّادات");
+        l.add("🕌  الصلاة والأذان:  رابط المسجد، الأذان، الإقامة، الوقت");
         a.add(this::showGroupPrayer);
-        l.add("🖥  الشاشة والمظهر (الطقس، الشريط، الخلفية، الخط…)");
+        l.add("📖  القرآن والأذكار:  القراءة المجدولة، الأذكار، المناسبات، العدّادات");
+        a.add(this::showGroupQuran);
+        l.add("🖥  الشاشة والمظهر:  الطقس، القمر، الخلفية، الخط والألوان");
         a.add(this::showGroupScreen);
-        l.add("⚙  النظام والجهاز (اللانشر الرئيسي، الإقلاع، ADB، التحديثات)" + (pendingInfo != null ? "  ⬆" : ""));
+        l.add("☰  شريط التطبيقات:  الأيقونات، الشريط، قائمة التصنيفات");
+        a.add(this::showStripHome);
+        l.add("🌙  التعتيم وحماية الشاشة:  الليل، شاشة التوقف، إطفاء الجهاز");
+        a.add(this::showGroupSleep);
+        l.add("📺  التلفاز والجهاز:  الشاشة الرئيسية، الإقلاع، تشغيل التلفاز، ADB");
         a.add(this::showGroupSystem);
-        l.add("☁  المزامنة والتحكم عن بعد والنسخ الاحتياطي");
+        l.add("☁  المزامنة والنسخ الاحتياطي:  " + (RemoteSync.configured(prefs) ? "المزامنة تعمل" : "المزامنة متوقفة"));
         a.add(this::showGroupSync);
-        l.add("🛠  الصيانة والمعلومات (السجل، إعادة الضبط، حول)");
+        l.add("🛠  الصيانة والتحديثات:  " + (pendingInfo != null ? "⬆ تحديث متاح  •  " : "")
+                + "الحالة، السجل، الإصدار " + Updater.currentName(this));
         a.add(this::showGroupMaint);
         menu("إعدادات Mawaqit Home", l, a, null);
+    }
+
+    /** The settings screen that was open, so a change that rebuilds the screen (font, rows…) comes back to it. */
+    private String curScreen;
+    private static String sReopen;
+
+    @Override public void recreate() {
+        if (curScreen != null && SystemClock.elapsedRealtime() - dlgInputAt < 8000L) sReopen = curScreen;
+        super.recreate();
+    }
+
+    private void openScreen(String id) {
+        switch (id) {
+            case "prayer": lastGroup = this::showGroupPrayer; showGroupPrayer(); break;
+            case "quran": lastGroup = this::showGroupQuran; showGroupQuran(); break;
+            case "screen": showGroupScreen(); break;
+            case "look": lastGroup = this::showGroupScreen; showMotionSettings(); break;
+            case "strip": showStripHome(); break;
+            case "strip0": case "strip1": case "strip2":
+                lastGroup = this::showStripHome;
+                stripPart = id.charAt(5) - '0';
+                showStripSettings();
+                break;
+            case "sleep": showGroupSleep(); break;
+            case "system": showGroupSystem(); break;
+            case "sync": showGroupSync(); break;
+            case "maint": showGroupMaint(); break;
+            default: showLauncherSettings();
+        }
     }
 
     // ---- make this app the real Home screen
@@ -4648,43 +4797,65 @@ public class MainActivity extends Activity {
 
     private void showGroupPrayer() {
         lastGroup = this::showGroupPrayer;
+        curScreen = "prayer";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🕌  الأذان وصوت المؤذن (وتنبيه قبل الصلاة):  " + onOff(prefs.getBoolean("adhan_on", false)));
+        String u = url == null ? "" : url.replaceFirst("^https://(www\\.)?", "");
+        l.add("🔗  رابط صفحة المسجد (mawaqit):  " + (u.length() > 42 ? u.substring(0, 41) + "…" : u));
+        a.add(this::promptUrl);
+        l.add("🕌  الأذان وصوت المؤذن والتنبيه قبل الصلاة:  " + onOff(prefs.getBoolean("adhan_on", false)));
         a.add(this::showAdhanSettings);
-        l.add("▶  استمع إلى القرآن الآن");
-        a.add(this::quranNow);
-        l.add("📖  القرآن الكريم (جدولة القراءة آية بآية):  "
-                + onOff(prefs.getBoolean("quran_on", true) && QuranSched.items(prefs).length() > 0));
-        a.add(this::showQuranSettings);
-        l.add("⏳  العدّادات (رمضان، العيد، الفجر والمغرب، أحداثي):  " + onOff(prefs.getBoolean("cd_show", false)));
-        a.add(this::showCountdownSettings);
-        l.add("📿  الأذكار (الصباح، المساء، النوم) نصاً وصوتاً:  "
-                + onOff(prefs.getBoolean("azk_m_on", true) || prefs.getBoolean("azk_e_on", true) || prefs.getBoolean("azk_s_on", false)));
-        a.add(this::showAzkarSettings);
-        l.add("🕋  وضع الإقامة (عدّاد بعد الأذان):  " + onOff(prefs.getBoolean("iq_on", false)));
+        l.add("🕋  الإقامة (عدّاد بعد الأذان):  " + onOff(prefs.getBoolean("iq_on", false)));
         a.add(this::showIqamaSettings);
-        l.add("🗓  المناسبات الهجرية والتذكير (عرفة، عاشوراء، الأيام البيض…)");
-        a.add(this::showOccSettings);
         l.add("🕒  الوقت والتاريخ والمنطقة الزمنية");
         a.add(this::showTimeSettings);
-        l.add("🔕  احترام وضع الصامت والاهتزاز وعدم الإزعاج (للجوالات):  " + onOff(prefs.getBoolean("respect_ringer", true)));
+        l.add("🔕  احترام وضع الصامت وعدم الإزعاج (للجوال):  " + onOff(prefs.getBoolean("respect_ringer", true)));
         a.add(() -> {
             prefs.edit().putBoolean("respect_ringer", !prefs.getBoolean("respect_ringer", true)).apply();
             showGroupPrayer();
         });
-        menu("🕌 الصلاة والأذان والقرآن", l, a, this::showLauncherSettings);
+        l.add("↩  بعد الأذان: الرجوع لأي تطبيق كان مفتوحاً (حتى بدون تشغيل):  " + onOff(prefs.getBoolean("ret_any_app", false)));
+        a.add(() -> {
+            prefs.edit().putBoolean("ret_any_app", !prefs.getBoolean("ret_any_app", false)).apply();
+            showGroupPrayer();
+        });
+        menu("🕌 الصلاة والأذان", l, a, this::showLauncherSettings);
+    }
+
+    private void showGroupQuran() {
+        lastGroup = this::showGroupQuran;
+        curScreen = "quran";
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        l.add("▶  استمع إلى القرآن الآن");
+        a.add(this::quranNow);
+        l.add("📖  القراءة المجدولة (آية بآية):  "
+                + onOff(prefs.getBoolean("quran_on", true) && QuranSched.items(prefs).length() > 0));
+        a.add(this::showQuranSettings);
+        l.add("📿  الأذكار (الصباح، المساء، النوم) نصاً وصوتاً:  "
+                + onOff(prefs.getBoolean("azk_m_on", true) || prefs.getBoolean("azk_e_on", true) || prefs.getBoolean("azk_s_on", false)));
+        a.add(this::showAzkarSettings);
+        l.add("🗓  المناسبات الهجرية والتذكير (عرفة، عاشوراء، الأيام البيض…)");
+        a.add(this::showOccSettings);
+        l.add("⏳  العدّادات (رمضان، العيد، الفجر والمغرب، أحداثي):  " + onOff(prefs.getBoolean("cd_show", false)));
+        a.add(this::showCountdownSettings);
+        menu("📖 القرآن والأذكار", l, a, this::showLauncherSettings);
     }
 
     private void showGroupScreen() {
         lastGroup = this::showGroupScreen;
+        curScreen = "screen";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🌦  بطاقة الطقس");
+        l.add("🌦  بطاقة الطقس:  " + onOff(prefs.getBoolean("w_show", true)));
         a.add(this::showWeatherSettings);
-        l.add("🌙  القمر حسب طوره (الموقع، الحجم، اللون، الإضاءة…):  " + onOff(prefs.getBoolean("moon_show", true)));
+        l.add("🌙  القمر حسب طوره:  " + onOff(prefs.getBoolean("moon_show", true)));
         a.add(this::showMoonSettings);
-        l.add("📛  اسم الجهاز الحالي بأعلى الشاشة:  " + onOff(prefs.getBoolean("dev_name", true)));
+        l.add("🖼  صور الخلفية من الإنترنت:  " + (bgEnabled() ? "تعمل" : "متوقفة"));
+        a.add(this::showBgSettings);
+        l.add("🎯  تحريك عناصر صفحة المواقيت");
+        a.add(this::showPageElements);
+        l.add("📛  اسم الجهاز بأعلى الشاشة:  " + onOff(prefs.getBoolean("dev_name", true)));
         a.add(() -> {
             prefs.edit().putBoolean("dev_name", !prefs.getBoolean("dev_name", true)).apply();
             updateDevLabel();
@@ -4697,29 +4868,34 @@ public class MainActivity extends Activity {
             updateTimesBadge();
             showGroupScreen();
         });
-        l.add("🎯  تحريك عناصر صفحة المواقيت");
-        a.add(this::showPageElements);
-        l.add("☰  الشريط والتصنيفات والقائمة");
-        a.add(this::showStripSettings);
-        l.add("⬆  رفع الشريط السفلي عن الحافة (للجوال):  " + prefs.getInt("strip_lift", isTvDevice(this) ? 0 : 18));
-        a.add(() -> numberDialog("رفع الشريط السفلي عن حافة الشاشة", "strip_lift", isTvDevice(this) ? 0 : 18, 0, 120, "",
-                null, () -> { if (sizeW > 0) onSized(sizeW, sizeH); }, this::showGroupScreen, this::showGroupScreen));
-        l.add("🖼  صور الخلفية من الإنترنت:  " + (bgEnabled() ? "تعمل" : "متوقفة"));
-        a.add(this::showBgSettings);
-        l.add("🌒  التعتيم الليلي بين العشاء والفجر:  " + onOff(prefs.getBoolean("nd_on", true)));
-        a.add(this::showNightSettings);
-        l.add("🌙  حماية الشاشة (الاختفاء والتعتيم والنوم)");
-        a.add(this::showSaverSettings);
-        l.add("🎛  الصوت والحركة والخط والمظهر");
+        l.add("🎨  الخط والألوان والأصوات وقائمة الإعدادات");
         a.add(this::showMotionSettings);
         menu("🖥 الشاشة والمظهر", l, a, this::showLauncherSettings);
     }
 
-    private void showGroupSystem() {
-        lastGroup = this::showGroupSystem;
+    private void showGroupSleep() {
+        lastGroup = this::showGroupSleep;
+        curScreen = "sleep";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🏠  فرض اللانشر كشاشة رئيسية:  " + (isDefaultHome() ? "مفعّل ✓" : "غير مفعّل ✗ — اضغط للتفعيل"));
+        l.add("🌒  التعتيم الليلي بين العشاء والفجر:  " + onOff(prefs.getBoolean("nd_on", true)));
+        a.add(this::showNightSettings);
+        l.add("💤  حماية الشاشة وشاشة التوقف وإطفاء الجهاز");
+        a.add(this::showSaverSettings);
+        l.add("🖥  تحريك الشاشة قليلاً (يحمي من الاحتراق):  " + onOff(prefs.getBoolean("px_shift", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("px_shift", !prefs.getBoolean("px_shift", true)).apply();
+            showGroupSleep();
+        });
+        menu("🌙 التعتيم وحماية الشاشة", l, a, this::showLauncherSettings);
+    }
+
+    private void showGroupSystem() {
+        lastGroup = this::showGroupSystem;
+        curScreen = "system";
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        l.add("🏠  Mawaqit Home هو الشاشة الرئيسية:  " + (isDefaultHome() ? "مفعّل ✓" : "غير مفعّل ✗ — اضغط للتفعيل"));
         a.add(() -> {
             forceLauncher(true);
             handler.postDelayed(this::showGroupSystem, 1500L);
@@ -4735,6 +4911,25 @@ public class MainActivity extends Activity {
                 showGroupSystem();
             }
         });
+        l.add("🚀  التشغيل عند إقلاع الجهاز:  " + onOff(prefs.getBoolean("boot", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("boot", !prefs.getBoolean("boot", true)).apply();
+            showGroupSystem();
+        });
+        l.add("🛡  بعد الإقلاع: إعادته للواجهة وتثبيته رئيسياً:  " + onOff(prefs.getBoolean("boot_guard", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("boot_guard", !prefs.getBoolean("boot_guard", true)).apply();
+            showGroupSystem();
+        });
+        l.add("🔊  تشغيل التلفاز وتبديل المنفذ قبل الأذان:  "
+                + new String[]{"لا شيء", "HDMI-CEC", "Alexa", "HDMI-CEC و Alexa"}[Platform.tvMode(this)]);
+        a.add(this::showAlexaSettings);
+        l.add("🏡  Home Assistant:  " + onOff(HaHook.on(prefs)));
+        a.add(this::showHaSettings);
+        l.add("🔌  اتصال ADB الذاتي:  " + (AdbShell.blocked(this) ? "محظور" : "متاح"));
+        a.add(this::showAdbDialog);
+        l.add("🔒  مدير الجهاز (لإطفاء الشاشة):  " + (adminActive() ? "مفعّل" : "غير مفعّل"));
+        a.add(this::showAdminDialog);
         l.add("⚙  فتح إعدادات الجهاز (أندرويد / Fire TV)");
         a.add(() -> {
             HomeWatch.suspend(this, 5 * 60_000L);
@@ -4746,40 +4941,14 @@ public class MainActivity extends Activity {
         });
         l.add("🏠  فتح واجهة الجهاز الأصلية (3 دقائق)");
         a.add(this::openSystemHome);
-        l.add("🚀  تشغيل اللانشر عند الإقلاع:  " + onOff(prefs.getBoolean("boot", true)));
-        a.add(() -> {
-            prefs.edit().putBoolean("boot", !prefs.getBoolean("boot", true)).apply();
-            showGroupSystem();
-        });
-        l.add("🛡  إعادته للواجهة بعد الإقلاع وتثبيته رئيسياً:  " + onOff(prefs.getBoolean("boot_guard", true)));
-        a.add(() -> {
-            prefs.edit().putBoolean("boot_guard", !prefs.getBoolean("boot_guard", true)).apply();
-            showGroupSystem();
-        });
-        l.add("🔊  تشغيل التلفاز وتبديل المنفذ قبل الأذان (Alexa / HDMI-CEC):  "
-                + new String[]{"لا شيء", "HDMI-CEC", "Alexa", "الاثنان"}[Platform.tvMode(this)]);
-        a.add(this::showAlexaSettings);
-        l.add("🏡  Home Assistant (لمن عنده خادم Home Assistant):  " + onOff(HaHook.on(prefs)));
-        a.add(this::showHaSettings);
-        l.add("🔌  اتصال ADB الذاتي");
-        a.add(this::showAdbDialog);
-        l.add("🔒  مدير الجهاز (نوم الجهاز):  " + (adminActive() ? "مفعّل" : "غير مفعّل"));
-        a.add(this::showAdminDialog);
-        l.add("↩  بعد الأذان: الرجوع لأي تطبيق كان مفتوحاً (حتى بدون تشغيل):  " + onOff(prefs.getBoolean("ret_any_app", false)));
-        a.add(() -> {
-            prefs.edit().putBoolean("ret_any_app", !prefs.getBoolean("ret_any_app", false)).apply();
-            showGroupSystem();
-        });
-        l.add("ℹ  المنصّة: " + Platform.name(this) + "   •   HDMI-CEC: " + (Platform.canCec(this) ? "متاح" : "غير متاح")
-                + "   •   ADB الذاتي: " + (AdbShell.blocked(this) ? "محظور" : "متاح"));
+        l.add("ℹ  هذا الجهاز:  " + Platform.name(this) + "  •  HDMI-CEC " + (Platform.canCec(this) ? "متاح" : "غير متاح"));
         a.add(this::showGroupSystem);
-        l.add("🔄  التحديثات" + (pendingInfo != null ? "  ⬆ متاح" : ""));
-        a.add(this::showUpdateSettings);
-        menu("⚙ النظام والجهاز", l, a, this::showLauncherSettings);
+        menu("📺 التلفاز والجهاز", l, a, this::showLauncherSettings);
     }
 
     private void showGroupSync() {
         lastGroup = this::showGroupSync;
+        curScreen = "sync";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         l.add("☁  المزامنة والتحكم عن بعد (GitHub):  " + onOff(RemoteSync.configured(prefs)));
@@ -4791,19 +4960,29 @@ public class MainActivity extends Activity {
 
     private void showGroupMaint() {
         lastGroup = this::showGroupMaint;
+        curScreen = "maint";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🔗  العناوين والرموز QR (صفحة الأخطاء أونلاين، التحكم عن بعد، السجل المحلي)");
+        l.add("📊  لوحة الحالة (الإنترنت، الصفحة، الأوقات)");
+        a.add(this::showStatus);
+        l.add("🔄  التحديثات:  " + (pendingInfo != null ? "⬆ " + pendingInfo.name + " متاح" : Updater.currentName(this)));
+        a.add(this::showUpdateSettings);
+        l.add("🔗  العناوين ورموز QR (الأخطاء أونلاين، التحكم عن بعد، السجل)");
         a.add(this::showLinks);
         l.add("📋  سجل الأخطاء ومشاركته");
         a.add(this::showLogDialog);
+        l.add("🔒  مراقب تجمّد الصفحة (يعيد التحميل تلقائياً):  " + onOff(prefs.getBoolean("watchdog", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("watchdog", !prefs.getBoolean("watchdog", true)).apply();
+            showGroupMaint();
+        });
         l.add("🔁  إعادة تشغيل التطبيق");
         a.add(this::restartApp);
         l.add("↩  إعادة ضبط اللانشر");
         a.add(this::showReset);
-        l.add("ℹ  حول التطبيق — الإصدار " + Updater.currentName(this));
+        l.add("ℹ  حول التطبيق:  الإصدار " + Updater.currentName(this));
         a.add(this::showAbout);
-        menu("🛠 الصيانة والمعلومات", l, a, this::showLauncherSettings);
+        menu("🛠 الصيانة والتحديثات", l, a, this::showLauncherSettings);
     }
 
     private void restartApp() {
@@ -6586,7 +6765,7 @@ public class MainActivity extends Activity {
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
-                || k.equals("boot_guard") || k.equals("strip_lift")) return true;
+                || k.equals("boot_guard") || k.equals("strip_lift") || k.equals("ui_panel")) return true;
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
             case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "prayers_day": case "profiles":
@@ -9840,7 +10019,30 @@ public class MainActivity extends Activity {
 
     // ---- strip / categories / menu
 
+    private static int stripPart = 0;
+    private static final String[] STRIP_PARTS = {"🔲 الأيقونات", "▬ الشريط والصفحة", "☰ قائمة التصنيفات"};
+
+    /** The app strip, split in three short lists instead of one long one. */
+    private void showStripHome() {
+        lastGroup = this::showStripHome;
+        curScreen = "strip";
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        final String[] sum = {"عدد الصفوف، الحجم، الشكل، التكبير", "الارتفاع، العرض، الموضع، اللون، الإخفاء",
+                "المكان، الإخفاء، التصنيفات المخصصة (" + cats.size() + ")"};
+        for (int i = 0; i < STRIP_PARTS.length; i++) {
+            final int p = i;
+            l.add(STRIP_PARTS[i].replaceFirst(" ", "  ") + ":  " + sum[i]);
+            a.add(() -> {
+                stripPart = p;
+                showStripSettings();
+            });
+        }
+        menu("☰ شريط التطبيقات", l, a, this::showLauncherSettings);
+    }
+
     private void showStripSettings() {
+        curScreen = "strip" + stripPart;
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         l.add("☰  عدد صفوف الأيقونات:  " + rows);
@@ -9957,7 +10159,23 @@ public class MainActivity extends Activity {
                 this::showStripSettings, this::showStripSettings));
         l.add("🗂  إدارة التصنيفات المخصصة (" + cats.size() + ")");
         a.add(this::showCategories);
-        menu("الشريط والتصنيفات", l, a, this::backToGroup);
+        l.add("⬆  رفع الشريط عن حافة الشاشة (للجوال):  " + prefs.getInt("strip_lift", isTvDevice(this) ? 0 : 18));
+        a.add(() -> numberDialog("رفع الشريط السفلي عن حافة الشاشة", "strip_lift", isTvDevice(this) ? 0 : 18, 0, 120, "",
+                null, () -> { if (sizeW > 0) onSized(sizeW, sizeH); }, this::showStripSettings, this::showStripSettings));
+        // rows in build order: 0 rows, 1 gap, 2 order, 3 auto-hide, 4 icon shape, 5 icon fill, 6 tile size, 7 strip height,
+        // 8 strip width, 9 page height, 10 position, 11 page fit, 12 style, 13 colour, 14 opacity, 15 tile plates,
+        // 16 rail side, 17 rail hide, 18 focus zoom, 19 categories, 20 lift
+        final int[][] parts = {{0, 6, 5, 4, 15, 18, 1, 2}, {7, 8, 10, 9, 11, 12, 13, 14, 3, 20}, {16, 17, 19}};
+        int part = Math.max(0, Math.min(parts.length - 1, stripPart));
+        final List<String> pl = new ArrayList<>();
+        final List<Runnable> pa = new ArrayList<>();
+        for (int i : parts[part]) {
+            if (i < l.size()) {
+                pl.add(l.get(i));
+                pa.add(a.get(i));
+            }
+        }
+        menu(STRIP_PARTS[part], pl, pa, this::showStripHome);
     }
 
     private void showCategories() {
@@ -10362,44 +10580,29 @@ public class MainActivity extends Activity {
     // ---- sound / motion
 
     private void showMotionSettings() {
+        curScreen = "look";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🔊  أصوات التنقل واللمس:  " + onOff(prefs.getBoolean("sounds", true)));
-        a.add(() -> {
-            prefs.edit().putBoolean("sounds", !prefs.getBoolean("sounds", true)).apply();
-            applySounds(root);
-            getWindow().getDecorView().setSoundEffectsEnabled(prefs.getBoolean("sounds", true));
+        final String[] places = {"لوحة جانبية يمين — الشاشة بجانبها (معاينة مباشرة)",
+                "لوحة جانبية يسار — الشاشة بجانبها (معاينة مباشرة)",
+                "نافذة عائمة يسار", "نافذة عائمة بالوسط", "نافذة عائمة يمين"};
+        int panel = prefs.getInt("ui_panel", 0);
+        final int place = panel < 2 ? panel : 2 + Math.max(0, Math.min(2, prefs.getInt("ui_side", 0)));
+        l.add("📌  مكان قائمة الإعدادات:  " + places[place]);
+        a.add(() -> choice("مكان قائمة الإعدادات", places, place, i -> {
+            SharedPreferences.Editor e = prefs.edit().putInt("ui_panel", Math.min(i, 2));
+            if (i >= 2) e.putInt("ui_side", i - 2);
+            e.apply();
             showMotionSettings();
-        });
-        l.add("📺  توحيد حجم الواجهة على كل التلفزيونات (Fire / Google / Android TV):  "
-                + onOff(prefs.getBoolean("norm_ui", true)) + "  (يعيد تشغيل الواجهة)");
-        a.add(() -> {
-            prefs.edit().putBoolean("norm_ui", !prefs.getBoolean("norm_ui", true)).apply();
-            recreate();
-        });
-        l.add("📐  عرض صفحة المواقيت المنطقي:  " + (prefs.getInt("page_vw", 960) == 0 ? "تلقائي (حسب الجهاز)"
-                : prefs.getInt("page_vw", 960)) + "  (960 = نفس مظهر Fire Stick)");
-        a.add(() -> numberDialog("عرض صفحة المواقيت المنطقي (أقل = عناصر أكبر)", "page_vw", 960, 0, 1920, "", "تلقائي",
-                null, () -> {
-                    applyPageCss();
-                    showMotionSettings();
-                }, this::showMotionSettings));
-        l.add("🎬  مدة الحركات:  " + prefs.getInt("anim_pct", 100) + "%  (أقل = أسرع)");
-        a.add(() -> numberDialog("مدة الحركات (100% = عادية)", "anim_pct", 100, 30, 250, "%", null, null,
-                this::showMotionSettings, this::showMotionSettings));
-        l.add("🖥  تحريك الشاشة قليلاً (يحمي من الاحتراق):  " + onOff(prefs.getBoolean("px_shift", true)));
-        a.add(() -> {
-            prefs.edit().putBoolean("px_shift", !prefs.getBoolean("px_shift", true)).apply();
-            showMotionSettings();
-        });
-        l.add("🔒  مراقب تجمّد الصفحة (يعيد التحميل تلقائياً):  " + onOff(prefs.getBoolean("watchdog", true)));
-        a.add(() -> {
-            prefs.edit().putBoolean("watchdog", !prefs.getBoolean("watchdog", true)).apply();
-            showMotionSettings();
-        });
-        l.add("🔆  شفافية نوافذ الإعدادات:  " + prefs.getInt("ui_alpha", 92) + "%");
-        a.add(() -> numberDialog("شفافية نوافذ الإعدادات (أقل = ترى اللانشر خلفها)", "ui_alpha", 92, 30, 100,
+        }, this::showMotionSettings));
+        l.add("🔆  تعتيم خلفية القائمة:  " + prefs.getInt("ui_alpha", 92) + "%");
+        a.add(() -> numberDialog("تعتيم خلفية القائمة (أقل = ترى ما خلفها)", "ui_alpha", 92, 30, 100,
                 "%", null, null, this::showMotionSettings, this::showMotionSettings));
+        l.add("🎨  لون التحديد:  " + ACC_NAMES[Math.max(0, Math.min(ACC_NAMES.length - 1, prefs.getInt("ui_accent", 0)))]);
+        a.add(() -> choice("لون التحديد", ACC_NAMES, prefs.getInt("ui_accent", 0), i -> {
+            prefs.edit().putInt("ui_accent", i).apply();
+            showMotionSettings();
+        }, this::showMotionSettings));
         l.add("🔤  نوع الخط:  " + FONT_NAMES[Math.max(0, Math.min(FONT_NAMES.length - 1, prefs.getInt("font", 0)))]);
         a.add(() -> choice("نوع الخط للانشر كله", FONT_NAMES, prefs.getInt("font", 0), i -> {
             prefs.edit().putInt("font", i).apply();
@@ -10408,18 +10611,30 @@ public class MainActivity extends Activity {
         l.add("🔠  حجم الخط:  " + prefs.getInt("font_pct", 100) + "%");
         a.add(() -> numberDialog("حجم الخط في اللانشر كله", "font_pct", 100, 70, 160, "%", null, null,
                 this::recreate, this::showMotionSettings));
-        l.add("🎨  لون تحديد القوائم:  " + ACC_NAMES[Math.max(0, Math.min(ACC_NAMES.length - 1, prefs.getInt("ui_accent", 0)))]);
-        a.add(() -> choice("لون تحديد القوائم", ACC_NAMES, prefs.getInt("ui_accent", 0), i -> {
-            prefs.edit().putInt("ui_accent", i).apply();
+        l.add("🔊  أصوات التنقل واللمس:  " + onOff(prefs.getBoolean("sounds", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("sounds", !prefs.getBoolean("sounds", true)).apply();
+            applySounds(root);
+            getWindow().getDecorView().setSoundEffectsEnabled(prefs.getBoolean("sounds", true));
             showMotionSettings();
-        }, this::showMotionSettings));
-        final String[] sides = {"اليسار", "الوسط", "اليمين"};
-        l.add("📌  مكان نوافذ الإعدادات:  " + sides[Math.max(0, Math.min(2, prefs.getInt("ui_side", 0)))]);
-        a.add(() -> choice("مكان نوافذ الإعدادات", sides, prefs.getInt("ui_side", 0), i -> {
-            prefs.edit().putInt("ui_side", i).apply();
-            showMotionSettings();
-        }, this::showMotionSettings));
-        menu("الصوت والحركة والمظهر", l, a, this::backToGroup);
+        });
+        l.add("🎬  مدة الحركات:  " + prefs.getInt("anim_pct", 100) + "%  (أقل = أسرع)");
+        a.add(() -> numberDialog("مدة الحركات (100% = عادية)", "anim_pct", 100, 30, 250, "%", null, null,
+                this::showMotionSettings, this::showMotionSettings));
+        l.add("📐  عرض صفحة المواقيت المنطقي:  " + (prefs.getInt("page_vw", 960) == 0 ? "تلقائي (حسب الجهاز)"
+                : prefs.getInt("page_vw", 960)) + "  (960 = نفس مظهر Fire Stick)");
+        a.add(() -> numberDialog("عرض صفحة المواقيت المنطقي (أقل = عناصر أكبر)", "page_vw", 960, 0, 1920, "", "تلقائي",
+                this::applyPageCss, () -> {
+                    applyPageCss();
+                    showMotionSettings();
+                }, this::showMotionSettings));
+        l.add("📺  توحيد حجم الواجهة على كل التلفزيونات:  "
+                + onOff(prefs.getBoolean("norm_ui", true)) + "  (يعيد رسم الواجهة)");
+        a.add(() -> {
+            prefs.edit().putBoolean("norm_ui", !prefs.getBoolean("norm_ui", true)).apply();
+            recreate();
+        });
+        menu("🎨 الخط والألوان والأصوات", l, a, this::backToGroup);
     }
 
     // ---- updates
