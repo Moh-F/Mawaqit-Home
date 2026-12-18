@@ -260,7 +260,7 @@
             var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(t[k] / 60), t[k] % 60, 0, 0).getTime();
             if (at > from) return at;
         }
-        return C.nextPrayer(st.pd.times, k, from);
+        return 0; // no tomorrow row from the mosque: do not estimate using today's times
     }
 
     function scheduleAlarms() {
@@ -270,13 +270,19 @@
             for (var k = 0; k < 5; k++) {
                 if (!(Store.get('adhan_mask') & (1 << k))) continue;
                 // the app comes to the front only this many seconds before the adhan (Moh: 10 s; it keeps running behind)
-                var at = prayerAt(k, now + 90000) - Math.max(5, Math.min(120, +Store.get('autoopen_secs') || 10)) * 1000;
-                list.push({at: at, kind: 'adhan', arg: k});
+                var prayerTime = prayerAt(k, now + 90000);
+                if (prayerTime) {
+                    var at = prayerTime - Math.max(5, Math.min(120, +Store.get('autoopen_secs') || 10)) * 1000;
+                    list.push({at: at, kind: 'adhan', arg: k});
+                }
             }
         }
         if (Store.get('adhan_autoopen')) {
             allItems().forEach(function (o) {
-                var n = C.itemNext(o, t, now + 60000);
+                var n = C.itemNext(o, function (date) {
+                    var pd = st.conf ? C.parseConf(st.conf, date) : null;
+                    return pd && pd.times;
+                }, now + 60000);
                 if (n && n - now < 2 * C.DAY) list.push({at: n - 30000, kind: 'item', arg: o.id});
             });
         }
@@ -1239,7 +1245,10 @@
             });
             if (pd.shuruq >= 0) txt += 'الشروق:  ' + C.hm(pd.shuruq) + '\n';
             if (pd.jumua >= 0) txt += 'الجمعة:  ' + C.hm(pd.jumua) + '\n';
-            var u = C.upcoming(pd.times, 31);
+            var tomorrowDate = new Date();
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var tomorrowPd = st.conf ? C.parseConf(st.conf, tomorrowDate) : null;
+            var u = C.upcoming(pd.times, 31, Date.now(), tomorrowPd && tomorrowPd.times);
             if (u) txt += '\nالقادمة: ' + UI.prayerName(u.idx, u.at) + ' بعد ' + C.remaining(u.at, false);
         } else txt = 'أوقات الصلاة غير معروفة بعد. تحقق من الإنترنت ومن رابط صفحة المسجد.';
         txt += '\n\nالأذان: ' + (Store.get('adhan_on') ? 'مفعّل' : 'متوقف') + '  •  الإقامة: ' + (Store.get('iq_on') ? 'مفعّلة' : 'متوقفة');
@@ -1470,6 +1479,7 @@
     var App = {
         version: VERSION,
         prayerData: function () { return st.pd; },
+        prayerForDate: function (date) { return st.conf ? C.parseConf(st.conf, date) : null; },
         hijriAdj: function () {
             if (Store.get('hijri_auto') && st.pd && st.pd.hijriAdj !== null) return st.pd.hijriAdj;
             return Store.get('hijri_adj');
