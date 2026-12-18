@@ -456,7 +456,7 @@
                 return false;
             }
             var at = C.atMinute(pd.iqama[P.idx]);
-            if (at < now - 60000) return false;
+            if (at <= now) return false;
             P.iqAt = Math.max(now + 5000, at);
             P.iqEnd = P.iqAt + Math.max(1, Store.get('iq_pray')) * 60000;
             P.iqStarted = false;
