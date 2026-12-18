@@ -295,15 +295,18 @@
     function itemNext(o, timesForDate, now) {
         now = now || Date.now();
         var mask = o.d === undefined ? 127 : o.d;
+        var firstDay = new Date(now);
+        firstDay.setHours(0, 0, 0, 0);
         for (var i = 0; i < 8; i++) {
-            var base = now + i * DAY;
-            var date = new Date(base);
+            var date = new Date(firstDay.getTime());
+            date.setDate(firstDay.getDate() + i);
             var times = typeof timesForDate === 'function' ? timesForDate(date) : timesForDate;
             var m = itemMinute(o, times);
             if (m < 0) continue;
-            var t = atMinute(m, base);
+            var t = new Date(date.getFullYear(), date.getMonth(), date.getDate(),
+                Math.floor(m / 60), m % 60, 0, 0).getTime();
             if (t <= now) continue;
-            if (mask & (1 << new Date(t).getDay())) return t;
+            if (mask & (1 << date.getDay())) return t;
         }
         return 0;
     }
