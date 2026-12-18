@@ -4353,6 +4353,35 @@ public class MainActivity extends Activity {
     }
 
     /** Smooth numeric stepper: arrows change by 1 (hold to speed up), changes preview live. */
+    private String tvVolLabel(String key, String zero) {
+        int v = prefs.getInt(key, 0);
+        return v > 0 ? String.valueOf(v) : zero;
+    }
+
+    /**
+     * Reads the TV's real volume (Samsung TV over the network, or this device's own volume steps) and lets the user
+     * pick a number on that scale, like the Tizen app. 0 = leave the TV as it is.
+     */
+    private void tvVolumeDialog(final String title, final String key, final String zero, final Runnable back) {
+        toast("جاري قراءة صوت التلفاز…");
+        TvVolume.bg(() -> {
+            final TvVolume.Level lv = TvVolume.read(this);
+            final String why = lv == null ? TvVolume.whyNot(this) : null;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (lv == null) {
+                    dialog("صوت التلفاز").setMessage("تعذّرت قراءة رقم صوت التلفاز الآن:\n" + why
+                            + "\n\nيبقى صوت الأذان بالنسبة المئوية.")
+                            .setPositiveButton("حسناً", (d, w) -> back.run()).show();
+                    return;
+                }
+                AppLog.info("TVVOL", "read " + lv.cur + " of " + lv.max + " (" + lv.src + ")");
+                numberDialog(title + " — الآن " + lv.cur + " من " + lv.max + " • " + lv.srcName(), key, 0, 0, lv.max,
+                        "", zero, null, back, back);
+            });
+        });
+    }
+
     private void numberDialog(String title, final String key, final int def, final int min,
                               final int max, final String unit, final String zero,
                               final Runnable live, final Runnable done, final Runnable back) {
@@ -6763,7 +6792,7 @@ public class MainActivity extends Activity {
     private boolean syncExcluded(String k) {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
-                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
+                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("tvvol_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.equals("strip_lift") || k.equals("ui_panel")) return true;
         switch (k) {
@@ -8019,7 +8048,9 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         buildQuranView("سورة " + SURAHS[surah - 1]);
-        float vol = prefs.getInt("quran_vol", 70) / 100f;
+        int tvq = prefs.getInt("tvvol_quran", 0);
+        float vol = tvq > 0 ? 1f : prefs.getInt("quran_vol", 70) / 100f;
+        TvVolume.apply(this, tvq, "quran");
         quranPlayer = new QuranPlayer(this, surah, o.optInt("a", 0), o.optInt("b", 0), bases, vol, new QuranPlayer.Cb() {
             @Override
             public void onAyah(int ayah, String text, boolean bismillah, int index, int total) {
@@ -8271,6 +8302,7 @@ public class MainActivity extends Activity {
     private void stopQuran(boolean returnToApp) {
         if (!quranRunning) return;
         quranRunning = false;
+        TvVolume.restore(this, "quran end");
         handler.removeCallbacks(qTick);
         if (azkarMode) {
             azkarMode = false;
@@ -8421,7 +8453,10 @@ public class MainActivity extends Activity {
             prefs.edit().putString("quran_reciter", k).apply();
             showQuranSettings();
         }, back));
-        l.add("🔊  مستوى صوت القرآن:  " + prefs.getInt("quran_vol", 70) + "%");
+        l.add("📺  صوت التلفاز وقت القراءة (رقم عدّاد التلفاز):  " + tvVolLabel("tvvol_quran", "بدون تغيير"));
+        a.add(() -> tvVolumeDialog("صوت التلفاز وقت القراءة", "tvvol_quran", "بدون تغيير", back));
+        l.add("🔊  مستوى صوت القرآن:  " + (prefs.getInt("tvvol_quran", 0) > 0 ? "100% (صوت التلفاز مضبوط بالرقم)"
+                : prefs.getInt("quran_vol", 70) + "%"));
         a.add(() -> numberDialog("مستوى صوت القرآن", "quran_vol", 70, 5, 100, "%", null, null, back, back));
         l.add("↩  بعد انتهاء القراءة:  " + (prefs.getInt("quran_after", 0) == 1 ? "العودة للتطبيق السابق" : "الصفحة الرئيسية للانشر"));
         a.add(() -> choice("بعد انتهاء القراءة", new String[]{"الصفحة الرئيسية للانشر", "العودة للتطبيق/الفيديو السابق"},
@@ -8833,6 +8868,7 @@ public class MainActivity extends Activity {
         duaTimeUp = false;
         duaAudioDone = false;
         AppLog.info("ADHAN", "start " + (idx >= 0 && idx < 5 ? PRAYER_NAMES[idx] : "test") + " returnToApp=" + adhanReturn);
+        TvVolume.apply(this, TvVolume.forAdhan(prefs, idx), "adhan " + (idx >= 0 && idx < 5 ? PRAYER_NAMES[idx] : "test"));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -9183,6 +9219,7 @@ public class MainActivity extends Activity {
 
     /** Adhan / du'a volume; the Fajr adhan can be quieter (share of the normal level). */
     private float adhanVolume() {
+        if (TvVolume.forAdhan(prefs, adhanIdxCur) > 0) return 1f;   // the TV's own number sets the loudness
         float v = prefs.getInt("adhan_vol", 80) / 100f;
         if (adhanIdxCur == 0) v *= Math.max(10, Math.min(100, prefs.getInt("adhan_vol_fajr", 60))) / 100f;
         return v;
@@ -9244,6 +9281,7 @@ public class MainActivity extends Activity {
             duaView = null;
         }
         adhanRunning = false;
+        TvVolume.restore(this, "adhan end");
         if (!adhanTestCur) HaHook.send(this, "adhan_end", adhanIdxCur, null);
         handler.postDelayed(() -> applyWeatherVis(true), 300L);
         if (startIqama()) return;                                        // iqama countdown, then the prayer, then back
@@ -9648,7 +9686,16 @@ public class MainActivity extends Activity {
         a.add(this::showAdhanSound);
         l.add("🕌  أذان خاص بكل صلاة (الفجر، الظهر… والجمعة)");
         a.add(this::showPerPrayerAdhan);
-        l.add("🔊  مستوى صوت الأذان:  " + prefs.getInt("adhan_vol", 80) + "%  (ويُضبط صوت التلفاز أيضاً)");
+        l.add("📺  صوت التلفاز وقت الأذان (رقم عدّاد التلفاز، ويرجع كما كان بعده):  " + tvVolLabel("tvvol_adhan", "بدون تغيير"));
+        a.add(() -> tvVolumeDialog("صوت التلفاز وقت الأذان", "tvvol_adhan", "بدون تغيير", back));
+        l.add("🌙  صوت التلفاز لأذان الفجر:  " + tvVolLabel("tvvol_fajr", "مثل بقية الصلوات"));
+        a.add(() -> tvVolumeDialog("صوت التلفاز لأذان الفجر — أهدأ للنائمين", "tvvol_fajr", "مثل بقية الصلوات", back));
+        if (!prefs.getString("tvvol_last", "").isEmpty()) {
+            l.add("ℹ  آخر ضبط لصوت التلفاز:  " + prefs.getString("tvvol_last", ""));
+            a.add(back);
+        }
+        boolean tvSet = prefs.getInt("tvvol_adhan", 0) > 0;
+        l.add("🔊  مستوى صوت الأذان (نسبة):  " + (tvSet ? "100% (صوت التلفاز مضبوط بالرقم)" : prefs.getInt("adhan_vol", 80) + "%"));
         a.add(() -> numberDialog("مستوى صوت الأذان", "adhan_vol", 80, 5, 100, "%", null, null, back, back));
         l.add("🌅  صوت أذان الفجر (نسبةً من مستوى الأذان):  " + prefs.getInt("adhan_vol_fajr", 60) + "%");
         a.add(() -> numberDialog("صوت أذان الفجر ودعائه — أهدأ للنائمين", "adhan_vol_fajr", 60, 10, 100, "%", null, null, back, back));
