@@ -114,16 +114,22 @@ t('remaining formats', function () {
     assert.ok(/^1 شهر  2 يوم/.test(C.remaining(new Date(2026, 1, 3, 1, 0, 0).getTime(), true, now)));
 });
 
-t('nearAdhan / inNight', function () {
+t('nearAdhan / inNight require each dated mosque row', function () {
     var times = [300, 720, 900, 1020, 1140];
     var base = new Date(2026, 10, 30, 0, 0).getTime();
-    assert.ok(C.nearAdhan(times, base + 717 * 60000));
-    assert.ok(C.nearAdhan(times, base + 739 * 60000));
-    assert.ok(!C.nearAdhan(times, base + 800 * 60000));
-    assert.ok(C.inNight(times, new Date(2026, 10, 30, 23, 0), 60, 30));
-    assert.ok(C.inNight(times, new Date(2026, 10, 30, 3, 0), 60, 30));
-    assert.ok(!C.inNight(times, new Date(2026, 10, 30, 4, 40), 60, 30));
-    assert.ok(!C.inNight(times, new Date(2026, 10, 30, 13, 0), 60, 30));
+    var rows = {29: times, 30: times, 1: null, 2: [360, 720, 900, 1020, 1140]};
+    var resolve = function (date) { return rows[date.getDate()] || null; };
+    assert.ok(C.nearAdhan(resolve, base + 717 * 60000));
+    assert.ok(C.nearAdhan(resolve, base + 739 * 60000));
+    assert.ok(!C.nearAdhan(resolve, base + 800 * 60000));
+    // Missing tomorrow must not borrow today's Fajr to create a quiet window.
+    assert.ok(!C.nearAdhan(resolve, base + C.DAY + 297 * 60000));
+    var nightRows = {29: times, 30: times, 1: [306, 720, 900, 1020, 1140]};
+    var nightResolve = function (date) { return nightRows[date.getDate()] || null; };
+    assert.ok(C.inNight(nightResolve, new Date(2026, 10, 30, 23, 0), 60, 30));
+    assert.ok(C.inNight(nightResolve, new Date(2026, 10, 30, 3, 0), 60, 30));
+    assert.ok(!C.inNight(nightResolve, new Date(2026, 10, 30, 4, 40), 60, 30));
+    assert.ok(!C.inNight(nightResolve, new Date(2026, 10, 30, 13, 0), 60, 30));
 });
 
 t('schedule items', function () {
@@ -197,18 +203,21 @@ t('phase themes', function () {
     assert.strictEqual(C.THEME_SKY.maghrib, 'sunset');
 });
 
-t('Ramadan: imsak / iftar countdown', function () {
-    var T = [300, 780, 960, 1140, 1230];                       // 05:00 13:00 16:00 19:00 20:30
+t('Ramadan: tomorrow imsak needs tomorrow mosque row', function () {
+    var T = [300, 780, 960, 1140, 1230];
+    var tomorrow = [306, 780, 960, 1140, 1230];
     var at = function (h, mi) { var d = new Date(2027, 1, 20); d.setHours(h, mi, 0, 0); return d.getTime(); };
     var r = C.ramadanTimes(T, 10, at(3, 0));
     assert.strictEqual(r.imsak, 290); assert.strictEqual(r.iftar, 1140);
     assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 50));
-    r = C.ramadanTimes(T, 10, at(4, 55));                      // after imsak, before fajr: already fasting
+    r = C.ramadanTimes(T, 10, at(4, 55));
     assert.strictEqual(r.next, 'iftar'); assert.strictEqual(r.at, at(19, 0));
     r = C.ramadanTimes(T, 10, at(12, 0));
     assert.strictEqual(r.next, 'iftar');
-    r = C.ramadanTimes(T, 10, at(21, 0));                      // after iftar: tomorrow's imsak
-    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 50) + C.DAY);
+    r = C.ramadanTimes(T, 10, at(21, 0), tomorrow);
+    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 56) + C.DAY);
+    r = C.ramadanTimes(T, 10, at(21, 0));
+    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, 0);
 });
 
 t('Ramadan: starts at the Maghrib before the 1st, ends at the last Maghrib', function () {
