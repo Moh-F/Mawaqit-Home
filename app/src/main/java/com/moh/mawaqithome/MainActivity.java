@@ -9330,7 +9330,7 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Iqama mode (off by default)
 
-    private LinearLayout iqView;    private LinearLayout iqView;
+    private LinearLayout iqView;
     private TextView iqTitle, iqTime, iqSub;
     private long iqAt, iqEnd, iqBlockAt;
     private int iqIdx;
