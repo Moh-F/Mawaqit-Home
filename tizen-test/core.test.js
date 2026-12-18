@@ -189,9 +189,10 @@ t('sky phase and prayer span', function () {
     var sp = C.prayerSpan(times, now);
     assert.strictEqual(sp.idx, 2);
     assert.ok(Math.abs(sp.frac - 0.5) < 0.001, 'frac ' + sp.frac);
-    var early = C.prayerSpan(times, new Date(2026, 10, 30, 2, 0).getTime());   // after isha yesterday
+    var early = C.prayerSpan(times, new Date(2026, 10, 30, 2, 0).getTime(), times); // yesterday's own row
     assert.strictEqual(early.idx, 0);
     assert.ok(early.frac > 0.5 && early.frac < 1);
+    assert.strictEqual(C.prayerSpan(times, new Date(2026, 10, 30, 21, 0).getTime()), null); // no tomorrow row, no estimate
 });
 
 t('phase themes', function () {
