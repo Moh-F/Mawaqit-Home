@@ -84,6 +84,45 @@ public final class QuranSched {
         return Math.max(now + 1000L, due - lead);
     }
 
+    /** The nearest enabled item starting within (now, now + window]: {start ms, id}, or null. Independent of the alarm. */
+    public static long[] nextWithin(Context ctx, long now, long window) {
+        try {
+            SharedPreferences p = WakeScheduler.prefs(ctx);
+            JSONArray ar = p.getBoolean("quran_on", true) ? items(p) : new JSONArray();
+            JSONArray az = azkarItems(p);
+            for (int k = 0; k < az.length(); k++) ar.put(az.opt(k));
+            int[] pt = WakeScheduler.load(p);
+            long best = Long.MAX_VALUE, bid = -1L;
+            for (int d = 0; d <= 1; d++) {                                // today and tomorrow (a reading just after midnight)
+                Calendar day = Calendar.getInstance();
+                day.setTimeInMillis(now);
+                day.set(Calendar.HOUR_OF_DAY, 0);
+                day.set(Calendar.MINUTE, 0);
+                day.set(Calendar.SECOND, 0);
+                day.set(Calendar.MILLISECOND, 0);
+                day.add(Calendar.DAY_OF_YEAR, d);
+                int dow = day.get(Calendar.DAY_OF_WEEK) - 1;
+                for (int k = 0; k < ar.length(); k++) {
+                    JSONObject o = ar.optJSONObject(k);
+                    if (o == null || !o.optBoolean("on", true)) continue;
+                    if ((o.optInt("d", 127) & (1 << dow)) == 0) continue;
+                    int m = minutesOf(o, pt);
+                    if (m < 0) continue;
+                    Calendar x = (Calendar) day.clone();
+                    x.add(Calendar.MINUTE, m);
+                    long at = x.getTimeInMillis();
+                    if (at > now && at - now <= window && at < best) {
+                        best = at;
+                        bid = o.optLong("id");
+                    }
+                }
+            }
+            return bid < 0 ? null : new long[]{best, bid};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** Arms one exact alarm for the nearest enabled item (looks up to 8 days ahead). */
     public static void schedule(Context ctx) {
         schedule(ctx, WakeScheduler.prefs(ctx).getLong(FIRED_KEY, 0L));
