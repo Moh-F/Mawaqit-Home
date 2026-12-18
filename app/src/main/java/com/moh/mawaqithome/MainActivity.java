@@ -8984,7 +8984,6 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Iqama mode (off by default)
 
-    private static final int[] IQ_DEF = {20, 15, 15, 7, 15};
     private LinearLayout iqView;
     private TextView iqTitle, iqTime, iqSub;
     private long iqAt, iqEnd, iqBlockAt;
@@ -8995,11 +8994,23 @@ public class MainActivity extends Activity {
         if (!prefs.getBoolean("iq_on", false) || adhanTestCur || adhanIdxCur < 0 || adhanIdxCur > 4) return false;
         boolean fri = adhanIdxCur == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
         if (fri && prefs.getBoolean("iq_skip_fri", true)) return false;
-        int min = prefs.getInt("iq_" + adhanIdxCur, IQ_DEF[adhanIdxCur]);
-        if (min <= 0) return false;
+        Calendar prayerDay = Calendar.getInstance();
+        int[] prayerTimes = WakeScheduler.load(prefs);
+        if (prayerTimes == null) return false;
+        int iqMinute = MosqueTimes.iqamaMinute(prefs, prayerDay, adhanIdxCur, prayerTimes[adhanIdxCur]);
+        if (iqMinute < 0) return false; // no mosque-specified iqama: do not invent one
+        Calendar iqTarget = (Calendar) prayerDay.clone();
+        iqTarget.set(Calendar.HOUR_OF_DAY, iqMinute / 60);
+        iqTarget.set(Calendar.MINUTE, iqMinute % 60);
+        iqTarget.set(Calendar.SECOND, 0);
+        iqTarget.set(Calendar.MILLISECOND, 0);
         long now = System.currentTimeMillis();
+        long target = iqTarget.getTimeInMillis();
+        if (target <= adhanAtCur) return false;
+        int min = (int) Math.max(0, (target - adhanAtCur) / 60_000L);
+        if (min <= 0) return false;
         iqIdx = adhanIdxCur;
-        iqAt = Math.max(now + 5000L, adhanAtCur + min * 60_000L);
+        iqAt = Math.max(now + 5000L, target);
         iqEnd = iqAt + Math.max(1, prefs.getInt("iq_pray", 10)) * 60_000L;
         iqReturn = adhanReturn;
         iqStarted = false;
@@ -9099,12 +9110,8 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("iq_on", !prefs.getBoolean("iq_on", false)).apply();
             showIqamaSettings();
         });
-        for (int k = 0; k < 5; k++) {
-            final int kk = k;
-            l.add("⏱  " + PRAYER_NAMES[k] + ": الإقامة بعد الأذان بـ " + prefs.getInt("iq_" + k, IQ_DEF[k]) + " د");
-            a.add(() -> numberDialog("الإقامة لصلاة " + PRAYER_NAMES[kk] + " بعد الأذان بـ (0 = بدون)", "iq_" + kk, IQ_DEF[kk],
-                    0, 60, " د", "بدون", null, back, back));
-        }
+        l.add("ℹ  وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit؛ إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة.");
+        a.add(() -> showInfo("مصدر الإقامة", "لا يمكن ضبط مدة محلية بديلة. يجب أن يحدد المسجد وقت الإقامة في تقويم Mawaqit."));
         l.add("🕌  مدّة الصلاة بعد الإقامة:  " + prefs.getInt("iq_pray", 10) + " د");
         a.add(() -> numberDialog("مدّة الصلاة بعد الإقامة (يبقى الجهاز هادئاً)", "iq_pray", 10, 1, 60, " د", null, null, back, back));
         l.add("📅  بدون عدّاد يوم الجمعة (الخطبة):  " + onOff(prefs.getBoolean("iq_skip_fri", true)));
