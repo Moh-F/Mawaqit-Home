@@ -9006,7 +9006,7 @@ public class MainActivity extends Activity {
         iqTarget.set(Calendar.MILLISECOND, 0);
         long now = System.currentTimeMillis();
         long target = iqTarget.getTimeInMillis();
-        if (target <= adhanAtCur) return false;
+        if (target <= adhanAtCur || target <= now) return false;
         int min = (int) Math.max(0, (target - adhanAtCur) / 60_000L);
         if (min <= 0) return false;
         iqIdx = adhanIdxCur;
