@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.10
+- New setting (Quran → scheduled readings): how long before a scheduled Quran reading or adhkar the app comes to the front, 1 s to 10 min, default 20 s (it was a fixed 30 s). The reading itself still starts at its time. Local to the device (`q_open_secs`, same key on Android).
+- إعداد جديد في «القرآن الكريم ← القراءات المجدولة»: يظهر التطبيق قبل القراءة المجدولة والأذكار بـ 1 ث حتى 10 د (الافتراضي 20 ث، كان 30 ث ثابتة). القراءة نفسها تبدأ في وقتها.
+
 ## 1.9.9
 - When the mosque page cannot be read, a red message stays at the top until it is read again (it was an amber "offline" pill): "the times could not be read from the mosque page — the adhan uses the mosque's saved times for today". It is shown even when the status setting is off; the green "أونلاين" comes back as soon as the page is read.
 - The log records, for every adhan, how many ms after the mosque's time the sound started.

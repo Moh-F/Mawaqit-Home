@@ -6525,6 +6525,7 @@ public class MainActivity extends Activity {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
             case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "prayers_day": case "profiles":
             case "tab_id": case "boot": case "watchdog": case "px_shift": case "bg_keep": case "bg_battery_asked":
+            case "q_open_secs":
                 return true;
             default:
         }
@@ -7707,6 +7708,29 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    /** Scheduled item waiting for its exact time after the app came to the front early (0 = none). */
+    long quranDue = 0L;
+    JSONObject quranPending;
+    private final Runnable quranDueRun = () -> {
+        JSONObject o = quranPending;
+        quranPending = null;
+        quranDue = 0L;
+        if (o != null) startQuran(o, false);
+    };
+
+    private void quranAt(JSONObject o, long due) {
+        handler.removeCallbacks(quranDueRun);
+        quranPending = o;
+        quranDue = due;
+        AppLog.info("QURAN", "front early, reading starts in " + (due - System.currentTimeMillis()) / 1000L + " s");
+        handler.postDelayed(quranDueRun, Math.max(0L, due - System.currentTimeMillis()));
+    }
+
+    private static String secsLabel(int s) {
+        if (s < 60) return s + " ث";
+        return s / 60 + " د" + (s % 60 == 0 ? "" : " " + s % 60 + " ث");
+    }
+
     private void startQuran(final JSONObject o, final boolean test) {
         if (o.has("z")) {
             startAzkar(o, test);
@@ -8170,6 +8194,14 @@ public class MainActivity extends Activity {
             prefs.edit().putString("quran_reciter", k).apply();
             showQuranSettings();
         }, back));
+        l.add("⏰  يفتح التطبيق قبل القراءة المجدولة والأذكار بـ:  "
+                + secsLabel((int) (QuranSched.openLeadMs(prefs) / 1000L)));
+        a.add(() -> numberDialog("يظهر التطبيق قبل القراءة المجدولة أو الأذكار بكم ثانية (1 ث – 10 د)",
+                QuranSched.OPEN_KEY, QuranSched.OPEN_DEF, QuranSched.OPEN_MIN, QuranSched.OPEN_MAX, " ث", null, null,
+                () -> {
+                    QuranSched.schedule(this);
+                    showQuranSettings();
+                }, back));
         l.add("🔊  مستوى صوت القرآن:  " + prefs.getInt("quran_vol", 70) + "%");
         a.add(() -> numberDialog("مستوى صوت القرآن", "quran_vol", 70, 5, 100, "%", null, null, back, back));
         l.add("↩  بعد انتهاء القراءة:  " + (prefs.getInt("quran_after", 0) == 1 ? "العودة للتطبيق السابق" : "الصفحة الرئيسية للانشر"));
@@ -8423,10 +8455,15 @@ public class MainActivity extends Activity {
         long qid = in.getLongExtra("quran", -1L);
         if (qid >= 0) {
             long qat = in.getLongExtra("quran_at", 0L);
+            long qdue = in.getLongExtra("quran_due", qat);
             in.removeExtra("quran");
-            if (System.currentTimeMillis() - qat <= 5 * 60_000L) {
+            long now = System.currentTimeMillis();
+            if (now - Math.max(qat, qdue) <= 5 * 60_000L) {
                 JSONObject qo = QuranSched.find(prefs, qid);
-                if (qo != null) startQuran(qo, false);
+                if (qo != null) {
+                    if (qdue > now + 500L) quranAt(qo, qdue);   // opened q_open_secs early: read at the exact time
+                    else startQuran(qo, false);
+                }
             }
             return;
         }
