@@ -33,8 +33,7 @@ public final class WakeScheduler {
     }
 
     /**
-     * The prayer minutes for today + dayOffset. Only the mosque's own calendar counts (MosqueTimes); the plain
-     * "prayers" copy is used only for the exact day it was saved, and never if it came from a calculated source.
+     * The prayer minutes for today + dayOffset. Only a calendar bound to the exact configured mosque URL is valid.
      */
     public static int[] loadFor(SharedPreferences p, int dayOffset) {
         Calendar day = Calendar.getInstance();
@@ -76,7 +75,15 @@ public final class WakeScheduler {
         QuranSched.schedule(ctx);
         HaHook.schedule(ctx);
         SharedPreferences p = prefs(ctx);
-        if (load(p) == null && loadFor(p, 1) == null) return 0L;
+        if (load(p) == null && loadFor(p, 1) == null) {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            Intent i = new Intent(ctx, WakeReceiver.class);
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, 7, i, PendingIntent.FLAG_UPDATE_CURRENT);
+            am.cancel(pi);
+            pi.cancel();
+            p.edit().remove("next_wake").apply();
+            return 0L;
+        }
 
         long now = System.currentTimeMillis();
         long best = Long.MAX_VALUE;
@@ -129,7 +136,13 @@ public final class WakeScheduler {
                 am.cancel(PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT));
                 return;
             }
-            if (load(p) == null && loadFor(p, 1) == null) return;
+            if (load(p) == null && loadFor(p, 1) == null) {
+                PendingIntent stale = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);
+                am.cancel(stale);
+                stale.cancel();
+                p.edit().remove("next_adhan").remove("next_adhan_idx").apply();
+                return;
+            }
             int mask = p.getInt("adhan_mask", 31);
             long now = System.currentTimeMillis();
             long lead = leadMs(p);   // media pause + announcement before the adhan
