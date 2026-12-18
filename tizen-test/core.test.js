@@ -138,6 +138,20 @@ t('schedule items', function () {
     assert.strictEqual(new Date(fri).getHours(), 11);
 });
 
+t('itemNext resolves each future date from its own mosque calendar row', function () {
+    var now = new Date(2026, 10, 30, 12, 0).getTime();
+    var next = C.itemNext({t: 'pre', p: 0, h: 30, d: 127}, function (date) {
+        if (date.getDate() === 30) return [300, 720, 900, 1020, 1140];
+        if (date.getDate() === 1) return null; // missing date row: skip, do not reuse yesterday
+        if (date.getDate() === 2) return [360, 720, 900, 1020, 1140];
+        return null;
+    }, now);
+    var result = new Date(next);
+    assert.strictEqual(result.getDate(), 2);
+    assert.strictEqual(result.getHours(), 5);
+    assert.strictEqual(result.getMinutes(), 30);
+});
+
 t('moon', function () {
     var full = new Date(Date.UTC(2026, 0, 3, 10)).getTime();  // full moon 3 Jan 2026
     var age = C.moonAge(full);
