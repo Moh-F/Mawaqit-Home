@@ -258,28 +258,52 @@
         return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
     }
 
-    /** Within the "quiet" window around any adhan (no dimming / black screen): 5 min before to 20 min after. */
-    function nearAdhan(times, now, before, after) {
-        if (!times) return false;
+    /** Quiet window around adhan; each adjacent day must resolve its own Mawaqit row. */
+    function nearAdhan(timesForDate, now, before, after) {
+        if (typeof timesForDate !== 'function') return false;
         now = now || Date.now();
         before = (before === undefined ? 5 : before) * 60000;
         after = (after === undefined ? 20 : after) * 60000;
-        for (var k = 0; k < 5; k++) {
-            for (var o = -1; o <= 1; o++) {
-                var t = atMinute(times[k], now + o * DAY);
+        var base = new Date(now);
+        base.setHours(0, 0, 0, 0);
+        for (var o = -1; o <= 1; o++) {
+            var day = new Date(base.getTime());
+            day.setDate(day.getDate() + o);
+            var times = timesForDate(day);
+            if (!times) continue;
+            for (var k = 0; k < 5; k++) {
+                var t = atMinute(times[k], day.getTime());
                 if (now >= t - before && now <= t + after) return true;
             }
         }
         return false;
     }
 
-    /** Night dimming window: from isha+after to fajr-before (minutes of day). */
-    function inNight(times, nowDate, after, before) {
-        if (!times) return false;
-        var m = nowDate.getHours() * 60 + nowDate.getMinutes();
-        var from = (times[4] + after) % 1440;
-        var to = ((times[0] - before) % 1440 + 1440) % 1440;
-        return from > to ? (m >= from || m < to) : (m >= from && m < to);
+    /** Night window uses yesterday's isha, today's fajr, or today's isha and tomorrow's fajr. */
+    function inNight(timesForDate, nowDate, after, before) {
+        if (typeof timesForDate !== 'function') return false;
+        after = Math.max(0, after || 0) * 60000;
+        before = Math.max(0, before || 0) * 60000;
+        var now = nowDate.getTime(), today = new Date(now);
+        today.setHours(0, 0, 0, 0);
+        var current = timesForDate(today);
+        if (!current) return false;
+        var fajrLimit = atMinute(current[0], today.getTime()) - before;
+        if (now < fajrLimit) {
+            var yesterday = new Date(today.getTime());
+            yesterday.setDate(yesterday.getDate() - 1);
+            var previous = timesForDate(yesterday);
+            if (!previous) return false;
+            var previousIsha = atMinute(previous[4], yesterday.getTime()) + after;
+            return now >= previousIsha && now < fajrLimit;
+        }
+        var ishaLimit = atMinute(current[4], today.getTime()) + after;
+        var tomorrow = new Date(today.getTime());
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        var next = timesForDate(tomorrow);
+        if (!next) return false;
+        var nextFajrLimit = atMinute(next[0], tomorrow.getTime()) - before;
+        return now >= ishaLimit && now < nextFajrLimit;
     }
 
     /** Quran / adhkar schedule item -> minute of day (or -1). t: fix | pre | post */
@@ -379,15 +403,21 @@
         return 'night';
     }
 
-    /** {prev, next} prayer moments (ms) around now, for the progress bar. */
-    function prayerSpan(times, now) {
+    /** Prayer progress uses the previous/current/next dated mosque rows; missing rows stay unknown. */
+    function prayerSpan(times, now, yesterdayTimes, tomorrowTimes) {
         now = now || Date.now();
-        var u = upcoming(times, 31, now);
+        var u = upcoming(times, 31, now, tomorrowTimes);
         if (!u) return null;
+        var today = new Date(now);
+        today.setHours(0, 0, 0, 0);
+        var yesterday = new Date(today.getTime());
+        yesterday.setDate(yesterday.getDate() - 1);
         var prev = 0;
-        for (var k = 0; k < 5; k++) {
-            for (var o = -1; o <= 0; o++) {
-                var t = atMinute(times[k], now + o * DAY);
+        var sets = [{times: yesterdayTimes, day: yesterday}, {times: times, day: today}];
+        for (var s = 0; s < sets.length; s++) {
+            if (!sets[s].times) continue;
+            for (var k = 0; k < 5; k++) {
+                var t = atMinute(sets[s].times[k], sets[s].day.getTime());
                 if (t <= now && t > prev) prev = t;
             }
         }
@@ -415,14 +445,25 @@
         return gregToHijri(d, adjDays)[1] === 9;
     }
 
-    /** {imsak, iftar (minute of day), next: 'imsak'|'iftar', at (ms)}: what the fasting countdown points to. */
-    function ramadanTimes(times, imsakMin, now) {
+    /** Today's imsak/iftar; tomorrow's imsak countdown requires tomorrow's own mosque row. */
+    function ramadanTimes(times, imsakMin, now, tomorrowTimes) {
         if (!times) return null;
         now = now || Date.now();
-        var im = times[0] - Math.max(0, imsakMin || 0), d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
+        var lead = Math.max(0, imsakMin || 0), im = times[0] - lead;
+        var d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
         var r = {imsak: (im + 1440) % 1440, iftar: times[3]};
-        if (m >= im && m < times[3]) { r.next = 'iftar'; r.at = atMinute(times[3], now); }      // fasting: count to iftar
-        else { r.next = 'imsak'; r.at = atMinute(r.imsak, now); if (r.at <= now) r.at = atMinute(r.imsak, now + DAY); }
+        if (m >= im && m < times[3]) {
+            r.next = 'iftar';
+            r.at = atMinute(times[3], now);
+        } else {
+            r.next = 'imsak';
+            if (m < im) r.at = atMinute(r.imsak, now);
+            else if (tomorrowTimes && tomorrowTimes[0] >= 0) {
+                var tomorrow = new Date(now);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                r.at = atMinute(tomorrowTimes[0] - lead, tomorrow.getTime());
+            } else r.at = 0;
+        }
         return r;
     }
 
