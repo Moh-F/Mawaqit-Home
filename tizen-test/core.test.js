@@ -249,7 +249,8 @@ t('end of the prayer requires mosque iqama; local fallback is ignored', function
     var at = C.atMinute(750);
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'mosque', 10, 8), C.atMinute(773));
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, -1, -1, -1, -1], 1, at, 'mosque', 10, 8), 0);
-    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'manual', 0, 8), 0);
+    // The obsolete local source preference is ignored; the actual mosque iqama remains authoritative.
+    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'manual', 0, 8), C.atMinute(773));
     assert.ok(C.textSecs('a b c') >= 8 && C.textSecs(Array(200).join('w ')) === 45);
 });
 
