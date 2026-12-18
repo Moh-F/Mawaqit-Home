@@ -134,6 +134,18 @@ t('schedule items', function () {
     assert.strictEqual(new Date(fri).getHours(), 11);
 });
 
+t('open lead before scheduled items', function () {
+    assert.strictEqual(C.openLead(undefined), 20000);          // default 20 s
+    assert.strictEqual(C.openLead('x'), 20000);
+    assert.strictEqual(C.openLead(0), 1000);                   // 1 s .. 10 min
+    assert.strictEqual(C.openLead(1), 1000);
+    assert.strictEqual(C.openLead(90), 90000);
+    assert.strictEqual(C.openLead(5000), 600000);
+    assert.strictEqual(C.secsLabel(20), '20 ث');
+    assert.strictEqual(C.secsLabel(120), '2 د');
+    assert.strictEqual(C.secsLabel(150), '2 د 30 ث');
+});
+
 t('moon', function () {
     var full = new Date(Date.UTC(2026, 0, 3, 10)).getTime();  // full moon 3 Jan 2026
     var age = C.moonAge(full);

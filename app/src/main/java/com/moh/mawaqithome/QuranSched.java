@@ -71,6 +71,19 @@ public final class QuranSched {
         return prayers[p] + ("pre".equals(t) ? -off : off);
     }
 
+    /** Seconds before a scheduled Quran / adhkar item that the app comes to the front (Moh: 1 s .. 10 min, default 20 s). */
+    public static final String OPEN_KEY = "q_open_secs";
+    public static final int OPEN_DEF = 20, OPEN_MIN = 1, OPEN_MAX = 600;
+
+    public static long openLeadMs(SharedPreferences p) {
+        return Math.max(OPEN_MIN, Math.min(OPEN_MAX, p.getInt(OPEN_KEY, OPEN_DEF))) * 1000L;
+    }
+
+    /** When the alarm for an item due at 'due' should fire: 'lead' before it, but never in the past. */
+    static long alarmAt(long due, long lead, long now) {
+        return Math.max(now + 1000L, due - lead);
+    }
+
     /** The nearest enabled item starting within (now, now + window]: {start ms, id}, or null. Independent of the alarm. */
     public static long[] nextWithin(Context ctx, long now, long window) {
         try {
@@ -112,6 +125,14 @@ public final class QuranSched {
 
     /** Arms one exact alarm for the nearest enabled item (looks up to 8 days ahead). */
     public static void schedule(Context ctx) {
+        schedule(ctx, WakeScheduler.prefs(ctx).getLong(FIRED_KEY, 0L));
+    }
+
+    /** Due time of the item whose alarm already fired (the app is waiting for it): never armed twice. */
+    static final String FIRED_KEY = "next_quran_fired";
+
+    /** Same, ignoring items due at or before 'after' (the one whose alarm just fired and is still waiting). */
+    public static void schedule(Context ctx, long after) {
         try {
             SharedPreferences p = WakeScheduler.prefs(ctx);
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -121,6 +142,7 @@ public final class QuranSched {
             for (int k = 0; k < az.length(); k++) ar.put(az.opt(k));
             int[] pt = WakeScheduler.load(p);
             long now = System.currentTimeMillis();
+            long from = Math.max(now, after);
             long best = Long.MAX_VALUE, bid = -1L;
             for (int d = 0; d <= 8; d++) {
                 Calendar day = Calendar.getInstance();
@@ -139,7 +161,7 @@ public final class QuranSched {
                     Calendar x = (Calendar) day.clone();
                     x.add(Calendar.MINUTE, m);
                     long at = x.getTimeInMillis();
-                    if (at > now + 1000L && at < best) {
+                    if (at > from + 1000L && at < best) {
                         best = at;
                         bid = o.optLong("id");
                     }
@@ -151,9 +173,11 @@ public final class QuranSched {
                 return;
             }
             i.putExtra("id", bid);
+            i.putExtra("due", best);
+            long fire = alarmAt(best, openLeadMs(p), now);
             PendingIntent pi = PendingIntent.getBroadcast(ctx, 9, i, PendingIntent.FLAG_UPDATE_CURRENT);
-            if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best, pi);
-            else am.setExact(AlarmManager.RTC_WAKEUP, best, pi);
+            if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fire, pi);
+            else am.setExact(AlarmManager.RTC_WAKEUP, fire, pi);
             p.edit().putLong("next_quran", best).putLong("next_quran_id", bid).apply();
         } catch (Exception e) {
             AppLog.error("QURAN", "schedule failed", e);

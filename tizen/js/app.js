@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.9';
+    var VERSION = '1.10.1';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -277,7 +277,7 @@
         if (Store.get('adhan_autoopen')) {
             allItems().forEach(function (o) {
                 var n = C.itemNext(o, t, now + 60000);
-                if (n && n - now < 2 * C.DAY) list.push({at: n - 30000, kind: 'item', arg: o.id});
+                if (n && n - now < 2 * C.DAY) list.push({at: n - C.openLead(Store.get('q_open_secs')), kind: 'item', arg: o.id});
             });
         }
         var ta = Store.get('alarm_test_at');
@@ -946,6 +946,13 @@
                 'يحذف السكوت في آخر كل آية لتُسمع التلاوة متصلة. 0 = بدون حذف، زِده إذا بقي فاصل وأنقصه إذا انقطع آخر الآية'),
             sec('القراءات المجدولة'),
             tog('تشغيل القراءات المجدولة', 'quran_on', scheduleAlarms, 'سور تُقرأ وحدها في أوقات تختارها'),
+            {label: 'يظهر التطبيق قبل القراءة المجدولة والأذكار بـ', sub: 'من 1 ث إلى 10 د. القراءة نفسها تبدأ في وقتها',
+                value: function () { return C.secsLabel(C.openLead(Store.get('q_open_secs')) / 1000); },
+                lr: function (d) {
+                    var v = Store.get('q_open_secs'), st = v >= 120 ? 30 : v >= 30 ? 5 : 1;
+                    Store.set('q_open_secs', Math.max(1, Math.min(600, v + d * st))); scheduleAlarms(); Menu.refresh();
+                },
+                act: function () { Menu.number('يظهر التطبيق قبل القراءة المجدولة بـ (ثوانٍ)', 'q_open_secs', 1, 600, 1, ' ث', back, scheduleAlarms); }},
             tog('رسالة «جارٍ العودة لآخر تطبيق» بعد الأذان والقرآن', 'ret_notice', null, 'تظهر لحظات عند انتهاء الأذان أو القراءة المجدولة'),
             {label: '+ إضافة قراءة مجدولة', act: function () {
                 editItem({id: Date.now(), s: 18, a: 0, b: 0, r: '', t: 'pre', p: 1, h: 30, d: 32, on: true, v: 0}, true);

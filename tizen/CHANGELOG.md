@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.10.1
+- New setting (Quran → scheduled readings): how long before a scheduled Quran reading or adhkar the app comes to the front, 1 s to 10 min, default 20 s (it was a fixed 30 s). The reading itself still starts at its time. Local to the device (`q_open_secs`, same key on Android).
+- إعداد جديد في «القرآن الكريم ← القراءات المجدولة»: يظهر التطبيق قبل القراءة المجدولة والأذكار بـ 1 ث حتى 10 د (الافتراضي 20 ث، كان 30 ث ثابتة). القراءة نفسها تبدأ في وقتها.
+
 ## 1.10.0
 - Before a scheduled Quran / adhkar reading a notice shows at the top: "سوف تبدأ قراءة سورة الكهف بعد قليل 00:20" with a countdown. It shows for the same lead time as "open the app before a scheduled reading" (`q_open_secs`, 1 s to 10 min, default 20 s) and goes away when the reading starts.
 - At the end of every adhan or scheduled reading: "جارٍ العودة لآخر تطبيق مفتوح…" (or "…للشاشة الرئيسية") for a moment before going back. Setting `ret_notice` (synced with Android).

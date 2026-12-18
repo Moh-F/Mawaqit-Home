@@ -254,6 +254,19 @@
         return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
     }
 
+    /** Lead (ms) before a scheduled Quran / adhkar item at which the app comes to the front: 1 s .. 10 min, default 20 s. */
+    function openLead(secs) {
+        var s = secs === null || secs === undefined || secs === '' ? NaN : Math.round(+secs);
+        if (isNaN(s)) s = 20;
+        return Math.max(1, Math.min(600, s)) * 1000;
+    }
+
+    /** "20 ث", "2 د", "2 د 30 ث" */
+    function secsLabel(secs) {
+        var s = Math.max(0, Math.round(+secs) || 0);
+        return s < 60 ? s + ' ث' : Math.floor(s / 60) + ' د' + (s % 60 ? ' ' + s % 60 + ' ث' : '');
+    }
+
     /** Within the "quiet" window around any adhan (no dimming / black screen): 5 min before to 20 min after. */
     function nearAdhan(times, now, before, after) {
         if (!times) return false;
@@ -493,7 +506,7 @@
         screenPayload: screenPayload, decodePayload: decodePayload, payloadKey: payloadKey, timesFromArray: timesFromArray,
         parseConf: parseConf, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
-        mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, moonAge: moonAge,
+        mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, openLead: openLead, secsLabel: secsLabel, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,
         weatherKind: weatherKind, letters: letters, bare: bare, dropBasmala: dropBasmala, readEst: readEst, hms: hms, textSecs: textSecs, dhikrSecs: dhikrSecs, prayerEnd: prayerEnd
     };
