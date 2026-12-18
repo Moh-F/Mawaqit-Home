@@ -264,7 +264,11 @@
         /** "العصر بعد 04:59" badge in the last minutes before an adhan. */
         pre: function (times, busy) {
             var el = $('pre');
-            var u = times && Store.get('pre_on') && !busy ? C.upcoming(times, Store.get('pre_mask')) : null;
+            var now = Date.now(), tomorrowDate = new Date(now);
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
+            var u = times && Store.get('pre_on') && !busy ?
+                C.upcoming(times, Store.get('pre_mask'), now, tomorrowPd && tomorrowPd.times) : null;
             var rem = u ? u.at - Date.now() : 0;
             var lead = Store.get('adhan_pre_secs') * 1000;
             if (!u || rem <= lead || rem > Store.get('pre_min') * 60000) { show(el, false); return; }
