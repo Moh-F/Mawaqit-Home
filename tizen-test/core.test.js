@@ -201,7 +201,10 @@ t('sky phase and prayer span', function () {
     var sp = C.prayerSpan(times, now);
     assert.strictEqual(sp.idx, 2);
     assert.ok(Math.abs(sp.frac - 0.5) < 0.001, 'frac ' + sp.frac);
-    var early = C.prayerSpan(times, new Date(2026, 10, 30, 2, 0).getTime());   // after isha yesterday
+    var earlyNow = new Date(2026, 10, 30, 2, 0).getTime();
+    var earlyUnknown = C.prayerSpan(times, earlyNow); // no yesterday row: previous prayer is unknown
+    assert.strictEqual(earlyUnknown.frac, 0);
+    var early = C.prayerSpan(times, earlyNow, times, null); // yesterday's own Mawaqit row is supplied
     assert.strictEqual(early.idx, 0);
     assert.ok(early.frac > 0.5 && early.frac < 1);
 });
