@@ -165,6 +165,12 @@ public class MainActivity extends Activity {
                     + "return JSON.stringify({calendar:c.calendar,iqamaCalendar:c.iqamaCalendar||null,"
                     + "name:c.name||'',jumua:c.jumua||''});}catch(e){return null;}})()";
 
+    /** The five times the mosque page itself shows (".prayers .time"), for the match check. */
+    private static final String JS_PAGE_TIMES =
+            "(function(){try{var r=[],e=document.querySelectorAll('.prayers .time');"
+                    + "for(var i=0;i<e.length&&r.length<5;i++)r.push((e[i].innerText||e[i].textContent||'').trim());"
+                    + "return r.length===5?JSON.stringify(r):null;}catch(x){return null;}})()";
+
     private static class Shortcut {
         final String icon, label;
         final String[] actions;
@@ -342,7 +348,9 @@ public class MainActivity extends Activity {
     /** Until this time (elapsedRealtime) no "no internet" notice: Wi-Fi needs a few seconds after standby. */
     private long netGraceUntil = 0L;
     private boolean timesMissing = false;    // no mosque times for today (already reported once)
-    private TextView timesBadge;             // "● أونلاين" / offline / "تعذر جلب أوقات الصلاة"
+    private boolean mqFailed = false;        // the last read of the mosque page failed
+    private TextView timesBadge;             // "● أونلاين" / red "تعذر جلب أوقات الصلاة…"
+    private boolean timesBadgeGreen = false; // only the green pill fades with the screen stages
     private boolean bubbleNet = false;                 // the bubble shows a network notice
     private static final long NET_GRACE_MS = 45_000L;
     private long pageLoadedAt = 0L;
@@ -1958,13 +1966,81 @@ public class MainActivity extends Activity {
                 JSONObject c = parseConfFromPage(v);
                 if (c != null) {
                     MosqueTimes.store(prefs, url, c, "page");
+                    mqFailed = false;
                     applyMosqueTimes("صفحة المسجد (Mawaqit)");
+                    handler.postDelayed(MainActivity.this::checkPageMatch, 3000L);
                 } else {
                     AppLog.info("PRAYER", "calendar not in the shown page -> downloading the mosque page");
                     downloadMosqueTimes();
                 }
             }
         });
+    }
+
+    /**
+     * Match check: the times the mosque page shows must equal the times the adhan uses (each prayer: today's or,
+     * after it passed, tomorrow's calendar entry). A mismatch shows a red message and is reported once.
+     */
+    private void checkPageMatch() {
+        if (destroyed || webView == null) return;
+        webView.evaluateJavascript(JS_PAGE_TIMES, v -> {
+            String[] shown = parsePageTimes(v);
+            if (shown == null) return;                                   // page not drawn (yet): no verdict
+            int[] t0 = WakeScheduler.loadFor(prefs, 0), t1 = WakeScheduler.loadFor(prefs, 1);
+            if (t0 == null) return;
+            StringBuilder diff = new StringBuilder();
+            for (int i = 0; i < 5; i++) {
+                int m = parseClock(shown[i]);
+                boolean ok = sameClock(m, t0[i]) || (t1 != null && sameClock(m, t1[i]));
+                if (!ok) diff.append(PRAYER_NAMES[i]).append(": الصفحة ").append(shown[i])
+                        .append(" / التطبيق ").append(hm(t0[i])).append("  ");
+            }
+            boolean ok = diff.length() == 0;
+            String was = prefs.getString("mq_match", "");
+            prefs.edit().putString("mq_match", ok ? "ok" : "bad").putString("mq_match_txt", diff.toString().trim())
+                    .putLong("mq_match_at", System.currentTimeMillis()).apply();
+            String line = "page " + TextUtils.join(" ", shown) + " | app " + hm(t0[0]) + " " + hm(t0[1]) + " "
+                    + hm(t0[2]) + " " + hm(t0[3]) + " " + hm(t0[4]);
+            if (ok) AppLog.info("MATCH", "OK " + line);
+            else if (!"bad".equals(was)) AppLog.error("MATCH", "page and app times differ: " + line, null);
+            else AppLog.info("MATCH", "still different: " + line);
+            updateTimesBadge();
+        });
+    }
+
+    /** Equal, or equal on a 12-hour page that shows no AM/PM ("2:18" for 14:18). */
+    private static boolean sameClock(int page, int app) {
+        return page == app || (page < 13 * 60 && (page + 12 * 60) % (24 * 60) == app);
+    }
+
+    private static String[] parsePageTimes(String v) {
+        try {
+            if (v == null || v.equals("null")) return null;
+            Object o = new JSONTokener(v).nextValue();
+            if (!(o instanceof String)) return null;
+            JSONArray a = new JSONArray((String) o);
+            if (a.length() != 5) return null;
+            String[] r = new String[5];
+            for (int i = 0; i < 5; i++) {
+                r[i] = a.getString(i).replaceAll("\\s+", " ").trim();
+                if (parseClock(r[i]) < 0) return null;
+            }
+            return r;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** "14:18", "2:18 PM" or "02:18 م" -> minutes after midnight, or -1. */
+    static int parseClock(String s) {
+        int m = MosqueTimes.parseHm(s);
+        if (m < 0) return -1;
+        String l = s.toLowerCase(Locale.US);
+        boolean pm = l.contains("pm") || s.contains("م");
+        boolean am = l.contains("am") || s.contains("ص");
+        if (pm && m < 12 * 60) m += 12 * 60;
+        if (am && m >= 12 * 60) m -= 12 * 60;
+        return m;
     }
 
     private static JSONObject parseConfFromPage(String v) {
@@ -1995,8 +2071,11 @@ public class MainActivity extends Activity {
                         if (destroyed) return;
                         if (fc != null) {
                             MosqueTimes.store(prefs, u, fc, "download");
+                            mqFailed = false;
                             applyMosqueTimes("صفحة المسجد (Mawaqit، تنزيل)");
+                            handler.postDelayed(MainActivity.this::checkPageMatch, 3000L);
                         } else {
+                            mqFailed = true;
                             applyMosqueTimes("أوقات المسجد المحفوظة (بدون اتصال)");
                             handler.removeCallbacks(prayerTask);
                             handler.postDelayed(prayerTask, PRAYER_RETRY_MS);
@@ -2058,6 +2137,12 @@ public class MainActivity extends Activity {
             long mqAt = prefs.getLong("mq_at", 0L);
             if (mqAt > 0) sb.append("آخر قراءة ناجحة لصفحة المسجد: ").append(TimeCfg.dateTime(prefs, mqAt))
                     .append(MosqueTimes.fresh(prefs, url) ? "  ● أونلاين" : "  (محفوظة)").append("\n");
+            String mt = prefs.getString("mq_match", "");
+            if (!mt.isEmpty()) sb.append("مطابقة الصفحة: ").append("ok".equals(mt) ? "✓ مطابقة"
+                    : "✗ " + prefs.getString("mq_match_txt", "")).append("  (")
+                    .append(TimeCfg.dateTime(prefs, prefs.getLong("mq_match_at", 0L))).append(")\n");
+            String la = prefs.getString("mq_last_adhan", "");
+            if (!la.isEmpty()) sb.append("آخر أذان: ").append(la).append("\n");
             long ts = prefs.getLong("prayers_ts", 0L);
             if (ts > 0) {
                 sb.append("آخر قراءة: ").append(TimeCfg.dateTime(prefs, ts))
@@ -3146,7 +3231,7 @@ public class MainActivity extends Activity {
     private void applyDevLabelVis(boolean animate) {
         if (devLabel == null) return;
         devLabel.animate().alpha(stage == 0 ? 1f : 0f).setDuration(animate ? ms(600L) : 0L).start();
-        if (timesBadge != null && !timesMissing)
+        if (timesBadge != null && timesBadgeGreen)
             timesBadge.animate().alpha(stage == 0 ? 1f : 0f).setDuration(animate ? ms(600L) : 0L).start();
     }
 
@@ -3171,11 +3256,16 @@ public class MainActivity extends Activity {
     private void updateTimesBadge() {
         if (timesBadge == null) return;
         boolean have = WakeScheduler.load(prefs) != null;
-        boolean fresh = have && pageOk && online() && MosqueTimes.fresh(prefs, url);
+        boolean fresh = have && !mqFailed && online() && MosqueTimes.fresh(prefs, url);
+        boolean mismatch = have && "bad".equals(prefs.getString("mq_match", ""));
         String text;
         int dot, bgc;
         if (!have) {
             text = "⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ";
+            dot = 0;
+            bgc = 0xCCB3261E;
+        } else if (mismatch) {
+            text = "⚠ أوقات التطبيق لا تطابق صفحة المسجد — " + prefs.getString("mq_match_txt", "");
             dot = 0;
             bgc = 0xCCB3261E;
         } else if (fresh) {
@@ -3183,10 +3273,12 @@ public class MainActivity extends Activity {
             dot = 0xFF34D058;
             bgc = 0x59000000;
         } else {
-            text = "● غير متصل — أوقات المسجد المحفوظة";
-            dot = 0xFFF4B400;
-            bgc = 0x59000000;
+            text = "⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم";
+            dot = 0;
+            bgc = 0xCCB3261E;
         }
+        boolean alert = dot == 0;                   // red: always shown, whatever the setting, until it is fixed
+        timesBadgeGreen = !alert;
         SpannableString sp = new SpannableString(text);
         if (dot != 0) sp.setSpan(new ForegroundColorSpan(dot), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         timesBadge.setText(sp);
@@ -3194,7 +3286,7 @@ public class MainActivity extends Activity {
         bg.setCornerRadius(dp(12));
         bg.setColor(bgc);
         timesBadge.setBackground(bg);
-        boolean show = !have || prefs.getBoolean("times_badge", true);
+        boolean show = alert || prefs.getBoolean("times_badge", true);
         timesBadge.setVisibility(show ? View.VISIBLE : View.GONE);
         ViewGroup.LayoutParams lp = timesBadge.getLayoutParams();
         if (lp instanceof FrameLayout.LayoutParams) {            // under the device-name pill when that is shown
@@ -3204,7 +3296,8 @@ public class MainActivity extends Activity {
                 timesBadge.setLayoutParams(lp);
             }
         }
-        if (!have) timesBadge.setAlpha(1f);
+        timesBadge.setMaxWidth(dp(alert ? 900 : 280));
+        if (alert) timesBadge.setAlpha(1f);
     }
 
     /** The name the owner gave the device (Fire TV / Android settings), else make + model, e.g. "Amazon AFTMM". */
@@ -8516,6 +8609,26 @@ public class MainActivity extends Activity {
     }
 
     /** Built-in adhan inside the APK (works with no network and no download): fajr gets its own. */
+    /** Match record for each adhan: the second the sound started vs the mosque's time for that prayer. */
+    private void logAdhanMatch(int idx) {
+        int[] t = WakeScheduler.load(prefs);
+        if (t == null || idx < 0 || idx > 4) return;
+        Calendar c = Calendar.getInstance();
+        long now = c.getTimeInMillis();
+        c.set(Calendar.HOUR_OF_DAY, t[idx] / 60);
+        c.set(Calendar.MINUTE, t[idx] % 60);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        long d = now - c.getTimeInMillis();
+        String at = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date(now));
+        String msg = PRAYER_NAMES[idx] + " sound at " + at + ", mosque time " + hm(t[idx]) + " ("
+                + (d >= 0 ? "+" : "") + d + " ms)";
+        prefs.edit().putString("mq_last_adhan", at + "  " + PRAYER_NAMES[idx] + " " + hm(t[idx])
+                + "  (" + (d >= 0 ? "+" : "") + d + " ms)").apply();
+        if (Math.abs(d) <= 3000) AppLog.info("MATCH", "adhan " + msg);
+        else AppLog.error("MATCH", "adhan off by more than 3 s: " + msg, null);
+    }
+
     private String offlineAdhan(int idx) {
         return "android.resource://" + getPackageName() + "/" + (idx == 0 ? R.raw.adhan_offline_fajr : R.raw.adhan_offline);
     }
@@ -8546,6 +8659,7 @@ public class MainActivity extends Activity {
                 if (!adhanRunning || m != adhanMp) return;
                 AppLog.info("ADHAN", "playing, length " + m.getDuration() / 1000 + " s (" + (u.startsWith("http") ? "network" : "on device") + ")");
                 m.start();
+                logAdhanMatch(idx);
             });
             adhanMp.setOnCompletionListener(m -> afterAdhan());
             adhanMp.setOnErrorListener((m, what, extra) -> {

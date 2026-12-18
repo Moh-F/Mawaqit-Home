@@ -157,8 +157,9 @@ final class MosqueTimes {
 
     /** Keeps the mosque's calendar (and iqama calendar) for this page URL. */
     static void store(SharedPreferences p, String pageUrl, JSONObject c, String via) {
-        SharedPreferences.Editor e = p.edit()
-                .putString("mq_cal", c.optJSONArray("calendar").toString())
+        SharedPreferences.Editor e = p.edit();
+        if (!pageUrl.equals(p.getString("mq_url", ""))) e.remove("mq_match").remove("mq_match_txt");   // new mosque: new check
+        e.putString("mq_cal", c.optJSONArray("calendar").toString())
                 .putString("mq_url", pageUrl)
                 .putLong("mq_at", System.currentTimeMillis())
                 .putString("mq_via", via);

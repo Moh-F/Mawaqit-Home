@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.9.8';
+    var VERSION = '1.9.9';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -1530,7 +1530,9 @@
         UI.placeAll();
         Log.info('APP', 'start v' + VERSION + ' on ' + (TV.tizen ? 'Tizen' : 'browser'));
         var cc = Store.cacheGet('conf');
-        if (cc && cc.conf && cc.url === Store.get('url')) { st.conf = cc.conf; st.confAt = cc.at || 0; parseToday(); }
+        if (cc && cc.conf && cc.url === Store.get('url')) {
+            st.conf = cc.conf; st.confAt = cc.at || 0; st.confFresh = Date.now() - st.confAt < 3 * 3600000; parseToday();
+        }
         timesBadge();
         st.weather = Store.cacheGet('weather');
         UI.weather(st.weather);

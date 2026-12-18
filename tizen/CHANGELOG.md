@@ -1,5 +1,10 @@
 # Mawaqit Home for Samsung TV
 
+## 1.9.9
+- When the mosque page cannot be read, a red message stays at the top until it is read again (it was an amber "offline" pill): "the times could not be read from the mosque page — the adhan uses the mosque's saved times for today". It is shown even when the status setting is off; the green "أونلاين" comes back as soon as the page is read.
+- The log records, for every adhan, how many ms after the mosque's time the sound started.
+- إذا تعذّر جلب الأوقات من صفحة المسجد تبقى رسالة حمراء ثابتة أعلى الشاشة حتى تُقرأ الصفحة، ثم ترجع «● أونلاين» الخضراء. والسجل يكتب لكل أذان بعد كم ملّي ثانية من وقت المسجد بدأ الصوت.
+
 ## 1.9.8
 - Fix: wrong adhan times. The desktop Mawaqit page (e.g. "byty") no longer has `confData` in its HTML (it is now an obfuscated `screen-payload`), so the app fell back to calculated Aladhan (Diyanet) times — e.g. Asr 14:22 instead of the mosque's 14:18. The payload is now decoded (the key is read from the page scripts if Mawaqit changes it).
 - Times come ONLY from the mosque's own calendar for today's date. `confData.times` is no longer used: the /m/ pages are served from a cache that was 26 days old. The Aladhan fallback is removed. Offline, the last calendar of the same page is used; with none, there are no times and no adhan, and a red message says so.
