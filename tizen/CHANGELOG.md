@@ -1,5 +1,10 @@
 # Mawaqit Home for Samsung TV
 
+## 1.10.0
+- Before a scheduled Quran / adhkar reading a notice shows at the top: "سوف تبدأ قراءة سورة الكهف بعد قليل 00:20" with a countdown. It shows for the same lead time as "open the app before a scheduled reading" (`q_open_secs`, 1 s to 10 min, default 20 s) and goes away when the reading starts.
+- At the end of every adhan or scheduled reading: "جارٍ العودة لآخر تطبيق مفتوح…" (or "…للشاشة الرئيسية") for a moment before going back. Setting `ret_notice` (synced with Android).
+- قبل القراءة المجدولة (قرآن أو أذكار) تظهر رسالة أعلى الشاشة «سوف تبدأ قراءة سورة … بعد قليل» مع عدّاد، وتختفي مع بداية القراءة. وفي نهاية كل أذان أو قراءة مجدولة: «جارٍ العودة لآخر تطبيق مفتوح…».
+
 ## 1.9.9
 - When the mosque page cannot be read, a red message stays at the top until it is read again (it was an amber "offline" pill): "the times could not be read from the mosque page — the adhan uses the mosque's saved times for today". It is shown even when the status setting is off; the green "أونلاين" comes back as soon as the page is read.
 - The log records, for every adhan, how many ms after the mosque's time the sound started.
