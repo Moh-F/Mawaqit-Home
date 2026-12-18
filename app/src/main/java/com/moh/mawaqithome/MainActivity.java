@@ -9111,7 +9111,7 @@ public class MainActivity extends Activity {
             showIqamaSettings();
         });
         l.add("ℹ  وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit؛ إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة.");
-        a.add(() -> showInfo("مصدر الإقامة", "لا يمكن ضبط مدة محلية بديلة. يجب أن يحدد المسجد وقت الإقامة في تقويم Mawaqit."));
+        a.add(() -> showInfo("مصدر الإقامة", "وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit. إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة.", null, "حسناً", null, null, null, null, null));
         l.add("🕌  مدّة الصلاة بعد الإقامة:  " + prefs.getInt("iq_pray", 10) + " د");
         a.add(() -> numberDialog("مدّة الصلاة بعد الإقامة (يبقى الجهاز هادئاً)", "iq_pray", 10, 1, 60, " د", null, null, back, back));
         l.add("📅  بدون عدّاد يوم الجمعة (الخطبة):  " + onOff(prefs.getBoolean("iq_skip_fri", true)));
