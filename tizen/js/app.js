@@ -316,6 +316,52 @@
         });
     }
 
+    // ---------------------------------------------------------------- text notices (before a scheduled reading, on return)
+    var retNoteUntil = 0;
+
+    /** Lead time of a scheduled reading (q_open_secs: when the app opens, 1..600 s, default 20) = how long the notice shows. */
+    function noticeSecs() { var v = +Store.get('q_open_secs'); return Math.max(1, Math.min(600, v > 0 ? v : 20)); }
+
+    function notice(html) {
+        var el = $('notice');
+        if (html === null) { if (el._h) { el._h = ''; UI.show(el, false); } return; }
+        if (el._h === html) return;
+        if (!el._h) UI.show(el, true);
+        el._h = html;
+        el.innerHTML = html;
+    }
+
+    /** The next scheduled item within the notice lead time, or null: {o, at}. */
+    function noticeItem(now) {
+        var lead = noticeSecs() * 1000, t = st.pd && st.pd.times, best = null;
+        allItems().forEach(function (o) {
+            var n = C.itemNext(o, t, now);
+            if (n && n - now <= lead && (!best || n < best.at)) best = {o: o, at: n};
+        });
+        return best;
+    }
+
+    /** Every second: "سوف تبدأ قراءة سورة … بعد قليل" from (start - lead) until the reading starts. */
+    function quranNotice(now) {
+        if (retNoteUntil) {
+            if (now < retNoteUntil) return;
+            retNoteUntil = 0;
+            notice(null);
+        }
+        var it = Player.busy() ? null : noticeItem(now);
+        if (!it) { notice(null); return; }
+        var what = it.o.z ? 'سوف تبدأ ' + (it.o.zt || 'الأذكار') : 'سوف تبدأ قراءة سورة ' + D.SURAHS[Math.max(1, Math.min(114, it.o.s || 1)) - 1];
+        notice(UI.esc(what + ' بعد قليل') + '<span class="t">' + UI.numRuns(C.mmss(it.at - now)) + '</span>');
+    }
+
+    /** "جارٍ العودة لآخر تطبيق مفتوح…" at the natural end of an adhan / reading. */
+    function returnNotice(toApp) {
+        if (!Store.get('ret_notice')) return false;
+        retNoteUntil = Date.now() + 2500;
+        notice(UI.esc(toApp ? 'جارٍ العودة لآخر تطبيق مفتوح…' : 'جارٍ العودة للشاشة الرئيسية…'));
+        return true;
+    }
+
     // ---------------------------------------------------------------- adhkar after the prayer (text)
     /** Should the adhkar after prayer idx be shown as text now? (marks it done for today) */
     function afterAzkar(idx, at) {
@@ -586,6 +632,7 @@
             act: function () { Menu.number(label, k, min, max, step, unit, back, after); }};
     }
     function sec(t) { return {section: t}; }
+
     /** A TV volume level (the TV's own scale); 0 = zeroText (leave the volume). get/put read and write the value. */
     function volRow(label, get, put, zeroText, back, sub) {
         var now = function () { var v = TV.volume(); return v === null ? '' : 'صوت التلفاز الآن: ' + v + (TV.muted() ? ' (صامت)' : ''); };
@@ -899,6 +946,7 @@
                 'يحذف السكوت في آخر كل آية لتُسمع التلاوة متصلة. 0 = بدون حذف، زِده إذا بقي فاصل وأنقصه إذا انقطع آخر الآية'),
             sec('القراءات المجدولة'),
             tog('تشغيل القراءات المجدولة', 'quran_on', scheduleAlarms, 'سور تُقرأ وحدها في أوقات تختارها'),
+            tog('رسالة «جارٍ العودة لآخر تطبيق» بعد الأذان والقرآن', 'ret_notice', null, 'تظهر لحظات عند انتهاء الأذان أو القراءة المجدولة'),
             {label: '+ إضافة قراءة مجدولة', act: function () {
                 editItem({id: Date.now(), s: 18, a: 0, b: 0, r: '', t: 'pre', p: 1, h: 30, d: 32, on: true, v: 0}, true);
             }}
@@ -1439,6 +1487,7 @@
         checkAdhan(now);
         checkAlarmTest(now);
         checkItems(now);
+        quranNotice(now);
         checkAfterAzkar(now);
         occRemind(now);
         saverTick(now);
@@ -1499,10 +1548,16 @@
         shouldReturn: function () {
             return Store.get('adhan_return') && st.alarmAt > 0 && Date.now() - st.alarmAt < 30 * 60000;
         },
-        afterEvent: function (ret) {
+        afterEvent: function (ret, natural) {
             applyStage(0);
             st.lastInput = Date.now();
-            if (ret) { st.alarmAt = 0; Log.info('RETURN', 'back to the previous app'); setTimeout(TV.hide, 800); }
+            var shown = natural && returnNotice(ret);
+            if (ret) {
+                st.alarmAt = 0;
+                Log.info('RETURN', 'back to the previous app');
+                // the notice gets a moment on screen first; nothing is hidden if a new adhan / reading started meanwhile
+                setTimeout(function () { if (!Player.busy()) TV.hide(); }, shown ? 2200 : 800);
+            }
         }
     };
     root.App = App;
