@@ -468,6 +468,38 @@ server.listen(0, async function () {
     await shot('11-pre-bubble');
     await page.evaluate(function () { Store.set('pre_min', 10); Store.set('adhan_pre_secs', 3); });
 
+    // text notice before a scheduled reading ("سوف تبدأ قراءة سورة … بعد قليل") until it starts, then gone
+    await page.evaluate(function () {
+        Store.set('pre_on', false);
+        var d = new Date(Date.now() + 120000), m = d.getHours() * 60 + d.getMinutes();
+        Store.set('q_open_secs', 600);
+        Store.set('quran_on', true);
+        Store.set('quran_items', [{id: 77, s: 18, a: 0, b: 0, r: '', t: 'fix', h: m, d: 127, on: true}]);
+    });
+    await page.waitForTimeout(1300);
+    var qn = await page.evaluate(function () { var e = document.getElementById('notice'); return {on: !e.classList.contains('hidden'), txt: e.textContent}; });
+    check(qn.on && /سوف تبدأ قراءة سورة الكهف بعد قليل/.test(qn.txt) && /\d+:\d\d/.test(qn.txt), 'notice before the scheduled reading (' + JSON.stringify(qn) + ')');
+    await shot('12-quran-notice');
+    await page.evaluate(function () { Store.set('q_open_secs', 30); });
+    await page.waitForTimeout(1300);
+    check(await page.evaluate(function () { return document.getElementById('notice').classList.contains('hidden'); }), 'no notice outside the lead time');
+    await page.evaluate(function () { Store.set('q_open_secs', 600); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
+    await page.waitForTimeout(1300);
+    check(await page.evaluate(function () { return document.getElementById('notice').classList.contains('hidden'); }), 'notice gone once a reading plays');
+    // natural end of a reading: "جارٍ العودة…" for a moment, then back to the previous app (TV.hide)
+    var rn = await page.evaluate(function () {
+        Store.set('quran_items', []);
+        var hid = 0, h = TV.hide; TV.hide = function () { hid++; };
+        Player.stop(false);
+        Player.mode = 'quran'; Player.ret = true; Player.stop(true);
+        var e = document.getElementById('notice'), r = {on: !e.classList.contains('hidden'), txt: e.textContent};
+        return new Promise(function (ok) { setTimeout(function () { r.hid1 = hid; setTimeout(function () { r.hid2 = hid; TV.hide = h; ok(r); }, 1500); }, 1000); });
+    });
+    check(rn.on && /جارٍ العودة لآخر تطبيق مفتوح/.test(rn.txt) && rn.hid1 === 0 && rn.hid2 === 1, 'return notice, then back to the previous app (' + JSON.stringify(rn) + ')');
+    await shot('13-return-notice');
+    await page.waitForTimeout(1500);
+    check(await page.evaluate(function () { return document.getElementById('notice').classList.contains('hidden'); }), 'return notice goes away');
+
     // the real trigger: wait for the next prayer minute from the fake page (max ~2 min)
     var at = await page.evaluate(function () { var p = App.prayerData(); return MHCore.atMinute(p.times[2]); });
     var wait = at - Date.now() - 4000;

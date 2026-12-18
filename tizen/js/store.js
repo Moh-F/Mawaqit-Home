@@ -57,6 +57,7 @@
         q_wa: true,                 // Quran through Web Audio: ayahs scheduled back to back on the audio clock (no gap)
                 q_join: 200,                // ms cut from the end of each ayah file so the ayahs run on as one recitation
         quran_after: 0,             // 0 stay in the app, 1 return to previous app
+        ret_notice: true,           // "جارٍ العودة لآخر تطبيق مفتوح…" at the end of an adhan / scheduled reading
         ui_size: 100,
         reload_h: 3,
         watchdog: true,
