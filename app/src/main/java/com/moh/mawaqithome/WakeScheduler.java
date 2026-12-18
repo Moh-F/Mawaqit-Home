@@ -119,19 +119,9 @@ public final class WakeScheduler {
         QuranSched.schedule(ctx);
         HaHook.schedule(ctx);
         SharedPreferences p = prefs(ctx);
-        if (load(p) == null && loadFor(p, 1) == null) {
-            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-            Intent i = new Intent(ctx, WakeReceiver.class);
-            PendingIntent pi = PendingIntent.getBroadcast(ctx, 7, i, PendingIntent.FLAG_UPDATE_CURRENT);
-            am.cancel(pi);
-            pi.cancel();
-            p.edit().remove("next_wake").apply();
-            return 0L;
-        }
-
         long now = System.currentTimeMillis();
         long best = Long.MAX_VALUE;
-        for (int d = 0; d <= 1; d++) {
+        for (int d = 0; d <= 8; d++) {
             int[] t = loadFor(p, d);
             if (t == null) continue;
             Calendar c = Calendar.getInstance();
@@ -186,13 +176,6 @@ public final class WakeScheduler {
             Intent i = new Intent(ctx, AdhanReceiver.class);
             if (!p.getBoolean("adhan_on", false)) {
                 am.cancel(PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT));
-                return;
-            }
-            if (load(p) == null && loadFor(p, 1) == null) {
-                PendingIntent stale = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);
-                am.cancel(stale);
-                stale.cancel();
-                p.edit().remove("next_adhan").remove("next_adhan_idx").apply();
                 return;
             }
             int mask = p.getInt("adhan_mask", 31);
