@@ -240,7 +240,7 @@ final class MosqueTimes {
             int after;
             try { after = Integer.parseInt(value); } catch (NumberFormatException e) { return -1; }
             if (after < 0 || after > 600) return -1;
-            return (adhanMinute + after) % 1440;
+            return adhanMinute + after; // may cross midnight; preserve the day offset
         } catch (Exception e) {
             return -1;
         }
