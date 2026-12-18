@@ -9352,10 +9352,11 @@ public class MainActivity extends Activity {
         int iqMinute = MosqueTimes.iqamaMinute(prefs, prayerDay, adhanIdxCur, prayerTimes[adhanIdxCur]);
         if (iqMinute < 0) return false; // no mosque-specified iqama: do not invent one
         Calendar iqTarget = (Calendar) prayerDay.clone();
-        iqTarget.set(Calendar.HOUR_OF_DAY, iqMinute / 60);
-        iqTarget.set(Calendar.MINUTE, iqMinute % 60);
+        iqTarget.set(Calendar.HOUR_OF_DAY, 0);
+        iqTarget.set(Calendar.MINUTE, 0);
         iqTarget.set(Calendar.SECOND, 0);
         iqTarget.set(Calendar.MILLISECOND, 0);
+        iqTarget.add(Calendar.MINUTE, iqMinute);
         long now = System.currentTimeMillis();
         long target = iqTarget.getTimeInMillis();
         if (target <= adhanAtCur || target <= now) return false;
