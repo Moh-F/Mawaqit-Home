@@ -98,9 +98,13 @@ t('nextPrayer / upcoming', function () {
     var u = C.upcoming(times, 31, now);
     assert.strictEqual(u.idx, 1);
     assert.strictEqual(new Date(u.at).getHours(), 12);
-    var u2 = C.upcoming(times, 1, now);                  // only fajr -> tomorrow
-    assert.strictEqual(u2.idx, 0);
-    assert.strictEqual(new Date(u2.at).getDate(), 1);
+    var u2 = C.upcoming(times, 1, now);                  // no tomorrow calendar supplied
+    assert.strictEqual(u2, null);
+    var tomorrow = [301, 721, 901, 1021, 1141];
+    var u3 = C.upcoming(times, 1, now, tomorrow);
+    assert.strictEqual(u3.idx, 0);
+    assert.strictEqual(new Date(u3.at).getDate(), 1);
+    assert.strictEqual(new Date(u3.at).getMinutes(), 1);
 });
 
 t('remaining formats', function () {
@@ -241,10 +245,10 @@ t('surah tables: 114 surahs, 6236 ayahs', function () {
     assert.ok(D.MEDINAN.indexOf(2) >= 0 && D.MEDINAN.indexOf(18) < 0);
 });
 
-t('end of the prayer: mosque iqama, else minutes after the adhan', function () {
+t('end of the prayer requires mosque iqama; local fallback is ignored', function () {
     var at = C.atMinute(750);
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'mosque', 10, 8), C.atMinute(773));
-    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, -1, -1, -1, -1], 1, at, 'mosque', 10, 8), at + 18 * 60000);
+    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, -1, -1, -1, -1], 1, at, 'mosque', 10, 8), 0);
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'manual', 0, 8), 0);
     assert.ok(C.textSecs('a b c') >= 8 && C.textSecs(Array(200).join('w ')) === 45);
 });
