@@ -98,6 +98,14 @@
     /** Five prayer minutes [fajr, dhuhr, asr, maghrib, isha] from an array of 5 or 6 (with shuruq) strings. */
     function timesFromArray(a) {
         if (!a || (a.length !== 5 && a.length !== 6)) return null;
+        // Validate every supplied value, including sunrise, in chronological order.
+        if (a.length === 6) {
+            var all = [];
+            for (var j = 0; j < 6; j++) {
+                all[j] = parseHm(a[j]);
+                if (all[j] < 0 || (j && all[j] <= all[j - 1])) return null;
+            }
+        }
         var idx = a.length === 6 ? [0, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
         var t = [];
         for (var i = 0; i < 5; i++) {
@@ -136,7 +144,7 @@
             for (var i = 0; i < 5; i++) {
                 var v = String(ic[i]);
                 var rel = /^\s*\+?\s*(\d{1,3})\s*$/.exec(v);
-                if (rel) iq[i] = times[i] + (+rel[1]);
+                if (rel && +rel[1] <= 600) iq[i] = (times[i] + (+rel[1])) % 1440;
                 else if (parseHm(v) >= 0) iq[i] = parseHm(v);
             }
         }
