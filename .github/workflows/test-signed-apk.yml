@@ -34,7 +34,8 @@ jobs:
       - name: Stamp version on icons
         run: |
           pip install pillow --break-system-packages -q || pip install pillow -q
-          python3 tools/stamp_icon.py "v2.1.${GITHUB_RUN_NUMBER}"
+          VERSION="2.1.$((194 + GITHUB_RUN_NUMBER))"
+          python3 tools/stamp_icon.py "v$VERSION"
 
       - name: Prepare the existing app signing key
         id: signing
@@ -68,12 +69,13 @@ jobs:
           mkdir -p test-apk
           cp "$APK" test-apk/MawaqitHome-test.apk
           sha256sum test-apk/MawaqitHome-test.apk > test-apk/SHA256SUMS.txt
+          VERSION="2.1.$((194 + GITHUB_RUN_NUMBER))"
           {
             echo "branch=${GITHUB_REF_NAME}"
             echo "commit=${GITHUB_SHA}"
             echo "run_number=${GITHUB_RUN_NUMBER}"
-            echo "versionName=2.1.${GITHUB_RUN_NUMBER}"
-            echo "versionCode=$((100 + GITHUB_RUN_NUMBER))"
+            echo "versionName=$VERSION"
+            echo "versionCode=$((194 + GITHUB_RUN_NUMBER))"
           } > test-apk/BUILD-INFO.txt
 
       - name: Upload signed test APK
