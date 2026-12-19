@@ -183,7 +183,8 @@ public final class WakeScheduler {
             long lead = leadMs(p);   // media pause + announcement before the adhan
             long best = Long.MAX_VALUE;
             int bi = -1;
-            for (int d = 0; d <= 1; d++) {
+            // Match the eight-day search used by the wake scheduler and Tizen prayer alarms.
+            for (int d = 0; d <= 8; d++) {
                 int[] t = loadFor(p, d);
                 if (t == null) continue;
                 Calendar c = Calendar.getInstance();
