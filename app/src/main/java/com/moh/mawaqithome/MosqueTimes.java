@@ -217,11 +217,11 @@ final class MosqueTimes {
         StringBuilder normalized = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
-            if (c >= '\\u0660' && c <= '\\u0669') c = (char) ('0' + c - '\\u0660');
-            else if (c >= '\\u06F0' && c <= '\\u06F9') c = (char) ('0' + c - '\\u06F0');
+            if (c >= 0x0660 && c <= 0x0669) c = (char) ('0' + c - 0x0660);
+            else if (c >= 0x06F0 && c <= 0x06F9) c = (char) ('0' + c - 0x06F0);
             normalized.append(c);
         }
-        Matcher m = Pattern.compile("^\\\\s*(\\\\d{1,2}):(\\\\d{2})\\\\s*$").matcher(normalized);
+        Matcher m = Pattern.compile("^\\s*(\\d{1,2}):(\\d{2})\\s*$").matcher(normalized);
         if (!m.matches()) return -1;
         int h = Integer.parseInt(m.group(1)), mi = Integer.parseInt(m.group(2));
         if (h > 23 || mi > 59) return -1;
