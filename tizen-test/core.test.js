@@ -49,9 +49,9 @@ t('parseConf limits mosque-relative iqama to 600 minutes and wraps midnight', fu
     var d = new Date(2026, 0, 1), cal = [], iq = [];
     for (var i = 0; i < 12; i++) { cal.push({}); iq.push({}); }
     cal[0]['1'] = ['05:00', '12:00', '14:00', '16:00', '18:00'];
-    iq[0]['1'] = ['+601', '+600', '+10', '+5', '+0'];
+    iq[0]['1'] = ['+601', '+0', '+10', '+5', '+600'];
     var p = C.parseConf({calendar: cal, iqamaCalendar: iq}, d);
-    assert.deepStrictEqual(p.iqama, [-1, 0, 850, 965, 1080]);
+    assert.deepStrictEqual(p.iqama, [-1, 720, 850, 965, 240]);
 });
 
 t('parseConf: no calendar -> null even when confData.times exists', function () {
