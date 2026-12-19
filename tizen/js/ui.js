@@ -160,7 +160,7 @@
             var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
             var tomorrowTimes = tomorrowPd && tomorrowPd.times;
             var ram = times && App.ramadan() ? C.ramadanTimes(times, App.imsakMin(), now, tomorrowTimes) : null;
-            if (ram) r.unshift([ram.next === 'iftar' ? 'باقي على الإفطار' : 'باقي على الإمساك', C.remaining(ram.at, false)]);
+            if (ram && ram.at > now) r.unshift([ram.next === 'iftar' ? 'باقي على الإفطار' : 'باقي على الإمساك', C.remaining(ram.at, false)]);
             var showPray = !ram && (!Store.get('cd_pray_ramadan') || hm === 9);
             if (times && showPray && Store.get('cd_fajr')) {
                 var fajrAt = C.nextPrayer(times, 0, now, tomorrowTimes);
