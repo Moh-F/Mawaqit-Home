@@ -21,8 +21,9 @@
 
     function parseHm(s) {
         if (typeof s !== 'string') return -1;
-        var m = /^\s*(\d{1,2})\s*[:.\u066B\u060C,]\s*(\d{2})/.exec(latinDigits(s));
-        if (!m) return -1;
+        var normalized = latinDigits(s);
+        var m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(normalized);
+        if (!m || m[0].length !== normalized.length) return -1;
         var h = +m[1], mi = +m[2];
         if (h > 23 || mi > 59) return -1;
         return h * 60 + mi;
