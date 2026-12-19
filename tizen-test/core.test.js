@@ -45,6 +45,15 @@ t('parseConf: always the calendar of the date, never the (possibly weeks-old) co
     else assert.strictEqual(C.parseConf(c, today), null);      // no calendar entry for today -> no times (no guessing)
 });
 
+t('parseConf limits mosque-relative iqama to 600 minutes and wraps midnight', function () {
+    var d = new Date(2026, 0, 1), cal = [], iq = [];
+    for (var i = 0; i < 12; i++) { cal.push({}); iq.push({}); }
+    cal[0]['1'] = ['05:00', '12:00', '14:00', '16:00', '18:00'];
+    iq[0]['1'] = ['+601', '+600', '+10', '+5', '+0'];
+    var p = C.parseConf({calendar: cal, iqamaCalendar: iq}, d);
+    assert.deepStrictEqual(p.iqama, [-1, 0, 850, 965, 1080]);
+});
+
 t('parseConf: no calendar -> null even when confData.times exists', function () {
     assert.strictEqual(C.parseConf({times: ['06:10', '12:30', '15:01', '17:20', '18:45']}, new Date()), null);
 });
@@ -67,6 +76,8 @@ t('extractConfData decodes the obfuscated screen-payload of desktop pages', func
 t('timesFromArray rejects unordered times', function () {
     assert.strictEqual(C.timesFromArray(['06:00', '05:00', '15:00', '17:00', '19:00']), null);
     assert.strictEqual(C.timesFromArray(['06:00']), null);
+    assert.strictEqual(C.timesFromArray(['06:00', '05:00', '12:00', '14:00', '16:00', '18:00']), null);
+    assert.strictEqual(C.timesFromArray(['06:00', 'not-a-time', '12:00', '14:00', '16:00', '18:00']), null);
 });
 
 t('hijri round trip (known dates)', function () {
