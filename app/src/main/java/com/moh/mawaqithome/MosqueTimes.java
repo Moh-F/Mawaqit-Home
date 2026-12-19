@@ -199,17 +199,17 @@ final class MosqueTimes {
         if (m == null) return null;
         JSONArray a = m.optJSONArray(String.valueOf(date.get(Calendar.DAY_OF_MONTH)));
         if (a == null) return null;
-        int[] idx;
-        if (a.length() == 6) idx = new int[]{0, 2, 3, 4, 5};
-        else if (a.length() == 5) idx = new int[]{0, 1, 2, 3, 4};
-        else return null;
-        int[] t = new int[5];
-        for (int i = 0; i < 5; i++) {
-            t[i] = parseHm(a.optString(idx[i], ""));
-            if (t[i] < 0) return null;
+        // Validate every value in the source row, including shuruq when present.
+        // Tizen applies the same rule: malformed or out-of-order rows are rejected consistently.
+        int[] row = new int[a.length()];
+        for (int i = 0; i < a.length(); i++) {
+            row[i] = parseHm(a.optString(i, ""));
+            if (row[i] < 0) return null;
+            if (i > 0 && row[i] <= row[i - 1]) return null;
         }
-        for (int i = 1; i < 5; i++) if (t[i] <= t[i - 1]) return null;
-        return t;
+        if (a.length() == 6) return new int[]{row[0], row[2], row[3], row[4], row[5]};
+        if (a.length() == 5) return row;
+        return null;
     }
 
     static int parseHm(String s) {
