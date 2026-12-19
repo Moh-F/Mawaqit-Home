@@ -16,7 +16,11 @@ if (-not (Test-Path $Sdb)) { throw "sdb.exe not found at $Sdb (install Tizen Stu
 if (-not $Wgt) {
   Write-Host "Looking for the newest Samsung TV release of $Repo ..."
   $rels = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=30" -Headers @{ "User-Agent" = "mawaqit-home-installer" }
-  $rel = $rels | Where-Object { $_.tag_name -like "tizen-v*" -and -not $_.draft } | Select-Object -First 1
+  # The API lists releases by creation date, not by version: pick the highest tizen-vX.Y.Z with a .wgt
+  $rel = $rels |
+    Where-Object { $_.tag_name -match '^tizen-v(\d+(\.\d+){1,3})$' -and -not $_.draft -and ($_.assets | Where-Object { $_.name -like "*.wgt" }) } |
+    Sort-Object { [version]($_.tag_name -replace '^tizen-v', '') } -Descending |
+    Select-Object -First 1
   if (-not $rel) { throw "No tizen-v* release found yet" }
   $asset = $rel.assets | Where-Object { $_.name -like "*.wgt" } | Select-Object -First 1
   $Wgt = Join-Path $env:TEMP $asset.name
