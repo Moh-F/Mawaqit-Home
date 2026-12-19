@@ -33,30 +33,15 @@ public final class WakeScheduler {
     }
 
     /**
-     * The prayer minutes for today + dayOffset. Only the mosque's own calendar counts (MosqueTimes); the plain
-     * "prayers" copy is used only for the exact day it was saved, and never if it came from a calculated source.
+     * The prayer minutes for today + dayOffset. Only a calendar bound to the exact configured mosque URL is valid.
      */
     public static int[] loadFor(SharedPreferences p, int dayOffset) {
         Calendar day = Calendar.getInstance();
         day.add(Calendar.DAY_OF_YEAR, dayOffset);
         String url = p.getString("url_v2", "");
-        if (url.isEmpty() || MosqueTimes.hasFor(p, url)) {
-            int[] t = MosqueTimes.forDate(p, day);
-            if (t != null) return t;
-        }
-        if (!MosqueTimes.dayKey(day).equals(p.getString("prayers_day", ""))) return null;
-        if (p.getString("prayers_src", "").contains("Aladhan")) return null;
-        String s = p.getString("prayers", "");
-        if (s.isEmpty()) return null;
-        String[] parts = s.split(",");
-        if (parts.length != 5) return null;
-        int[] t = new int[5];
-        try {
-            for (int i = 0; i < 5; i++) t[i] = Integer.parseInt(parts[i]);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-        return t;
+        // Never accept an unbound calendar or the legacy per-day copy: it may belong to another mosque.
+        if (url.isEmpty() || !MosqueTimes.hasFor(p, url)) return null;
+        return MosqueTimes.forDate(p, day);
     }
 
     public static void save(SharedPreferences p, int[] t, String source) {
@@ -69,15 +54,59 @@ public final class WakeScheduler {
                 .putString("prayers_day", MosqueTimes.dayKey(Calendar.getInstance())).apply();
     }
 
-    /** True from LEAD_MIN before an adhan until AFTER_MIN after it. */
-    public static boolean inWindow(int[] t) {
-        if (t == null) return false;
-        Calendar c = Calendar.getInstance();
-        int now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-        for (int m : t) {
-            if (now >= m - LEAD_MIN && now <= m + AFTER_MIN) return true;
+    /** True around an adhan only when the matching dated Mawaqit row exists. */
+    public static boolean inWindow(SharedPreferences p) {
+        long now = System.currentTimeMillis();
+        Calendar today = Calendar.getInstance();
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        for (int offset = -1; offset <= 1; offset++) {
+            Calendar day = (Calendar) today.clone();
+            day.add(Calendar.DAY_OF_YEAR, offset);
+            int[] times = loadFor(p, offset);
+            if (times == null) continue;
+            for (int minute : times) {
+                Calendar prayer = (Calendar) day.clone();
+                prayer.add(Calendar.MINUTE, minute);
+                long at = prayer.getTimeInMillis();
+                if (now >= at - LEAD_MIN * 60_000L && now <= at + AFTER_MIN * 60_000L) return true;
+            }
         }
         return false;
+    }
+
+    /** Night dimming requires yesterday's Isha, today's Fajr/Isha and tomorrow's Fajr as applicable. */
+    public static boolean inNight(SharedPreferences p, int afterMinutes, int beforeMinutes) {
+        long now = System.currentTimeMillis();
+        Calendar today = Calendar.getInstance();
+        today.set(Calendar.HOUR_OF_DAY, 0);
+        today.set(Calendar.MINUTE, 0);
+        today.set(Calendar.SECOND, 0);
+        today.set(Calendar.MILLISECOND, 0);
+        int[] current = loadFor(p, 0);
+        if (current == null) return false;
+        Calendar fajrLimit = (Calendar) today.clone();
+        fajrLimit.add(Calendar.MINUTE, current[0] - Math.max(0, beforeMinutes));
+        if (now < fajrLimit.getTimeInMillis()) {
+            Calendar yesterday = (Calendar) today.clone();
+            yesterday.add(Calendar.DAY_OF_YEAR, -1);
+            int[] previous = loadFor(p, -1);
+            if (previous == null) return false;
+            Calendar ishaLimit = (Calendar) yesterday.clone();
+            ishaLimit.add(Calendar.MINUTE, previous[4] + Math.max(0, afterMinutes));
+            return now >= ishaLimit.getTimeInMillis() && now < fajrLimit.getTimeInMillis();
+        }
+        Calendar ishaLimit = (Calendar) today.clone();
+        ishaLimit.add(Calendar.MINUTE, current[4] + Math.max(0, afterMinutes));
+        Calendar tomorrow = (Calendar) today.clone();
+        tomorrow.add(Calendar.DAY_OF_YEAR, 1);
+        int[] next = loadFor(p, 1);
+        if (next == null) return false;
+        Calendar nextFajrLimit = (Calendar) tomorrow.clone();
+        nextFajrLimit.add(Calendar.MINUTE, next[0] - Math.max(0, beforeMinutes));
+        return now >= ishaLimit.getTimeInMillis() && now < nextFajrLimit.getTimeInMillis();
     }
 
     /**
@@ -90,11 +119,9 @@ public final class WakeScheduler {
         QuranSched.schedule(ctx);
         HaHook.schedule(ctx);
         SharedPreferences p = prefs(ctx);
-        if (load(p) == null && loadFor(p, 1) == null) return 0L;
-
         long now = System.currentTimeMillis();
         long best = Long.MAX_VALUE;
-        for (int d = 0; d <= 1; d++) {
+        for (int d = 0; d <= 8; d++) {
             int[] t = loadFor(p, d);
             if (t == null) continue;
             Calendar c = Calendar.getInstance();
@@ -108,7 +135,15 @@ public final class WakeScheduler {
                 if (at > now + 3000L && at < best) best = at;
             }
         }
-        if (best == Long.MAX_VALUE) return 0L;
+        if (best == Long.MAX_VALUE) {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            Intent i = new Intent(ctx, WakeReceiver.class);
+            PendingIntent stale = PendingIntent.getBroadcast(ctx, 7, i, PendingIntent.FLAG_UPDATE_CURRENT);
+            am.cancel(stale);
+            stale.cancel();
+            p.edit().remove("next_wake").apply();
+            return 0L;
+        }
 
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         Intent i = new Intent(ctx, WakeReceiver.class);
@@ -143,13 +178,13 @@ public final class WakeScheduler {
                 am.cancel(PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT));
                 return;
             }
-            if (load(p) == null && loadFor(p, 1) == null) return;
             int mask = p.getInt("adhan_mask", 31);
             long now = System.currentTimeMillis();
             long lead = leadMs(p);   // media pause + announcement before the adhan
             long best = Long.MAX_VALUE;
             int bi = -1;
-            for (int d = 0; d <= 1; d++) {
+            // Match the eight-day search used by the wake scheduler and Tizen prayer alarms.
+            for (int d = 0; d <= 8; d++) {
                 int[] t = loadFor(p, d);
                 if (t == null) continue;
                 Calendar c = Calendar.getInstance();
@@ -167,7 +202,13 @@ public final class WakeScheduler {
                     }
                 }
             }
-            if (bi < 0) return;
+            if (bi < 0) {
+                PendingIntent stale = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);
+                am.cancel(stale);
+                stale.cancel();
+                p.edit().remove("next_adhan").remove("next_adhan_idx").apply();
+                return;
+            }
             i.putExtra("idx", bi);
             i.putExtra("target", best);
             PendingIntent pi = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);

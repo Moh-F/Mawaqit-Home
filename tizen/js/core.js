@@ -21,8 +21,9 @@
 
     function parseHm(s) {
         if (typeof s !== 'string') return -1;
-        var m = /^\s*(\d{1,2})\s*[:.\u066B\u060C,]\s*(\d{2})/.exec(latinDigits(s));
-        if (!m) return -1;
+        var normalized = latinDigits(s);
+        var m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(normalized);
+        if (!m || m[0].length !== normalized.length) return -1;
         var h = +m[1], mi = +m[2];
         if (h > 23 || mi > 59) return -1;
         return h * 60 + mi;
@@ -98,6 +99,14 @@
     /** Five prayer minutes [fajr, dhuhr, asr, maghrib, isha] from an array of 5 or 6 (with shuruq) strings. */
     function timesFromArray(a) {
         if (!a || (a.length !== 5 && a.length !== 6)) return null;
+        // Validate every supplied value, including sunrise, in chronological order.
+        if (a.length === 6) {
+            var all = [];
+            for (var j = 0; j < 6; j++) {
+                all[j] = parseHm(a[j]);
+                if (all[j] < 0 || (j && all[j] <= all[j - 1])) return null;
+            }
+        }
         var idx = a.length === 6 ? [0, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
         var t = [];
         for (var i = 0; i < 5; i++) {
@@ -136,7 +145,7 @@
             for (var i = 0; i < 5; i++) {
                 var v = String(ic[i]);
                 var rel = /^\s*\+?\s*(\d{1,3})\s*$/.exec(v);
-                if (rel) iq[i] = times[i] + (+rel[1]);
+                if (rel && +rel[1] <= 600) iq[i] = times[i] + (+rel[1]);
                 else if (parseHm(v) >= 0) iq[i] = parseHm(v);
             }
         }
@@ -208,24 +217,28 @@
         return d.getTime() + min * 60000;
     }
 
-    /** Next occurrence (ms) of prayer idx given today's minutes. */
-    function nextPrayer(times, idx, now) {
-        if (!times) return 0;
+    /** Next occurrence; after today's row, tomorrow's own dated row is mandatory. */
+    function nextPrayer(times, idx, now, tomorrowTimes) {
+        if (!times || idx < 0 || idx > 4) return 0;
         now = now || Date.now();
         var t = atMinute(times[idx], now);
-        if (t <= now) t = atMinute(times[idx], now + DAY);
-        return t;
+        if (t > now) return t;
+        if (!tomorrowTimes || tomorrowTimes[idx] === undefined || tomorrowTimes[idx] < 0) return 0;
+        var d = new Date(now);
+        d.setDate(d.getDate() + 1);
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(),
+            Math.floor(tomorrowTimes[idx] / 60), tomorrowTimes[idx] % 60, 0, 0).getTime();
     }
 
-    /** {idx, at} of the next prayer among the mask (bit k = prayer k). */
-    function upcoming(times, mask, now) {
+    /** {idx, at} of the next prayer among the mask; no same-day approximation for tomorrow. */
+    function upcoming(times, mask, now, tomorrowTimes) {
         var best = null;
         if (!times) return null;
         if (mask === undefined) mask = 31;
         for (var k = 0; k < 5; k++) {
             if (!(mask & (1 << k))) continue;
-            var t = nextPrayer(times, k, now);
-            if (!best || t < best.at) best = {idx: k, at: t};
+            var t = nextPrayer(times, k, now, tomorrowTimes);
+            if (t && (!best || t < best.at)) best = {idx: k, at: t};
         }
         return best;
     }
@@ -267,28 +280,52 @@
         return s < 60 ? s + ' ث' : Math.floor(s / 60) + ' د' + (s % 60 ? ' ' + s % 60 + ' ث' : '');
     }
 
-    /** Within the "quiet" window around any adhan (no dimming / black screen): 5 min before to 20 min after. */
-    function nearAdhan(times, now, before, after) {
-        if (!times) return false;
+    /** Quiet window around adhan; each adjacent day must resolve its own Mawaqit row. */
+    function nearAdhan(timesForDate, now, before, after) {
+        if (typeof timesForDate !== 'function') return false;
         now = now || Date.now();
         before = (before === undefined ? 5 : before) * 60000;
         after = (after === undefined ? 20 : after) * 60000;
-        for (var k = 0; k < 5; k++) {
-            for (var o = -1; o <= 1; o++) {
-                var t = atMinute(times[k], now + o * DAY);
+        var base = new Date(now);
+        base.setHours(0, 0, 0, 0);
+        for (var o = -1; o <= 1; o++) {
+            var day = new Date(base.getTime());
+            day.setDate(day.getDate() + o);
+            var times = timesForDate(day);
+            if (!times) continue;
+            for (var k = 0; k < 5; k++) {
+                var t = atMinute(times[k], day.getTime());
                 if (now >= t - before && now <= t + after) return true;
             }
         }
         return false;
     }
 
-    /** Night dimming window: from isha+after to fajr-before (minutes of day). */
-    function inNight(times, nowDate, after, before) {
-        if (!times) return false;
-        var m = nowDate.getHours() * 60 + nowDate.getMinutes();
-        var from = (times[4] + after) % 1440;
-        var to = ((times[0] - before) % 1440 + 1440) % 1440;
-        return from > to ? (m >= from || m < to) : (m >= from && m < to);
+    /** Night window uses yesterday's isha, today's fajr, or today's isha and tomorrow's fajr. */
+    function inNight(timesForDate, nowDate, after, before) {
+        if (typeof timesForDate !== 'function') return false;
+        after = Math.max(0, after || 0) * 60000;
+        before = Math.max(0, before || 0) * 60000;
+        var now = nowDate.getTime(), today = new Date(now);
+        today.setHours(0, 0, 0, 0);
+        var current = timesForDate(today);
+        if (!current) return false;
+        var fajrLimit = atMinute(current[0], today.getTime()) - before;
+        if (now < fajrLimit) {
+            var yesterday = new Date(today.getTime());
+            yesterday.setDate(yesterday.getDate() - 1);
+            var previous = timesForDate(yesterday);
+            if (!previous) return false;
+            var previousIsha = atMinute(previous[4], yesterday.getTime()) + after;
+            return now >= previousIsha && now < fajrLimit;
+        }
+        var ishaLimit = atMinute(current[4], today.getTime()) + after;
+        var tomorrow = new Date(today.getTime());
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        var next = timesForDate(tomorrow);
+        if (!next) return false;
+        var nextFajrLimit = atMinute(next[0], tomorrow.getTime()) - before;
+        return now >= ishaLimit && now < nextFajrLimit;
     }
 
     /** Quran / adhkar schedule item -> minute of day (or -1). t: fix | pre | post */
@@ -301,16 +338,21 @@
     }
 
     /** Next fire time (ms) of an item within 8 days, honouring its day mask (bit0 = Sunday). */
-    function itemNext(o, times, now) {
+    function itemNext(o, timesForDate, now) {
         now = now || Date.now();
-        var m = itemMinute(o, times);
-        if (m < 0) return 0;
         var mask = o.d === undefined ? 127 : o.d;
+        var firstDay = new Date(now);
+        firstDay.setHours(0, 0, 0, 0);
         for (var i = 0; i < 8; i++) {
-            var base = now + i * DAY;
-            var t = atMinute(m, base);
+            var date = new Date(firstDay.getTime());
+            date.setDate(firstDay.getDate() + i);
+            var times = typeof timesForDate === 'function' ? timesForDate(date) : timesForDate;
+            var m = itemMinute(o, times);
+            if (m < 0) continue;
+            var t = new Date(date.getFullYear(), date.getMonth(), date.getDate(),
+                Math.floor(m / 60), m % 60, 0, 0).getTime();
             if (t <= now) continue;
-            if (mask & (1 << new Date(t).getDay())) return t;
+            if (mask & (1 << date.getDay())) return t;
         }
         return 0;
     }
@@ -383,15 +425,21 @@
         return 'night';
     }
 
-    /** {prev, next} prayer moments (ms) around now, for the progress bar. */
-    function prayerSpan(times, now) {
+    /** Prayer progress uses the previous/current/next dated mosque rows; missing rows stay unknown. */
+    function prayerSpan(times, now, yesterdayTimes, tomorrowTimes) {
         now = now || Date.now();
-        var u = upcoming(times, 31, now);
+        var u = upcoming(times, 31, now, tomorrowTimes);
         if (!u) return null;
+        var today = new Date(now);
+        today.setHours(0, 0, 0, 0);
+        var yesterday = new Date(today.getTime());
+        yesterday.setDate(yesterday.getDate() - 1);
         var prev = 0;
-        for (var k = 0; k < 5; k++) {
-            for (var o = -1; o <= 0; o++) {
-                var t = atMinute(times[k], now + o * DAY);
+        var sets = [{times: yesterdayTimes, day: yesterday}, {times: times, day: today}];
+        for (var s = 0; s < sets.length; s++) {
+            if (!sets[s].times) continue;
+            for (var k = 0; k < 5; k++) {
+                var t = atMinute(sets[s].times[k], sets[s].day.getTime());
                 if (t <= now && t > prev) prev = t;
             }
         }
@@ -419,14 +467,25 @@
         return gregToHijri(d, adjDays)[1] === 9;
     }
 
-    /** {imsak, iftar (minute of day), next: 'imsak'|'iftar', at (ms)}: what the fasting countdown points to. */
-    function ramadanTimes(times, imsakMin, now) {
+    /** Today's imsak/iftar; tomorrow's imsak countdown requires tomorrow's own mosque row. */
+    function ramadanTimes(times, imsakMin, now, tomorrowTimes) {
         if (!times) return null;
         now = now || Date.now();
-        var im = times[0] - Math.max(0, imsakMin || 0), d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
+        var lead = Math.max(0, imsakMin || 0), im = times[0] - lead;
+        var d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
         var r = {imsak: (im + 1440) % 1440, iftar: times[3]};
-        if (m >= im && m < times[3]) { r.next = 'iftar'; r.at = atMinute(times[3], now); }      // fasting: count to iftar
-        else { r.next = 'imsak'; r.at = atMinute(r.imsak, now); if (r.at <= now) r.at = atMinute(r.imsak, now + DAY); }
+        if (m >= im && m < times[3]) {
+            r.next = 'iftar';
+            r.at = atMinute(times[3], now);
+        } else {
+            r.next = 'imsak';
+            if (m < im) r.at = atMinute(r.imsak, now);
+            else if (tomorrowTimes && tomorrowTimes[0] >= 0) {
+                var tomorrow = new Date(now);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                r.at = atMinute(tomorrowTimes[0] - lead, tomorrow.getTime());
+            } else r.at = 0;
+        }
         return r;
     }
 
@@ -484,18 +543,11 @@
         return Math.max(textSecs(text), Math.min(90, Math.round((c || 1) * Math.max(1.3, w * 0.45))));
     }
 
-    /**
-     * When the prayer after adhan idx is over (ms): the iqama (from the mosque, else iqMin minutes after the adhan)
-     * plus prayMin minutes. 0 when there is no iqama time.
-     */
+    /** End of prayer from the mosque's iqama only; missing iqama means no prayer-end event. */
     function prayerEnd(times, iqama, idx, at, src, iqMin, prayMin) {
-        if (!times || idx < 0 || idx > 4) return 0;
-        var iq = 0;
-        if (src === 'mosque' && iqama && iqama[idx] >= 0) {
-            iq = atMinute(iqama[idx], at);
-            if (iq < at) iq = 0;
-        }
-        if (!iq) { if (!(iqMin > 0)) return 0; iq = at + iqMin * 60000; }
+        if (!times || !iqama || idx < 0 || idx > 4 || iqama[idx] < 0) return 0;
+        var iq = atMinute(iqama[idx], at);
+        if (iq < at) return 0;
         return iq + Math.max(1, prayMin || 0) * 60000;
     }
 

@@ -449,14 +449,14 @@
             if (!Store.get('iq_on') || P.test || P.idx < 0 || P.idx > 4) return false;
             var fri = P.idx === 1 && new Date().getDay() === 5;
             if (fri && Store.get('iq_skip_fri')) return false;
-            var now = Date.now(), at = 0;
+            var now = Date.now();
             var pd = App.prayerData();
-            if (Store.get('iq_src') === 'mosque' && pd && pd.iqama && pd.iqama[P.idx] >= 0) at = C.atMinute(pd.iqama[P.idx]);
-            if (!at || at < now - 60000) {
-                var min = Store.get('iq_' + P.idx);
-                if (!(min > 0)) return false;
-                at = P.at + min * 60000;
+            if (!pd || !pd.iqama || pd.iqama[P.idx] < 0) {
+                Log.info('IQAMA', 'mosque calendar has no iqama for this prayer; skipping countdown');
+                return false;
             }
+            var at = C.atMinute(pd.iqama[P.idx]);
+            if (at <= now) return false;
             P.iqAt = Math.max(now + 5000, at);
             P.iqEnd = P.iqAt + Math.max(1, Store.get('iq_pray')) * 60000;
             P.iqStarted = false;

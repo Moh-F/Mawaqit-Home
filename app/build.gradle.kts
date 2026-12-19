@@ -10,10 +10,10 @@ android {
         applicationId = "com.moh.mawaqithome"
         minSdk = 22          // Fire OS 6 = Android 7.1 (API 25)
         targetSdk = 28
-        // CI run number drives the version, so every build is a higher version than the last
+        // Keep test builds above the previously distributed versionCode (194).
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
-        versionCode = 100 + run
-        versionName = "2.1.$run"
+        versionCode = 194 + run
+        versionName = "2.1.${194 + run}"
     }
 
     // One fixed key for every build, so new APKs install OVER the old one and keep all settings.
@@ -57,6 +57,8 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     // Talks to the device's own adb daemon (open hidden settings screens, sleep the device)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("com.google.zxing:core:3.5.3")

@@ -199,25 +199,59 @@ final class MosqueTimes {
         if (m == null) return null;
         JSONArray a = m.optJSONArray(String.valueOf(date.get(Calendar.DAY_OF_MONTH)));
         if (a == null) return null;
-        int[] idx;
-        if (a.length() == 6) idx = new int[]{0, 2, 3, 4, 5};
-        else if (a.length() == 5) idx = new int[]{0, 1, 2, 3, 4};
-        else return null;
-        int[] t = new int[5];
-        for (int i = 0; i < 5; i++) {
-            t[i] = parseHm(a.optString(idx[i], ""));
-            if (t[i] < 0) return null;
+        // Validate every value in the source row, including shuruq when present.
+        // Tizen applies the same rule: malformed or out-of-order rows are rejected consistently.
+        int[] row = new int[a.length()];
+        for (int i = 0; i < a.length(); i++) {
+            row[i] = parseHm(a.optString(i, ""));
+            if (row[i] < 0) return null;
+            if (i > 0 && row[i] <= row[i - 1]) return null;
         }
-        for (int i = 1; i < 5; i++) if (t[i] <= t[i - 1]) return null;
-        return t;
+        if (a.length() == 6) return new int[]{row[0], row[2], row[3], row[4], row[5]};
+        if (a.length() == 5) return row;
+        return null;
     }
 
     static int parseHm(String s) {
-        Matcher m = Pattern.compile("^\\s*(\\d{1,2}):(\\d{2})").matcher(s == null ? "" : s);
-        if (!m.find()) return -1;
+        if (s == null) return -1;
+        StringBuilder normalized = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0660 && c <= 0x0669) c = (char) ('0' + c - 0x0660);
+            else if (c >= 0x06F0 && c <= 0x06F9) c = (char) ('0' + c - 0x06F0);
+            normalized.append(c);
+        }
+        Matcher m = Pattern.compile("^\\s*(\\d{1,2}):(\\d{2})\\s*$").matcher(normalized);
+        if (!m.matches()) return -1;
         int h = Integer.parseInt(m.group(1)), mi = Integer.parseInt(m.group(2));
         if (h > 23 || mi > 59) return -1;
         return h * 60 + mi;
+    }
+
+    /** Exact mosque-provided iqama minute for a dated prayer, or -1 when the mosque has no value. */
+    static int iqamaMinute(SharedPreferences p, Calendar date, int prayerIndex, int adhanMinute) {
+        if (prayerIndex < 0 || prayerIndex > 4) return -1;
+        String raw = p.getString("mq_iq", "");
+        if (raw.isEmpty()) return -1;
+        try {
+            JSONArray months = new JSONArray(raw);
+            if (months.length() != 12) return -1;
+            JSONObject month = months.optJSONObject(date.get(Calendar.MONTH));
+            if (month == null) return -1;
+            JSONArray row = month.optJSONArray(String.valueOf(date.get(Calendar.DAY_OF_MONTH)));
+            if (row == null || row.length() <= prayerIndex) return -1;
+            String value = row.optString(prayerIndex, "").trim();
+            if (value.isEmpty() || "null".equals(value)) return -1;
+            int fixed = parseHm(value);
+            if (fixed >= 0) return fixed;
+            if (value.startsWith("+")) value = value.substring(1);
+            int after;
+            try { after = Integer.parseInt(value); } catch (NumberFormatException e) { return -1; }
+            if (after < 0 || after > 600) return -1;
+            return adhanMinute + after; // may cross midnight; preserve the day offset
+        } catch (Exception e) {
+            return -1;
+        }
     }
 
     /** "yyyyMMdd" of a date, to tag which day the stored "prayers" belong to. */

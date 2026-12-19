@@ -5,14 +5,19 @@ var C = require('../tizen/js/core.js');
 var n = 0;
 function t(name, fn) { fn(); n++; console.log('ok - ' + name); }
 
-t('parseHm', function () {
+t('parseHm accepts only complete HH:mm values with shared digit rules', function () {
+    assert.strictEqual(C.parseHm('05:30'), 330);
     assert.strictEqual(C.parseHm('05:42'), 342);
     assert.strictEqual(C.parseHm(' 7:05 '), 425);
+    assert.strictEqual(C.parseHm('٢١:٣٠'), 1290);
+    assert.strictEqual(C.parseHm('۲۱:۴۵'), 1305);
+    assert.strictEqual(C.parseHm('05:30xyz'), -1);
     assert.strictEqual(C.parseHm('24:00'), -1);
+    assert.strictEqual(C.parseHm('05:60'), -1);
+    assert.strictEqual(C.parseHm('5:3'), -1);
+    assert.strictEqual(C.parseHm('05.30'), -1);
+    assert.strictEqual(C.parseHm('05،30'), -1);
     assert.strictEqual(C.parseHm(null), -1);
-    assert.strictEqual(C.parseHm('٢١:٣٠'), 1290);       // Arabic digits from the TV keyboard
-    assert.strictEqual(C.parseHm('۲۱:۴۵'), 1305);       // Persian digits
-    assert.strictEqual(C.parseHm('21.30'), 1290);
     assert.strictEqual(C.hm(342), '05:42');
     assert.strictEqual(C.hm(-10), '23:50');
 });
@@ -45,6 +50,15 @@ t('parseConf: always the calendar of the date, never the (possibly weeks-old) co
     else assert.strictEqual(C.parseConf(c, today), null);      // no calendar entry for today -> no times (no guessing)
 });
 
+t('parseConf limits mosque-relative iqama to 600 minutes and preserves next-day offset', function () {
+    var d = new Date(2026, 0, 1), cal = [], iq = [];
+    for (var i = 0; i < 12; i++) { cal.push({}); iq.push({}); }
+    cal[0]['1'] = ['05:00', '12:00', '14:00', '16:00', '18:00'];
+    iq[0]['1'] = ['+601', '+0', '+10', '+5', '+600'];
+    var p = C.parseConf({calendar: cal, iqamaCalendar: iq}, d);
+    assert.deepStrictEqual(p.iqama, [-1, 720, 850, 965, 1680]);
+});
+
 t('parseConf: no calendar -> null even when confData.times exists', function () {
     assert.strictEqual(C.parseConf({times: ['06:10', '12:30', '15:01', '17:20', '18:45']}, new Date()), null);
 });
@@ -67,6 +81,8 @@ t('extractConfData decodes the obfuscated screen-payload of desktop pages', func
 t('timesFromArray rejects unordered times', function () {
     assert.strictEqual(C.timesFromArray(['06:00', '05:00', '15:00', '17:00', '19:00']), null);
     assert.strictEqual(C.timesFromArray(['06:00']), null);
+    assert.strictEqual(C.timesFromArray(['06:00', '05:00', '12:00', '14:00', '16:00', '18:00']), null);
+    assert.strictEqual(C.timesFromArray(['06:00', 'not-a-time', '12:00', '14:00', '16:00', '18:00']), null);
 });
 
 t('hijri round trip (known dates)', function () {
@@ -98,9 +114,13 @@ t('nextPrayer / upcoming', function () {
     var u = C.upcoming(times, 31, now);
     assert.strictEqual(u.idx, 1);
     assert.strictEqual(new Date(u.at).getHours(), 12);
-    var u2 = C.upcoming(times, 1, now);                  // only fajr -> tomorrow
-    assert.strictEqual(u2.idx, 0);
-    assert.strictEqual(new Date(u2.at).getDate(), 1);
+    var u2 = C.upcoming(times, 1, now);                  // no tomorrow calendar supplied
+    assert.strictEqual(u2, null);
+    var tomorrow = [301, 721, 901, 1021, 1141];
+    var u3 = C.upcoming(times, 1, now, tomorrow);
+    assert.strictEqual(u3.idx, 0);
+    assert.strictEqual(new Date(u3.at).getDate(), 1);
+    assert.strictEqual(new Date(u3.at).getMinutes(), 1);
 });
 
 t('remaining formats', function () {
@@ -110,16 +130,22 @@ t('remaining formats', function () {
     assert.ok(/^1 شهر  2 يوم/.test(C.remaining(new Date(2026, 1, 3, 1, 0, 0).getTime(), true, now)));
 });
 
-t('nearAdhan / inNight', function () {
+t('nearAdhan / inNight require each dated mosque row', function () {
     var times = [300, 720, 900, 1020, 1140];
     var base = new Date(2026, 10, 30, 0, 0).getTime();
-    assert.ok(C.nearAdhan(times, base + 717 * 60000));
-    assert.ok(C.nearAdhan(times, base + 739 * 60000));
-    assert.ok(!C.nearAdhan(times, base + 800 * 60000));
-    assert.ok(C.inNight(times, new Date(2026, 10, 30, 23, 0), 60, 30));
-    assert.ok(C.inNight(times, new Date(2026, 10, 30, 3, 0), 60, 30));
-    assert.ok(!C.inNight(times, new Date(2026, 10, 30, 4, 40), 60, 30));
-    assert.ok(!C.inNight(times, new Date(2026, 10, 30, 13, 0), 60, 30));
+    var rows = {29: times, 30: times, 1: null, 2: [360, 720, 900, 1020, 1140]};
+    var resolve = function (date) { return rows[date.getDate()] || null; };
+    assert.ok(C.nearAdhan(resolve, base + 717 * 60000));
+    assert.ok(C.nearAdhan(resolve, base + 739 * 60000));
+    assert.ok(!C.nearAdhan(resolve, base + 800 * 60000));
+    // Missing tomorrow must not borrow today's Fajr to create a quiet window.
+    assert.ok(!C.nearAdhan(resolve, base + C.DAY + 297 * 60000));
+    var nightRows = {29: times, 30: times, 1: [306, 720, 900, 1020, 1140]};
+    var nightResolve = function (date) { return nightRows[date.getDate()] || null; };
+    assert.ok(C.inNight(nightResolve, new Date(2026, 10, 30, 23, 0), 60, 30));
+    assert.ok(C.inNight(nightResolve, new Date(2026, 10, 30, 3, 0), 60, 30));
+    assert.ok(!C.inNight(nightResolve, new Date(2026, 10, 30, 4, 40), 60, 30));
+    assert.ok(!C.inNight(nightResolve, new Date(2026, 10, 30, 13, 0), 60, 30));
 });
 
 t('schedule items', function () {
@@ -132,6 +158,20 @@ t('schedule items', function () {
     var fri = C.itemNext({t: 'pre', p: 1, h: 30, d: 32}, times, now);   // Fridays only
     assert.strictEqual(new Date(fri).getDay(), 5);
     assert.strictEqual(new Date(fri).getHours(), 11);
+});
+
+t('itemNext resolves each future date from its own mosque calendar row', function () {
+    var now = new Date(2026, 10, 30, 12, 0).getTime();
+    var next = C.itemNext({t: 'pre', p: 0, h: 30, d: 127}, function (date) {
+        if (date.getDate() === 30) return [300, 720, 900, 1020, 1140];
+        if (date.getDate() === 1) return null; // missing date row: skip, do not reuse yesterday
+        if (date.getDate() === 2) return [360, 720, 900, 1020, 1140];
+        return null;
+    }, now);
+    var result = new Date(next);
+    assert.strictEqual(result.getDate(), 2);
+    assert.strictEqual(result.getHours(), 5);
+    assert.strictEqual(result.getMinutes(), 30);
 });
 
 t('open lead before scheduled items', function () {
@@ -177,7 +217,10 @@ t('sky phase and prayer span', function () {
     var sp = C.prayerSpan(times, now);
     assert.strictEqual(sp.idx, 2);
     assert.ok(Math.abs(sp.frac - 0.5) < 0.001, 'frac ' + sp.frac);
-    var early = C.prayerSpan(times, new Date(2026, 10, 30, 2, 0).getTime());   // after isha yesterday
+    var earlyNow = new Date(2026, 10, 30, 2, 0).getTime();
+    var earlyUnknown = C.prayerSpan(times, earlyNow); // no yesterday row: previous prayer is unknown
+    assert.strictEqual(earlyUnknown.frac, 0);
+    var early = C.prayerSpan(times, earlyNow, times, null); // yesterday's own Mawaqit row is supplied
     assert.strictEqual(early.idx, 0);
     assert.ok(early.frac > 0.5 && early.frac < 1);
 });
@@ -191,18 +234,21 @@ t('phase themes', function () {
     assert.strictEqual(C.THEME_SKY.maghrib, 'sunset');
 });
 
-t('Ramadan: imsak / iftar countdown', function () {
-    var T = [300, 780, 960, 1140, 1230];                       // 05:00 13:00 16:00 19:00 20:30
+t('Ramadan: tomorrow imsak needs tomorrow mosque row', function () {
+    var T = [300, 780, 960, 1140, 1230];
+    var tomorrow = [306, 780, 960, 1140, 1230];
     var at = function (h, mi) { var d = new Date(2027, 1, 20); d.setHours(h, mi, 0, 0); return d.getTime(); };
     var r = C.ramadanTimes(T, 10, at(3, 0));
     assert.strictEqual(r.imsak, 290); assert.strictEqual(r.iftar, 1140);
     assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 50));
-    r = C.ramadanTimes(T, 10, at(4, 55));                      // after imsak, before fajr: already fasting
+    r = C.ramadanTimes(T, 10, at(4, 55));
     assert.strictEqual(r.next, 'iftar'); assert.strictEqual(r.at, at(19, 0));
     r = C.ramadanTimes(T, 10, at(12, 0));
     assert.strictEqual(r.next, 'iftar');
-    r = C.ramadanTimes(T, 10, at(21, 0));                      // after iftar: tomorrow's imsak
-    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 50) + C.DAY);
+    r = C.ramadanTimes(T, 10, at(21, 0), tomorrow);
+    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, at(4, 56) + C.DAY);
+    r = C.ramadanTimes(T, 10, at(21, 0));
+    assert.strictEqual(r.next, 'imsak'); assert.strictEqual(r.at, 0);
 });
 
 t('Ramadan: starts at the Maghrib before the 1st, ends at the last Maghrib', function () {
@@ -253,11 +299,16 @@ t('surah tables: 114 surahs, 6236 ayahs', function () {
     assert.ok(D.MEDINAN.indexOf(2) >= 0 && D.MEDINAN.indexOf(18) < 0);
 });
 
-t('end of the prayer: mosque iqama, else minutes after the adhan', function () {
+t('end of the prayer requires mosque iqama; local fallback is ignored', function () {
     var at = C.atMinute(750);
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'mosque', 10, 8), C.atMinute(773));
-    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, -1, -1, -1, -1], 1, at, 'mosque', 10, 8), at + 18 * 60000);
-    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'manual', 0, 8), 0);
+    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, -1, -1, -1, -1], 1, at, 'mosque', 10, 8), 0);
+    // A mosque-relative Isha iqama after midnight must remain on the next calendar day.
+    var lateAt = C.atMinute(1380);
+    var lateEnd = C.prayerEnd([300, 720, 900, 1020, 1380], [-1, -1, -1, -1, 1680], 4, lateAt, 'mosque', 0, 8);
+    assert.strictEqual(lateEnd, C.atMinute(1688, lateAt));
+    // The obsolete local source preference is ignored; the actual mosque iqama remains authoritative.
+    assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'manual', 0, 8), C.atMinute(773));
     assert.ok(C.textSecs('a b c') >= 8 && C.textSecs(Array(200).join('w ')) === 45);
 });
 
