@@ -5613,22 +5613,22 @@ public class MainActivity extends Activity {
     private long nextPrayer(int idx) {
         if (idx < 0 || idx > 4) return 0L;
         long now = System.currentTimeMillis();
-        Calendar day = Calendar.getInstance();
-        day.set(Calendar.HOUR_OF_DAY, 0);
-        day.set(Calendar.MINUTE, 0);
-        day.set(Calendar.SECOND, 0);
-        day.set(Calendar.MILLISECOND, 0);
-        int[] t = WakeScheduler.loadFor(prefs, 0);
-        if (t == null) return 0L;
-        Calendar target = (Calendar) day.clone();
-        target.add(Calendar.MINUTE, t[idx]);
-        if (target.getTimeInMillis() > now) return target.getTimeInMillis();
-        t = WakeScheduler.loadFor(prefs, 1);
-        if (t == null) return 0L; // tomorrow's own mosque row is mandatory
-        target = (Calendar) day.clone();
-        target.add(Calendar.DAY_OF_YEAR, 1);
-        target.add(Calendar.MINUTE, t[idx]);
-        return target.getTimeInMillis() > now ? target.getTimeInMillis() : 0L;
+        Calendar firstDay = Calendar.getInstance();
+        firstDay.set(Calendar.HOUR_OF_DAY, 0);
+        firstDay.set(Calendar.MINUTE, 0);
+        firstDay.set(Calendar.SECOND, 0);
+        firstDay.set(Calendar.MILLISECOND, 0);
+        // Search dated mosque rows, not a copied time from today, for up to eight days.
+        for (int offset = 0; offset <= 8; offset++) {
+            int[] times = WakeScheduler.loadFor(prefs, offset);
+            if (times == null) continue;
+            Calendar target = (Calendar) firstDay.clone();
+            target.add(Calendar.DAY_OF_YEAR, offset);
+            target.add(Calendar.MINUTE, times[idx]);
+            long at = target.getTimeInMillis();
+            if (at > now) return at;
+        }
+        return 0L;
     }
 
     /** {key, label, value, full?"1":"0"} for every row that should be shown now. */
