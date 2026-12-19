@@ -45,13 +45,13 @@ t('parseConf: always the calendar of the date, never the (possibly weeks-old) co
     else assert.strictEqual(C.parseConf(c, today), null);      // no calendar entry for today -> no times (no guessing)
 });
 
-t('parseConf limits mosque-relative iqama to 600 minutes and wraps midnight', function () {
+t('parseConf limits mosque-relative iqama to 600 minutes and preserves next-day offset', function () {
     var d = new Date(2026, 0, 1), cal = [], iq = [];
     for (var i = 0; i < 12; i++) { cal.push({}); iq.push({}); }
     cal[0]['1'] = ['05:00', '12:00', '14:00', '16:00', '18:00'];
     iq[0]['1'] = ['+601', '+0', '+10', '+5', '+600'];
     var p = C.parseConf({calendar: cal, iqamaCalendar: iq}, d);
-    assert.deepStrictEqual(p.iqama, [-1, 720, 850, 965, 240]);
+    assert.deepStrictEqual(p.iqama, [-1, 720, 850, 965, 1680]);
 });
 
 t('parseConf: no calendar -> null even when confData.times exists', function () {
@@ -298,6 +298,10 @@ t('end of the prayer requires mosque iqama; local fallback is ignored', function
     var at = C.atMinute(750);
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'mosque', 10, 8), C.atMinute(773));
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, -1, -1, -1, -1], 1, at, 'mosque', 10, 8), 0);
+    // A mosque-relative Isha iqama after midnight must remain on the next calendar day.
+    var lateAt = C.atMinute(1380);
+    var lateEnd = C.prayerEnd([300, 720, 900, 1020, 1380], [-1, -1, -1, -1, 1680], 4, lateAt, 'mosque', 0, 8);
+    assert.strictEqual(lateEnd, C.atMinute(1688, lateAt));
     // The obsolete local source preference is ignored; the actual mosque iqama remains authoritative.
     assert.strictEqual(C.prayerEnd([370, 750, 901, 1040, 1125], [-1, 765, -1, -1, -1], 1, at, 'manual', 0, 8), C.atMinute(773));
     assert.ok(C.textSecs('a b c') >= 8 && C.textSecs(Array(200).join('w ')) === 45);
