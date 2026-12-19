@@ -155,11 +155,21 @@
             if (Store.get('cd_ramadan') && hm !== 9) r.push(['باقي على رمضان', C.remaining(C.nextHijri(9, 1, adj), true)]);
             if (Store.get('cd_fitr')) r.push(['باقي على عيد الفطر', C.remaining(C.nextHijri(10, 1, adj), true)]);
             if (Store.get('cd_adha')) r.push(['باقي على عيد الأضحى', C.remaining(C.nextHijri(12, 10, adj), true)]);
-            var ram = times && App.ramadan() ? C.ramadanTimes(times, App.imsakMin()) : null;
-            if (ram) r.unshift([ram.next === 'iftar' ? 'باقي على الإفطار' : 'باقي على الإمساك', C.remaining(ram.at, false)]);
+            var tomorrowDate = new Date(now);
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
+            var tomorrowTimes = tomorrowPd && tomorrowPd.times;
+            var ram = times && App.ramadan() ? C.ramadanTimes(times, App.imsakMin(), now, tomorrowTimes) : null;
+            if (ram && ram.at > now) r.unshift([ram.next === 'iftar' ? 'باقي على الإفطار' : 'باقي على الإمساك', C.remaining(ram.at, false)]);
             var showPray = !ram && (!Store.get('cd_pray_ramadan') || hm === 9);
-            if (times && showPray && Store.get('cd_fajr')) r.push(['باقي للفجر', C.remaining(C.nextPrayer(times, 0), false)]);
-            if (times && showPray && Store.get('cd_maghrib')) r.push(['باقي للمغرب', C.remaining(C.nextPrayer(times, 3), false)]);
+            if (times && showPray && Store.get('cd_fajr')) {
+                var fajrAt = C.nextPrayer(times, 0, now, tomorrowTimes);
+                if (fajrAt) r.push(['باقي للفجر', C.remaining(fajrAt, false)]);
+            }
+            if (times && showPray && Store.get('cd_maghrib')) {
+                var maghribAt = C.nextPrayer(times, 3, now, tomorrowTimes);
+                if (maghribAt) r.push(['باقي للمغرب', C.remaining(maghribAt, false)]);
+            }
             if (Store.get('occ_rows')) {
                 var win = Math.max(1, Store.get('occ_win')) * C.DAY;
                 D.OCC.forEach(function (o) {
@@ -254,7 +264,11 @@
         /** "العصر بعد 04:59" badge in the last minutes before an adhan. */
         pre: function (times, busy) {
             var el = $('pre');
-            var u = times && Store.get('pre_on') && !busy ? C.upcoming(times, Store.get('pre_mask')) : null;
+            var now = Date.now(), tomorrowDate = new Date(now);
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
+            var u = times && Store.get('pre_on') && !busy ?
+                C.upcoming(times, Store.get('pre_mask'), now, tomorrowPd && tomorrowPd.times) : null;
             var rem = u ? u.at - Date.now() : 0;
             var lead = Store.get('adhan_pre_secs') * 1000;
             if (!u || rem <= lead || rem > Store.get('pre_min') * 60000) { show(el, false); return; }
@@ -447,7 +461,13 @@
                 B.ram = null;
                 UI.show($('b_sh'), p.shuruq >= 0 && !side);
             }
-            var sp = C.prayerSpan(t, now);
+            var yesterdayDate = new Date(d.getTime());
+            yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+            var tomorrowDate = new Date(d.getTime());
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var yesterdayPd = App.prayerForDate ? App.prayerForDate(yesterdayDate) : null;
+            var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
+            var sp = C.prayerSpan(t, now, yesterdayPd && yesterdayPd.times, tomorrowPd && tomorrowPd.times);
             var ids = ['p0', 'p1', 'p2', 'p3', 'p4'];
             for (var i = 0; i < 5; i++) {
                 var c = $('b_' + ids[i]);
@@ -456,7 +476,7 @@
             }
             $('b_sh').className = 'b-p sh' + (p.shuruq >= 0 && p.shuruq <= m ? ' past' : '') + (p.shuruq < 0 || Store.get('b_side') ? ' hidden' : '');
             // Ramadan: Imsak on the Fajr card, Iftar on the Maghrib card
-            var ram = App.ramadan() ? C.ramadanTimes(t, App.imsakMin(), now) : null;
+            var ram = App.ramadan() ? C.ramadanTimes(t, App.imsakMin(), now, tomorrowPd && tomorrowPd.times) : null;
             var rk = ram ? ram.imsak + '/' + ram.iftar : '';
             if (B.ram !== rk) {
                 B.ram = rk;

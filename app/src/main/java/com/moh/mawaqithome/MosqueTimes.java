@@ -220,6 +220,32 @@ final class MosqueTimes {
         return h * 60 + mi;
     }
 
+    /** Exact mosque-provided iqama minute for a dated prayer, or -1 when the mosque has no value. */
+    static int iqamaMinute(SharedPreferences p, Calendar date, int prayerIndex, int adhanMinute) {
+        if (prayerIndex < 0 || prayerIndex > 4) return -1;
+        String raw = p.getString("mq_iq", "");
+        if (raw.isEmpty()) return -1;
+        try {
+            JSONArray months = new JSONArray(raw);
+            if (months.length() != 12) return -1;
+            JSONObject month = months.optJSONObject(date.get(Calendar.MONTH));
+            if (month == null) return -1;
+            JSONArray row = month.optJSONArray(String.valueOf(date.get(Calendar.DAY_OF_MONTH)));
+            if (row == null || row.length() <= prayerIndex) return -1;
+            String value = row.optString(prayerIndex, "").trim();
+            if (value.isEmpty() || "null".equals(value)) return -1;
+            int fixed = parseHm(value);
+            if (fixed >= 0) return fixed;
+            if (value.startsWith("+")) value = value.substring(1);
+            int after;
+            try { after = Integer.parseInt(value); } catch (NumberFormatException e) { return -1; }
+            if (after < 0 || after > 600) return -1;
+            return adhanMinute + after; // may cross midnight; preserve the day offset
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     /** "yyyyMMdd" of a date, to tag which day the stored "prayers" belong to. */
     static String dayKey(Calendar c) {
         return String.format(java.util.Locale.US, "%04d%02d%02d",

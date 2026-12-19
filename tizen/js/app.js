@@ -251,32 +251,42 @@
     }
 
     // ---------------------------------------------------------------- alarms: bring the app forward for each event
-    /** Next time (ms) of prayer k after 'from', each day from the mosque calendar of that day (tomorrow's Fajr is exact). */
+    /** Next prayer time only from the Mawaqit row for that exact date. */
     function prayerAt(k, from) {
-        for (var d = 0; d < 3; d++) {
-            var day = new Date(from + d * C.DAY), pd = st.conf ? C.parseConf(st.conf, day) : (d === 0 ? st.pd : null);
+        if (k < 0 || k > 4) return 0;
+        var firstDay = new Date(from);
+        firstDay.setHours(0, 0, 0, 0);
+        for (var d = 0; d < 8; d++) {
+            var day = new Date(firstDay.getTime());
+            day.setDate(firstDay.getDate() + d);
+            var pd = st.conf ? C.parseConf(st.conf, day) : null;
             var t = pd && pd.times;
             if (!t) continue;
-            var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(t[k] / 60), t[k] % 60, 0, 0).getTime();
+            var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(),
+                Math.floor(t[k] / 60), t[k] % 60, 0, 0).getTime();
             if (at > from) return at;
         }
-        return C.nextPrayer(st.pd.times, k, from);
+        return 0;
     }
 
     function scheduleAlarms() {
         var list = [], now = Date.now();
-        var t = st.pd && st.pd.times;
-        if (t && Store.get('adhan_on') && Store.get('adhan_autoopen')) {
+        if (Store.get('adhan_on') && Store.get('adhan_autoopen')) {
             for (var k = 0; k < 5; k++) {
                 if (!(Store.get('adhan_mask') & (1 << k))) continue;
-                // the app comes to the front only this many seconds before the adhan (Moh: 10 s; it keeps running behind)
-                var at = prayerAt(k, now + 90000) - Math.max(5, Math.min(120, +Store.get('autoopen_secs') || 10)) * 1000;
-                list.push({at: at, kind: 'adhan', arg: k});
+                var prayerTime = prayerAt(k, now + 90000);
+                if (prayerTime) {
+                    var at = prayerTime - Math.max(5, Math.min(120, +Store.get('autoopen_secs') || 10)) * 1000;
+                    list.push({at: at, kind: 'adhan', arg: k});
+                }
             }
         }
         if (Store.get('adhan_autoopen')) {
             allItems().forEach(function (o) {
-                var n = C.itemNext(o, t, now + 60000);
+                var n = C.itemNext(o, function (date) {
+                    var pd = st.conf ? C.parseConf(st.conf, date) : null;
+                    return pd && pd.times;
+                }, now + 60000);
                 if (n && n - now < 2 * C.DAY) list.push({at: n - C.openLead(Store.get('q_open_secs')), kind: 'item', arg: o.id});
             });
         }
@@ -333,9 +343,12 @@
 
     /** The next scheduled item within the notice lead time, or null: {o, at}. */
     function noticeItem(now) {
-        var lead = noticeSecs() * 1000, t = st.pd && st.pd.times, best = null;
+        var lead = noticeSecs() * 1000, best = null;
         allItems().forEach(function (o) {
-            var n = C.itemNext(o, t, now);
+            var n = C.itemNext(o, function (date) {
+                var pd = st.conf ? C.parseConf(st.conf, date) : null;
+                return pd && pd.times;
+            }, now);
             if (n && n - now <= lead && (!best || n < best.at)) best = {o: o, at: n};
         });
         return best;
@@ -451,12 +464,15 @@
             var m = Store.get('st_' + i);
             if (m > 0 && idle >= m) s = i + 1;
         }
-        if (s > 1 && C.nearAdhan(st.pd && st.pd.times, now)) s = 1;     // never dark around an adhan
+        var timesForDate = function (date) {
+            var pd = st.conf ? C.parseConf(st.conf, date) : null;
+            return pd && pd.times;
+        };
+        if (s > 1 && C.nearAdhan(timesForDate, now)) s = 1;
         applyStage(s);
-        // night dimming
         var target = 0;
-        if (Store.get('nd_on') && !Player.busy() && now > st.nightLiftUntil && st.pd &&
-            C.inNight(st.pd.times, new Date(now), Store.get('nd_after'), Store.get('nd_before'))) {
+        if (Store.get('nd_on') && !Player.busy() && now > st.nightLiftUntil &&
+            C.inNight(timesForDate, new Date(now), Store.get('nd_after'), Store.get('nd_before'))) {
             target = Math.max(10, Math.min(90, Store.get('nd_level'))) / 100;
         }
         $('night').style.opacity = target;
@@ -656,7 +672,7 @@
                 return on('adhan_on', 'مفعّل', 'متوقف') + '  •  ' + Player.soundLabel(Store.get('adhan_url')) + '  •  ' + maskNames(Store.get('adhan_mask'));
             }, function () { showAdhan(); }),
             go('iqama', 'وضع الإقامة', function () {
-                return on('iq_on', Store.get('iq_src') === 'mosque' ? 'مفعّل  •  أوقات المسجد' : 'مفعّل  •  يدوي', 'متوقف');
+                return on('iq_on', 'مفعّل • من تقويم المسجد', 'متوقف');
             }, function () { showIqama(); }),
             sec('التلاوة والذكر'),
             go('quran', 'القرآن الكريم', function () {
@@ -851,23 +867,17 @@
     function showIqama() {
         var back = showIqama;
         var items = [
-            tog('عدّاد الإقامة بعد الأذان', 'iq_on', null, 'يعدّ حتى الإقامة، ثم يعرض «أُقيمت الصلاة»'),
-            {label: 'مصدر وقت الإقامة', value: function () { return Store.get('iq_src') === 'mosque' ? 'من المسجد' : 'يدوي'; },
-                sub: function () { return Store.get('iq_src') === 'mosque' ? 'من إعدادات المسجد في Mawaqit' : 'دقائق بعد الأذان (بالأسفل)'; },
-                act: function () { Store.set('iq_src', Store.get('iq_src') === 'mosque' ? 'manual' : 'mosque'); }},
-            sec('دقائق بعد الأذان (يدوي، أو احتياطي إذا لم يحدّدها المسجد)')
+            tog('عدّاد الإقامة بعد الأذان', 'iq_on', null, 'يعتمد حصراً على وقت الإقامة المحدد في تقويم المسجد على Mawaqit'),
+            {label: 'مصدر وقت الإقامة', sub: 'من تقويم المسجد فقط؛ عند غياب الوقت لا يبدأ العدّاد', info: true},
+            sec('بعد الإقامة'),
+            num('مدّة عرض «أُقيمت الصلاة»', 'iq_pray', 1, 60, 1, ' د', back, null, 'ثم تعود الشاشة الرئيسية'),
+            tog('بدون عدّاد يوم الجمعة', 'iq_skip_fri', null, 'لأن الخطبة بين الأذان والإقامة'),
+            tog('الأذكار بعد الصلاة كتابةً على الشاشة', 'azk_after_on', null, 'بعد الإقامة وانتهاء الصلاة (مدّة العرض بالأعلى)، حتى بدون عدّاد الإقامة'),
+            {label: 'صلوات الأذكار المكتوبة', go: true, value: function () { return maskNames(Store.get('azk_after_mask')); },
+                act: function () { pickMask('صلوات الأذكار المكتوبة', 'azk_after_mask', back); }},
+            tog('الإخلاص والمعوّذتان 3 مرات بعد كل صلاة', 'azk_after_qul3', null, 'عند الإيقاف: 3 مرات بعد الفجر والمغرب، ومرة بعد غيرهما'),
+            tog('الأذكار بعد الصلاة بالصوت', 'iq_azk', null, 'بعد عدّاد الإقامة، بدل الكتابة فقط')
         ];
-        D.PRAYERS.forEach(function (p, k) {
-            items.push(num(p, 'iq_' + k, 0, 60, 1, ' د', back));
-        });
-        items.push(sec('بعد الإقامة'));
-        items.push(num('مدّة عرض «أُقيمت الصلاة»', 'iq_pray', 1, 60, 1, ' د', back, null, 'ثم تعود الشاشة الرئيسية'));
-        items.push(tog('بدون عدّاد يوم الجمعة', 'iq_skip_fri', null, 'لأن الخطبة بين الأذان والإقامة'));
-        items.push(tog('الأذكار بعد الصلاة كتابةً على الشاشة', 'azk_after_on', null, 'بعد الإقامة وانتهاء الصلاة (مدّة العرض بالأعلى)، حتى بدون عدّاد الإقامة'));
-        items.push({label: 'صلوات الأذكار المكتوبة', go: true, value: function () { return maskNames(Store.get('azk_after_mask')); },
-            act: function () { pickMask('صلوات الأذكار المكتوبة', 'azk_after_mask', back); }});
-        items.push(tog('الإخلاص والمعوّذتان 3 مرات بعد كل صلاة', 'azk_after_qul3', null, 'عند الإيقاف: 3 مرات بعد الفجر والمغرب، ومرة بعد غيرهما'));
-        items.push(tog('الأذكار بعد الصلاة بالصوت', 'iq_azk', null, 'بعد عدّاد الإقامة، بدل الكتابة فقط'));
         Menu.open('وضع الإقامة', items, showSettings);
     }
 
@@ -1294,7 +1304,10 @@
             });
             if (pd.shuruq >= 0) txt += 'الشروق:  ' + C.hm(pd.shuruq) + '\n';
             if (pd.jumua >= 0) txt += 'الجمعة:  ' + C.hm(pd.jumua) + '\n';
-            var u = C.upcoming(pd.times, 31);
+            var tomorrowDate = new Date();
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
+            var u = C.upcoming(pd.times, 31, Date.now(), tomorrowPd && tomorrowPd.times);
             if (u) txt += '\nالقادمة: ' + UI.prayerName(u.idx, u.at) + ' بعد ' + C.remaining(u.at, false);
         } else txt = 'أوقات الصلاة غير معروفة بعد. تحقق من الإنترنت ومن رابط صفحة المسجد.';
         txt += '\n\nالأذان: ' + (Store.get('adhan_on') ? 'مفعّل' : 'متوقف') + '  •  الإقامة: ' + (Store.get('iq_on') ? 'مفعّلة' : 'متوقفة');
@@ -1526,6 +1539,7 @@
     var App = {
         version: VERSION,
         prayerData: function () { return st.pd; },
+        prayerForDate: function (date) { return st.conf ? C.parseConf(st.conf, date) : null; },
         hijriAdj: function () {
             if (Store.get('hijri_auto') && st.pd && st.pd.hijriAdj !== null) return st.pd.hijriAdj;
             return Store.get('hijri_adj');

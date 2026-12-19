@@ -145,7 +145,7 @@ public class SaverDream extends DreamService {
         @Override public void run() {
             SharedPreferences p = p();
             long min = (System.currentTimeMillis() - start) / 60_000L;
-            boolean prayer = WakeScheduler.inWindow(WakeScheduler.load(p));
+            boolean prayer = WakeScheduler.inWindow(p);
             int dimAt = p.getInt("dr_dim", 10), blackAt = p.getInt("dr_black", 30), sleepAt = p.getInt("dr_sleep", 60);
             float a = 0f;
             if (!prayer && blackAt > 0 && min >= blackAt) a = 1f;

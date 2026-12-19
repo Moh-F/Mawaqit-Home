@@ -91,7 +91,6 @@ public final class QuranSched {
             JSONArray ar = p.getBoolean("quran_on", true) ? items(p) : new JSONArray();
             JSONArray az = azkarItems(p);
             for (int k = 0; k < az.length(); k++) ar.put(az.opt(k));
-            int[] pt = WakeScheduler.load(p);
             long best = Long.MAX_VALUE, bid = -1L;
             for (int d = 0; d <= 1; d++) {                                // today and tomorrow (a reading just after midnight)
                 Calendar day = Calendar.getInstance();
@@ -102,6 +101,7 @@ public final class QuranSched {
                 day.set(Calendar.MILLISECOND, 0);
                 day.add(Calendar.DAY_OF_YEAR, d);
                 int dow = day.get(Calendar.DAY_OF_WEEK) - 1;
+                int[] pt = WakeScheduler.loadFor(p, d);
                 for (int k = 0; k < ar.length(); k++) {
                     JSONObject o = ar.optJSONObject(k);
                     if (o == null || !o.optBoolean("on", true)) continue;
@@ -140,7 +140,6 @@ public final class QuranSched {
             JSONArray ar = p.getBoolean("quran_on", true) ? items(p) : new JSONArray();
             JSONArray az = azkarItems(p);
             for (int k = 0; k < az.length(); k++) ar.put(az.opt(k));
-            int[] pt = WakeScheduler.load(p);
             long now = System.currentTimeMillis();
             long from = Math.max(now, after);
             long best = Long.MAX_VALUE, bid = -1L;
@@ -152,6 +151,7 @@ public final class QuranSched {
                 day.set(Calendar.MILLISECOND, 0);
                 day.add(Calendar.DAY_OF_YEAR, d);
                 int dow = day.get(Calendar.DAY_OF_WEEK) - 1;          // 0 = Sunday
+                int[] pt = WakeScheduler.loadFor(p, d);
                 for (int k = 0; k < ar.length(); k++) {
                     JSONObject o = ar.optJSONObject(k);
                     if (o == null || !o.optBoolean("on", true)) continue;

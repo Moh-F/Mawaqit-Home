@@ -512,7 +512,7 @@ public class MainActivity extends Activity {
             else if (t2 > 0 && idleMs >= t2 * 60_000L) target = 2;
             else if (t1 > 0 && idleMs >= t1 * 60_000L) target = 1;
 
-            boolean prayerNow = WakeScheduler.inWindow(WakeScheduler.load(prefs));
+            boolean prayerNow = WakeScheduler.inWindow(prefs);
             if (prayerNow && target > 1) target = 1;
             if (quranRunning && target > 2) target = 2;     // reading on screen: dim at most, never black
             if (target != stage && sizeH > 0) applyStage(target, true);
@@ -5611,16 +5611,24 @@ public class MainActivity extends Activity {
     }
 
     private long nextPrayer(int idx) {
-        int[] t = WakeScheduler.load(prefs);
-        if (t == null) return 0L;
-        Calendar c = Calendar.getInstance();
-        c.set(Calendar.HOUR_OF_DAY, 0);
-        c.set(Calendar.MINUTE, 0);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        c.add(Calendar.MINUTE, t[idx]);
-        if (c.getTimeInMillis() <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_YEAR, 1);
-        return c.getTimeInMillis();
+        if (idx < 0 || idx > 4) return 0L;
+        long now = System.currentTimeMillis();
+        Calendar firstDay = Calendar.getInstance();
+        firstDay.set(Calendar.HOUR_OF_DAY, 0);
+        firstDay.set(Calendar.MINUTE, 0);
+        firstDay.set(Calendar.SECOND, 0);
+        firstDay.set(Calendar.MILLISECOND, 0);
+        // Search dated mosque rows, not a copied time from today, for up to eight days.
+        for (int offset = 0; offset <= 8; offset++) {
+            int[] times = WakeScheduler.loadFor(prefs, offset);
+            if (times == null) continue;
+            Calendar target = (Calendar) firstDay.clone();
+            target.add(Calendar.DAY_OF_YEAR, offset);
+            target.add(Calendar.MINUTE, times[idx]);
+            long at = target.getTimeInMillis();
+            if (at > now) return at;
+        }
+        return 0L;
     }
 
     /** {key, label, value, full?"1":"0"} for every row that should be shown now. */
@@ -7494,14 +7502,8 @@ public class MainActivity extends Activity {
         boolean on = prefs.getBoolean("nd_on", true);
         float target = 0f;
         if (on && !adhanRunning && !quranRunning && iqView == null && SystemClock.elapsedRealtime() > nightLiftUntil) {
-            int[] t = WakeScheduler.load(prefs);
-            if (t != null) {
-                Calendar c = Calendar.getInstance();
-                int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-                int from = (t[4] + prefs.getInt("nd_after", 60)) % 1440;
-                int to = ((t[0] - prefs.getInt("nd_before", 30)) % 1440 + 1440) % 1440;
-                boolean night = from > to ? (m >= from || m < to) : (m >= from && m < to);
-                if (night) target = Math.max(10, Math.min(90, prefs.getInt("nd_level", 40))) / 100f;
+            if (WakeScheduler.inNight(prefs, prefs.getInt("nd_after", 60), prefs.getInt("nd_before", 30))) {
+                target = Math.max(10, Math.min(90, prefs.getInt("nd_level", 40))) / 100f;
             }
         }
         if (nightView == null) {
@@ -9328,7 +9330,6 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Iqama mode (off by default)
 
-    private static final int[] IQ_DEF = {20, 15, 15, 7, 15};
     private LinearLayout iqView;
     private TextView iqTitle, iqTime, iqSub;
     private long iqAt, iqEnd, iqBlockAt;
@@ -9339,11 +9340,24 @@ public class MainActivity extends Activity {
         if (!prefs.getBoolean("iq_on", false) || adhanTestCur || adhanIdxCur < 0 || adhanIdxCur > 4) return false;
         boolean fri = adhanIdxCur == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
         if (fri && prefs.getBoolean("iq_skip_fri", true)) return false;
-        int min = prefs.getInt("iq_" + adhanIdxCur, IQ_DEF[adhanIdxCur]);
-        if (min <= 0) return false;
+        Calendar prayerDay = Calendar.getInstance();
+        int[] prayerTimes = WakeScheduler.load(prefs);
+        if (prayerTimes == null) return false;
+        int iqMinute = MosqueTimes.iqamaMinute(prefs, prayerDay, adhanIdxCur, prayerTimes[adhanIdxCur]);
+        if (iqMinute < 0) return false; // no mosque-specified iqama: do not invent one
+        Calendar iqTarget = (Calendar) prayerDay.clone();
+        iqTarget.set(Calendar.HOUR_OF_DAY, 0);
+        iqTarget.set(Calendar.MINUTE, 0);
+        iqTarget.set(Calendar.SECOND, 0);
+        iqTarget.set(Calendar.MILLISECOND, 0);
+        iqTarget.add(Calendar.MINUTE, iqMinute);
         long now = System.currentTimeMillis();
+        long target = iqTarget.getTimeInMillis();
+        if (target <= adhanAtCur || target <= now) return false;
+        int min = (int) Math.max(0, (target - adhanAtCur) / 60_000L);
+        if (min <= 0) return false;
         iqIdx = adhanIdxCur;
-        iqAt = Math.max(now + 5000L, adhanAtCur + min * 60_000L);
+        iqAt = Math.max(now + 5000L, target);
         iqEnd = iqAt + Math.max(1, prefs.getInt("iq_pray", 10)) * 60_000L;
         iqReturn = adhanReturn;
         iqStarted = false;
@@ -9443,12 +9457,8 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("iq_on", !prefs.getBoolean("iq_on", false)).apply();
             showIqamaSettings();
         });
-        for (int k = 0; k < 5; k++) {
-            final int kk = k;
-            l.add("⏱  " + PRAYER_NAMES[k] + ": الإقامة بعد الأذان بـ " + prefs.getInt("iq_" + k, IQ_DEF[k]) + " د");
-            a.add(() -> numberDialog("الإقامة لصلاة " + PRAYER_NAMES[kk] + " بعد الأذان بـ (0 = بدون)", "iq_" + kk, IQ_DEF[kk],
-                    0, 60, " د", "بدون", null, back, back));
-        }
+        l.add("ℹ  وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit؛ إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة.");
+        a.add(() -> showInfo("مصدر الإقامة", "وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit. إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة.", null, "حسناً", null, null, null, null, null));
         l.add("🕌  مدّة الصلاة بعد الإقامة:  " + prefs.getInt("iq_pray", 10) + " د");
         a.add(() -> numberDialog("مدّة الصلاة بعد الإقامة (يبقى الجهاز هادئاً)", "iq_pray", 10, 1, 60, " د", null, null, back, back));
         l.add("📅  بدون عدّاد يوم الجمعة (الخطبة):  " + onOff(prefs.getBoolean("iq_skip_fri", true)));

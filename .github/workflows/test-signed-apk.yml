@@ -1,0 +1,87 @@
+name: Test signed Android TV APK
+
+on:
+  push:
+    branches:
+      - strict-mawaqit-source-integration-2026-12
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mawaqit-home-test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-signed-test-apk:
+    name: Build signed test APK (no release publishing)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Stamp version on icons
+        run: |
+          pip install pillow --break-system-packages -q || pip install pillow -q
+          VERSION="2.1.$((194 + GITHUB_RUN_NUMBER))"
+          python3 tools/stamp_icon.py "v$VERSION"
+
+      - name: Prepare the existing app signing key
+        id: signing
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KS_B64:-}" ] || [ -z "${KS_PW:-}" ]; then
+            echo "::error::Required signing secrets are unavailable. Refusing to build an installable test APK."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/mawaqit-release.keystore"
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "KEYSTORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        run: gradle assembleRelease --stacktrace
+
+      - name: Verify APK signature and record build identity
+        env:
+          APK: app/build/outputs/apk/release/app-release.apk
+        run: |
+          set -euo pipefail
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p test-apk
+          cp "$APK" test-apk/MawaqitHome-test.apk
+          sha256sum test-apk/MawaqitHome-test.apk > test-apk/SHA256SUMS.txt
+          VERSION="2.1.$((194 + GITHUB_RUN_NUMBER))"
+          {
+            echo "branch=${GITHUB_REF_NAME}"
+            echo "commit=${GITHUB_SHA}"
+            echo "run_number=${GITHUB_RUN_NUMBER}"
+            echo "versionName=$VERSION"
+            echo "versionCode=$((194 + GITHUB_RUN_NUMBER))"
+          } > test-apk/BUILD-INFO.txt
+
+      - name: Upload signed test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MawaqitHome-signed-test-${{ github.run_number }}
+          path: test-apk/
+          if-no-files-found: error
+          retention-days: 14

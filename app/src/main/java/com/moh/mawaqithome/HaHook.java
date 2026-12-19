@@ -136,8 +136,6 @@ public final class HaHook {
                 am.cancel(PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT));
                 return;
             }
-            int[] t = WakeScheduler.load(p);
-            if (t == null) return;
             long lead = lead(p);
             long now = System.currentTimeMillis(), best = Long.MAX_VALUE;
             int bi = -1;
@@ -148,6 +146,8 @@ public final class HaHook {
                 c.set(Calendar.SECOND, 0);
                 c.set(Calendar.MILLISECOND, 0);
                 c.add(Calendar.DAY_OF_YEAR, d);
+                int[] t = WakeScheduler.loadFor(p, d);
+                if (t == null) continue;
                 for (int k = 0; k < 5; k++) {
                     long at = c.getTimeInMillis() + (long) t[k] * 60_000L;
                     if (at - lead > now + 1000L && at < best) {
@@ -156,7 +156,12 @@ public final class HaHook {
                     }
                 }
             }
-            if (bi < 0) return;
+            if (bi < 0) {
+                PendingIntent stale = PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT);
+                am.cancel(stale);
+                stale.cancel();
+                return;
+            }
             i.putExtra("idx", bi);
             i.putExtra("at", best);
             PendingIntent pi = PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT);
