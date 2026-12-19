@@ -144,7 +144,7 @@
             for (var i = 0; i < 5; i++) {
                 var v = String(ic[i]);
                 var rel = /^\s*\+?\s*(\d{1,3})\s*$/.exec(v);
-                if (rel && +rel[1] <= 600) iq[i] = (times[i] + (+rel[1])) % 1440;
+                if (rel && +rel[1] <= 600) iq[i] = times[i] + (+rel[1]);
                 else if (parseHm(v) >= 0) iq[i] = parseHm(v);
             }
         }
