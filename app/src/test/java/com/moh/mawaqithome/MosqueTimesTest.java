@@ -25,6 +25,20 @@ public class MosqueTimesTest {
     }
 
     @Test
+    public void parseHmRequiresACompleteValidTimeAndSupportsArabicDigits() {
+        org.junit.Assert.assertEquals(330, MosqueTimes.parseHm("05:30"));
+        org.junit.Assert.assertEquals(330, MosqueTimes.parseHm(" 5:30 "));
+        org.junit.Assert.assertEquals(1290, MosqueTimes.parseHm("٢١:٣٠"));
+        org.junit.Assert.assertEquals(1305, MosqueTimes.parseHm("۲۱:۴۵"));
+        org.junit.Assert.assertEquals(-1, MosqueTimes.parseHm("05:30xyz"));
+        org.junit.Assert.assertEquals(-1, MosqueTimes.parseHm("24:00"));
+        org.junit.Assert.assertEquals(-1, MosqueTimes.parseHm("05:60"));
+        org.junit.Assert.assertEquals(-1, MosqueTimes.parseHm("05.30"));
+        org.junit.Assert.assertEquals(-1, MosqueTimes.parseHm("5:3"));
+        org.junit.Assert.assertEquals(-1, MosqueTimes.parseHm(null));
+    }
+
+    @Test
     public void acceptsValidSixValueRowAndReturnsFivePrayerTimes() throws Exception {
         JSONArray calendar = calendarWithRow("[\"05:30\",\"07:10\",\"12:31\",\"14:20\",\"16:45\",\"18:05\"]");
         assertArrayEquals(new int[]{330, 751, 860, 1005, 1085},
