@@ -5,14 +5,19 @@ var C = require('../tizen/js/core.js');
 var n = 0;
 function t(name, fn) { fn(); n++; console.log('ok - ' + name); }
 
-t('parseHm', function () {
+t('parseHm accepts only complete HH:mm values with shared digit rules', function () {
+    assert.strictEqual(C.parseHm('05:30'), 330);
     assert.strictEqual(C.parseHm('05:42'), 342);
     assert.strictEqual(C.parseHm(' 7:05 '), 425);
+    assert.strictEqual(C.parseHm('٢١:٣٠'), 1290);
+    assert.strictEqual(C.parseHm('۲۱:۴۵'), 1305);
+    assert.strictEqual(C.parseHm('05:30xyz'), -1);
     assert.strictEqual(C.parseHm('24:00'), -1);
+    assert.strictEqual(C.parseHm('05:60'), -1);
+    assert.strictEqual(C.parseHm('5:3'), -1);
+    assert.strictEqual(C.parseHm('05.30'), -1);
+    assert.strictEqual(C.parseHm('05،30'), -1);
     assert.strictEqual(C.parseHm(null), -1);
-    assert.strictEqual(C.parseHm('٢١:٣٠'), 1290);       // Arabic digits from the TV keyboard
-    assert.strictEqual(C.parseHm('۲۱:۴۵'), 1305);       // Persian digits
-    assert.strictEqual(C.parseHm('21.30'), 1290);
     assert.strictEqual(C.hm(342), '05:42');
     assert.strictEqual(C.hm(-10), '23:50');
 });
