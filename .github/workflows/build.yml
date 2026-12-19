@@ -26,6 +26,9 @@ jobs:
         with:
           gradle-version: 8.7
 
+      - name: Install Pillow
+        run: python3 -m pip install Pillow
+
       # Keep the icon ribbon aligned with the actual APK version.
       - name: Stamp version on icons
         run: |
