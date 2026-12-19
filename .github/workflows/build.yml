@@ -26,11 +26,11 @@ jobs:
         with:
           gradle-version: 8.7
 
-      # Version ribbon on the banner / icons (e.g. v2.1.15)
+      # Keep the icon ribbon aligned with the actual APK version.
       - name: Stamp version on icons
         run: |
-          pip install pillow --break-system-packages -q || pip install pillow -q
-          python3 tools/stamp_icon.py "v2.1.${{ github.run_number }}"
+          VERSION_CODE=$((300 + ${{ github.run_number }}))
+          python3 tools/stamp_icon.py "v2.1.${VERSION_CODE}"
 
       # The signing key lives only in GitHub Secrets (KEYSTORE_B64 + KEYSTORE_PASSWORD)
       - name: Prepare signing key
@@ -64,17 +64,18 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-      # Stable download link + the info the in-app updater reads (versionCode=N in the notes)
+      # Stable download link + the info the in-app updater reads.
       - name: Publish latest APK as a release
         if: steps.key.outputs.have == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk MawaqitHome.apk
-          CODE=$((100 + ${{ github.run_number }}))
+          CODE=$((300 + ${{ github.run_number }}))
+          NAME="2.1.${CODE}"
           gh release delete latest --cleanup-tag -y || true
           gh release create latest MawaqitHome.apk \
-            --title "Mawaqit Home v2.1.${{ github.run_number }}" \
+            --title "Mawaqit Home v${NAME}" \
             --notes "versionCode=${CODE}
-          versionName=2.1.${{ github.run_number }}
+          versionName=${NAME}
           commit=${{ github.sha }}"
