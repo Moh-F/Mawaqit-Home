@@ -64,6 +64,7 @@ jobs:
         if: steps.key.outputs.have == 'true'
         with:
           name: MawaqitHome-apk
+          retention-days: 3
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
