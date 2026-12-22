@@ -44,7 +44,9 @@ final class NoticeBar {
     }
 
     private float unit() {
-        int w = act.getResources().getDisplayMetrics().widthPixels;
+        android.util.DisplayMetrics dm = act.getResources().getDisplayMetrics();
+        int w = dm.widthPixels;
+        if (dm.heightPixels > w) return Math.max(0.6f, Math.min(4f, w / 560f));      // upright phone
         return Math.max(0.6f, Math.min(2.4f, w / 1280f));
     }
 
@@ -110,7 +112,9 @@ final class NoticeBar {
     /** Shows (or updates) the notice. Repeated calls with the same text cost nothing. */
     void show(CharSequence text) {
         if (!shown) {
+            style();                                 // the phone may have been turned since the last notice
             attach();
+            if (!inWm) tv.setLayoutParams(frameLp());
             shown = true;
             cur = text;
             tv.setText(text);
