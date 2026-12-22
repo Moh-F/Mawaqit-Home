@@ -153,6 +153,23 @@
     /** ﴿٤﴾ after the ayah (none for the Bismillah / a dhikr). */
     function ayahMark(it) { return it && it.n ? '<span class="an">\u00A0﴿' + MHCore.arDigits(it.n) + '﴾</span>' : ''; }
 
+    /** Progress bar at the bottom of a panel (adhan, du'a): fills as the sound plays, with the time left and elapsed. */
+    function eventBar(host) {
+        if (!Store.get('adhan_bar')) return function () { /* switched off */ };
+        var el = document.createElement('div');
+        el.className = 'evbar';
+        el.innerHTML = '<div class="t l"></div><div class="track"><div class="fill"></div></div><div class="t e"></div>';
+        host.appendChild(el);
+        return function (pos, dur) {
+            if (!(dur > 0) || !isFinite(dur)) return;            // length not known yet
+            pos = Math.max(0, Math.min(dur, pos));
+            var done = Math.floor(pos);
+            el.children[1].firstChild.style.width = (pos / dur * 100).toFixed(2) + '%';
+            UI.setNum(el.children[0], '-' + C.hms(Math.round(dur) - done));
+            UI.setNum(el.children[2], C.hms(done));
+        };
+    }
+
     var P = {
         mode: null,         // null | ann | adhan | dua | iqama | quran | azkar
         idx: -1, test: false, at: 0, ret: false,
@@ -371,7 +388,7 @@
             else if (u !== local && !isOnline()) { Log.info('ADHAN', 'offline -> built-in ' + local); u = local; }
             Log.info('ADHAN', 'start ' + (D.PRAYERS[idx] || 'test') + ' ' + (u.indexOf('blob:') === 0 ? name + ' (memory)' : u)
                 + (prep ? ' (prepared)' : '') + ' late ' + (Date.now() - P.at) + ' ms');
-            var started = false;
+            var started = false, bar = null;
             var play = function (src, canFallBack, ready) {
                 if (!ready) stopAudio(aMain);
                 aMain.volume = P.volume(idx);
@@ -382,6 +399,7 @@
                         + '  (بعد ' + ((Date.now() - P.at) / 1000).toFixed(2) + ' ث)');
                     Log.info('ADHAN', 'sound after ' + (Date.now() - P.at) + ' ms of the mosque time ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()));
                 };
+                aMain.ontimeupdate = function () { if (bar) bar(aMain.currentTime, aMain.duration); };
                 aMain.onended = function () { P.afterAdhan(); };
                 aMain.onerror = function () {
                     Log.info('ADHAN', 'audio error ' + src);
@@ -407,6 +425,7 @@
             UI.show($('ann'), true);
             $('ann').textContent = 'أذان ' + UI.prayerName(idx);
             if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">حان وقت الإفطار • تقبّل الله صيامكم</div>';
+            bar = eventBar($('ann'));
         },
 
         afterAdhan: function () {
@@ -419,39 +438,51 @@
             if (au && Snd.ready(au)) au = Snd.ready(au);
             else if (au && !isOnline()) au = offlineSound(duaName, P.idx, true);
             var minMs = Math.max(1, Store.get('adhan_dua_secs')) * 1000;
-            var el = $('dua'), ws = words(D.DUA_TEXT.replace(/\n/g, ' \n '));
+            var box = $('dua'), el = null, bar = null, ws = words(D.DUA_TEXT.replace(/\n/g, ' \n '));
             var finish = function () { later(P.endAdhan, Math.max(0, Store.get('adhan_wait')) * 1000); };
             var showText = function (sync) {
                 if (!text) return;
-                el.innerHTML = '';
+                box.innerHTML = '';
+                el = document.createElement('div');
+                box.appendChild(el);
+                bar = eventBar(box);
                 if (!sync) el.textContent = D.DUA_TEXT;
                 else paintWords(el, ws, -1);
-                UI.show(el, true);
+                UI.show(box, true);
             };
-            if (!au) {
+            /** No recording: the text stays minMs and the bar follows the clock. */
+            var textOnly = function () {
                 showText(false);
                 later(finish, text ? minMs : 0);
-                return;
-            }
+                if (!text) return;
+                var t0 = Date.now();
+                var tick = function () {
+                    var ms = Date.now() - t0;
+                    bar(ms / 1000, minMs / 1000);
+                    if (ms < minMs) later(tick, 250);
+                };
+                tick();
+            };
+            if (!au) { textOnly(); return; }
             stopAudio(aDua);
             aDua.volume = P.volume(P.idx);
             var duaOn = false;
             aDua.onplaying = function () { duaOn = true; showText(true); };
             aDua.ontimeupdate = function () {
-                if (!text || !aDua.duration) return;
+                if (!el || !aDua.duration) return;
+                bar(aDua.currentTime, aDua.duration);
                 var lead = Store.get('adhan_dua_lead') / 100;
                 var f = Math.max(0, Math.min(1, (aDua.currentTime / aDua.duration - lead) / (1 - lead - 0.03)));
                 paintWords(el, ws, f <= 0 ? -1 : C.wordAt(ws, f));
             };
-            aDua.onended = function () { if (text) paintWords(el, ws, ws.length); finish(); };
+            aDua.onended = function () { if (el) { paintWords(el, ws, ws.length); bar(1, 1); } finish(); };
             var gaveUp = false;
             var noDuaSound = function (why) {
                 if (gaveUp || P.mode !== 'dua') return;
                 gaveUp = true;
                 Log.info('ADHAN', why);
                 stopAudio(aDua);
-                showText(false);
-                later(finish, text ? minMs : 0);
+                textOnly();
             };
             aDua.onerror = function () { noDuaSound('dua audio error'); };
             aDua.src = au;
