@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.10.3';
+    var VERSION = '1.11.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -800,6 +800,7 @@
                     Store.set('pos_pre', i ? UI.POS[i - 1][0] : ''); UI.placeAll(); back();
                 }, back);
         }});
+        items.push(tog('خط التقدّم تحت الأذان والدعاء', 'adhan_bar', null, 'يمتلئ مع الصوت ويعرض الوقت الباقي حتى ينتهي'));
         items.push(sec('دعاء ما بعد الأذان'));
         items.push(tog('عرض نص الدعاء على الشاشة', 'adhan_dua_show'));
         items.push(soundRow('صوت الدعاء', 'adhan_dua_url', '', back, 'dua'));

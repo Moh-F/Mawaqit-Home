@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.11.0
+- A progress bar under "أذان …" while the adhan plays and under the du'a after it, with the time left and elapsed. A du'a without a sound follows its display time. Setting `adhan_bar` (on by default, synced with Android).
+- خط تقدّم تحت عبارة «أذان …» طوال الأذان وتحت دعاء ما بعد الأذان، مع الوقت الباقي والمنقضي. يمكن إيقافه من إعدادات الأذان (`adhan_bar`، يُزامن مع Android).
+
 ## 1.10.3
 - Fix: the About screen now displays the same version as the Samsung TV package (`1.10.3`).
 - إصلاح: شاشة «حول التطبيق» تعرض الآن رقم الإصدار نفسه الموجود في حزمة تلفاز Samsung (`1.10.3`).

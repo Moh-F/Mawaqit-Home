@@ -237,9 +237,23 @@ server.listen(0, async function () {
     await shot('06-announce');
     await page.waitForTimeout(1700);
     check(await mode() === 'adhan', 'adhan playing');
+    var evBar = function (id) {
+        return page.evaluate(function (id) {
+            var b = document.querySelector('#' + id + ' .evbar');
+            return b ? {w: parseFloat(b.querySelector('.fill').style.width) || 0, left: b.children[0].textContent, done: b.children[2].textContent} : null;
+        }, id);
+    };
+    await page.waitForTimeout(1500);
+    var b1 = await evBar('ann');
+    await shot('06b-adhan-bar');
+    await page.waitForTimeout(1500);
+    var b2 = await evBar('ann');
+    check(b1 && b2 && b2.w > b1.w && b1.w > 0 && /^-\d\d:\d\d$/.test(b2.left), 'progress bar under the adhan moves (' + JSON.stringify([b1, b2]) + ')');
     await page.evaluate(function () { document.getElementById('aMain').dispatchEvent(new Event('ended')); });
     await page.waitForTimeout(1500);
     check(await mode() === 'dua', 'du\'a after the adhan');
+    var b3 = await evBar('dua');
+    check(b3 && b3.w > 0 && b3.w < 50, 'progress bar under the du\'a (' + JSON.stringify(b3) + ')');
     await shot('07-dua');
     await page.evaluate(function () { document.getElementById('aDua').dispatchEvent(new Event('ended')); });
     await page.waitForTimeout(3600);
@@ -249,6 +263,22 @@ server.listen(0, async function () {
     await shot('08-iqama');
     await key(10009);
     check(await mode() === null, 'Back cancels the iqama');
+
+    // du'a as text only: the bar follows adhan_dua_secs; adhan_bar off: no bar at all
+    await page.evaluate(function () {
+        window.__dua = Store.get('adhan_dua_url');
+        Store.set('iq_on', false); Store.set('adhan_dua_url', ''); Store.set('adhan_dua_secs', 4);
+        Player.mode = 'adhan'; Player.afterAdhan();
+    });
+    await page.waitForTimeout(2000);
+    var b4 = await evBar('dua');
+    await page.waitForTimeout(2400);
+    var b5 = await evBar('dua');
+    check(b4.w > 30 && b4.w < 70 && b5.w === 100 && b5.left === '-00:00', 'text-only du\'a: bar timed by the setting (' + JSON.stringify([b4, b5]) + ')');
+    await page.evaluate(function () { Player.stop(false); Store.set('adhan_bar', false); Player.adhan(2, true); });
+    await page.waitForTimeout(400);
+    check(await evBar('ann') === null && await mode() === 'adhan', 'adhan_bar off: no bar');
+    await page.evaluate(function () { Player.stop(false); Store.set('adhan_bar', true); Store.set('adhan_dua_url', window.__dua); Store.set('adhan_dua_secs', 20); });
 
     // offline: a sound from the internet is replaced by the built-in adhan right away (never waits for the network)
     await page.evaluate(function () { Store.set('adhan_url', 'Islam_Sobhi.mp3'); Store.set('iq_on', false); });
