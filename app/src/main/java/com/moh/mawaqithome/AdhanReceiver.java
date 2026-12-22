@@ -10,7 +10,7 @@ import android.os.PowerManager;
 
 /**
  * Fires a few seconds before the prayer minute: wakes the screen, pauses what is playing, and (a little later) brings
- * the launcher to the front, which announces and then plays the adhan at the exact minute.
+ * the launcher to the front, which announces the adhan. The sound itself was made ready before by {@link AdhanPrep}.
  */
 public class AdhanReceiver extends BroadcastReceiver {
     @Override
@@ -26,6 +26,8 @@ public class AdhanReceiver extends BroadcastReceiver {
         if (target == 0L) target = now + WakeScheduler.leadMs(p);
         final long fTarget = target;
         AppLog.info("ADHAN", "alarm fired for prayer " + idx + ", adhan in " + (target - now) + " ms");
+        if (now - target > 3_000L) AppLog.error("ADHAN", "the alarm came " + (now - target) + " ms after the prayer time", null);
+        if (!test) p.edit().putLong(WakeScheduler.FIRED_KEY, target).apply();
         WakeScheduler.scheduleAdhan(ctx);                              // arm the next one right away
         KeepAlive.sync(ctx);                                           // network back up while the adhan plays
 
@@ -35,8 +37,10 @@ public class AdhanReceiver extends BroadcastReceiver {
         // "one touch play" that would switch the TV away from the Mawaqit app to this device.
         if (off && SamsungTv.on(p) && !test) {
             AppLog.info("ADHAN", "this box sleeps and the Samsung TV app calls the adhan: not waking (would switch the TV input)");
+            AdhanPrep.cancel();
             return;
         }
+        AdhanPrep.allow(ctx, idx, fTarget, test);                      // the prepared sound starts on its second
         WakeUtil.wakeScreen(ctx, 3 * 60_000L);
         if (off) WakeUtil.adbWake(ctx);
         if (pause > 0 || test) WakeUtil.pauseMedia(ctx);

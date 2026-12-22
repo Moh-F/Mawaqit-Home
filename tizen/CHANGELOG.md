@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.12.0
+- The adhan gets ready like an alarm clock: 20 s before, silently, the player loads the sound and confirms that it is ready. If it is not ready 6 s before the adhan, the built-in adhan takes its place in time (before, that was noticed only 6 s after the prayer time).
+- Fix: sounds inside the app were loaded ahead but loaded again on the second of the adhan; now the prepared player just starts.
+- The status page shows the last self-check and how long after the prayer time the last adhan sounded.
+- الأذان يجهّز نفسه مثل ساعة المنبّه: قبل 20 ثانية وبلا صوت يُحمَّل الصوت ويتأكد المشغّل أنه جاهز، وإذا لم يجهز قبل 6 ثوانٍ يحلّ محلّه الأذان المدمج في وقته.
+- إصلاح: الأصوات المدمجة كانت تُحمَّل مرة ثانية لحظة الأذان. الآن المشغّل الجاهز يبدأ فوراً.
+- صفحة أوقات اليوم تعرض نتيجة آخر فحص جاهزية وبعد كم ثانية بدأ آخر أذان.
+
 ## 1.10.3
 - Fix: the About screen now displays the same version as the Samsung TV package (`1.10.3`).
 - إصلاح: شاشة «حول التطبيق» تعرض الآن رقم الإصدار نفسه الموجود في حزمة تلفاز Samsung (`1.10.3`).

@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.10.3';
+    var VERSION = '1.12.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -1312,6 +1312,8 @@
         } else txt = 'أوقات الصلاة غير معروفة بعد. تحقق من الإنترنت ومن رابط صفحة المسجد.';
         txt += '\n\nالأذان: ' + (Store.get('adhan_on') ? 'مفعّل' : 'متوقف') + '  •  الإقامة: ' + (Store.get('iq_on') ? 'مفعّلة' : 'متوقفة');
         txt += '\nفتح تلقائي وقت الأذان: ' + (Store.get('adhan_autoopen') ? (TV.tizen ? 'مفعّل (منبّه Tizen)' : 'على التلفزيون فقط') : 'متوقف');
+        if (Store.cacheGet('ready')) txt += '\nالتجهيز المسبق للأذان: ' + Store.cacheGet('ready');
+        if (Store.cacheGet('adhanAt')) txt += '\nآخر أذان: ' + Store.cacheGet('adhanAt');
         Menu.info('أوقات اليوم والتنبيهات', txt, Menu.close);
     }
 

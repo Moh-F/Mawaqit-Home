@@ -287,6 +287,30 @@ server.listen(0, async function () {
     check(await mode() === 'adhan' && late < 500, 'adhan sound starts on its second (' + late + ' ms late)');
     await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); Store.set('adhan_pre_secs', 3); });
 
+    // silent get-ready: a built-in sound is prepared and that same player starts; a stream that hangs or fails is replaced in time
+    await page.evaluate(function () { Player.announce(2, Date.now() + 2500, false); });
+    await page.waitForTimeout(3200);
+    var rl = await page.evaluate(function () { return Log.lines().slice(-12).join('\n'); });
+    check(/ready \d+ ms before the adhan \(built-in\)/.test(rl) && /start [^\n]*\(prepared\)/.test(rl) && await mode() === 'adhan'
+        && await page.evaluate(function () { var a = document.getElementById('aMain'); return !a.paused && a.currentTime > 0.2; }), 'built-in adhan prepared, checked and started');
+    await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Islam_Sobhi.mp3'); });
+    await page.route('**/Islam_Sobhi.mp3', function () { /* hang: never answer */ });
+    await page.evaluate(function () { Player.announce(2, Date.now() + 9000, false); });
+    await page.waitForTimeout(4500);
+    var sp = await page.evaluate(function () { return {src: document.getElementById('aMain').getAttribute('src'), ready: Player.prep && Player.prep.ready, paused: document.getElementById('aMain').paused, note: Store.cacheGet('ready')}; });
+    check(sp.src === 'audio/Makkah.mp3' && sp.ready && sp.paused && /جاهز/.test(sp.note), 'hanging stream replaced by the built-in adhan before its time, silently (' + JSON.stringify(sp) + ')');
+    await page.waitForTimeout(5000);
+    late = await page.evaluate(function () { var l = Log.lines().filter(function (x) { return /\[ADHAN\] sound after /.test(x); }).pop() || ''; return +(/after (\d+) ms/.exec(l) || [0, 99999])[1]; });
+    check(await mode() === 'adhan' && late < 300, 'and it starts on its second (' + late + ' ms late)');
+    await page.evaluate(function () { Player.stop(false); });
+    await page.unroute('**/Islam_Sobhi.mp3');
+    await page.route('**/Islam_Sobhi.mp3', function (r) { r.fulfill({status: 404, body: ''}); });
+    await page.evaluate(function () { Player.announce(2, Date.now() + 3000, false); });
+    await page.waitForTimeout(1500);
+    check(await page.evaluate(function () { return Player.prep && Player.prep.src === 'audio/Makkah.mp3' && Player.prep.ready; }), 'missing file: built-in adhan ready at once');
+    await page.unroute('**/Islam_Sobhi.mp3');
+    await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); });
+
     // Quran through Web Audio: each ayah scheduled on the audio clock exactly where the previous one ends
     await page.evaluate(function () { Store.set('adhan_on', false); Store.set('q_wa', true); Player.stop(false); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(3000);

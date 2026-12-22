@@ -817,6 +817,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        if (adhanRunning) AdhanPrep.launcherPlaying = false;
         try {
             unregisterReceiver(netRx);
         } catch (Exception ignored) {
@@ -6054,13 +6055,17 @@ public class MainActivity extends Activity {
 
     /** 0 = play normally, 1 = vibrate only, 2 = stay silent. TVs always play. */
     private int soundMode() {
-        if (!prefs.getBoolean("respect_ringer", true) || isTvDevice(this)) return 0;
+        return soundMode(this);
+    }
+
+    static int soundMode(Context c) {
+        if (!WakeScheduler.prefs(c).getBoolean("respect_ringer", true) || isTvDevice(c)) return 0;
         try {
-            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(AUDIO_SERVICE);
             int rm = am.getRingerMode();
             boolean dnd = false;
             if (Build.VERSION.SDK_INT >= 23) {
-                android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
                 int f = nm.getCurrentInterruptionFilter();
                 dnd = f != android.app.NotificationManager.INTERRUPTION_FILTER_ALL
                         && f != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
@@ -8898,9 +8903,11 @@ public class MainActivity extends Activity {
         annReturn = null;
         hideAnnounce();
         adhanRunning = true;
+        AdhanPrep.launcherPlaying = true;
         adhanIdxCur = idx;
         adhanTestCur = test;
         adhanAtCur = System.currentTimeMillis();
+        final boolean sounding = playPrepared(idx, test);            // sound first, then the screen
         if (!test) HaHook.send(this, "adhan_start", idx, null);
         applyWeatherVis(true);
         adhanEndScheduled = false;
@@ -8922,46 +8929,41 @@ public class MainActivity extends Activity {
         if (sizeH > 0) applyStage(0, false);
         hideStripNow();
         pauseNativeVideo();
-        String pick = "";
-        if (idx >= 0 && idx <= 4) {
-            if (idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY)
-                pick = prefs.getString("adhan_fri_url", "");
-            if (pick.isEmpty()) pick = prefs.getString(adhanKey(idx), "");
-        }
+        handler.postDelayed(adhanGuard, 10 * 60_000L);
+        if (sounding) return;
+        String pick = AdhanPrep.ownSound(prefs, idx);
         final String chosen = !pick.isEmpty() ? pick : prefs.getString("adhan_url", "");
         String u = localSound(chosen);
         if (u == null && !pick.isEmpty()) u = localSound(prefs.getString("adhan_url", ""));   // per-prayer file missing
         if (u == null) {                                  // nothing on the device yet: built-in adhan, never the network
-            u = offlineAdhan(idx);
+            u = AdhanPrep.builtInAdhan(this, idx);
             AppLog.info("ADHAN", "chosen sound not on the device (" + chosen + ") -> built-in adhan");
         }
         playAdhanFrom(u, idx, true);
-        handler.postDelayed(adhanGuard, 10 * 60_000L);
     }
 
-    /** Built-in adhan inside the APK (works with no network and no download): fajr gets its own. */
-    /** Match record for each adhan: the second the sound started vs the mosque's time for that prayer. */
-    private void logAdhanMatch(int idx) {
-        int[] t = WakeScheduler.load(prefs);
-        if (t == null || idx < 0 || idx > 4) return;
-        Calendar c = Calendar.getInstance();
-        long now = c.getTimeInMillis();
-        c.set(Calendar.HOUR_OF_DAY, t[idx] / 60);
-        c.set(Calendar.MINUTE, t[idx] % 60);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        long d = now - c.getTimeInMillis();
-        String at = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date(now));
-        String msg = PRAYER_NAMES[idx] + " sound at " + at + ", mosque time " + hm(t[idx]) + " ("
-                + (d >= 0 ? "+" : "") + d + " ms)";
-        prefs.edit().putString("mq_last_adhan", at + "  " + PRAYER_NAMES[idx] + " " + hm(t[idx])
-                + "  (" + (d >= 0 ? "+" : "") + d + " ms)").apply();
-        if (Math.abs(d) <= 3000) AppLog.info("MATCH", "adhan " + msg);
-        else AppLog.error("MATCH", "adhan off by more than 3 s: " + msg, null);
-    }
-
-    private String offlineAdhan(int idx) {
-        return "android.resource://" + getPackageName() + "/" + (idx == 0 ? R.raw.adhan_offline_fajr : R.raw.adhan_offline);
+    /** Goes on with the sound {@link AdhanPrep} made ready (it may already be sounding). False: nothing was ready. */
+    private boolean playPrepared(int idx, boolean test) {
+        AdhanPrep p = AdhanPrep.take(idx, test);
+        if (p == null) return false;
+        adhanMp = p.player();
+        adhanPrepared = true;
+        try {
+            adhanMp.setOnPreparedListener(null);
+            listenAdhan(adhanMp, idx, true, "prepared");
+            if (p.startedAt() > 0) {
+                AppLog.info("ADHAN", "took over the sound, playing for " + (System.currentTimeMillis() - p.startedAt()) + " ms");
+            } else {
+                adhanMp.start();
+                AppLog.info("ADHAN", "prepared sound started");
+                if (!test) AdhanPrep.logMatch(this, idx, System.currentTimeMillis());
+            }
+            return true;
+        } catch (Exception e) {
+            AppLog.error("ADHAN", "prepared sound failed", e);
+            releaseAdhanMp();
+            return false;
+        }
     }
 
     private boolean adhanPrepared;
@@ -8971,7 +8973,7 @@ public class MainActivity extends Activity {
         if (!adhanRunning || adhanMp == null || adhanPrepared) return;
         AppLog.info("ADHAN", "sound did not start within 6 s -> built-in adhan");
         releaseAdhanMp();
-        playAdhanFrom(offlineAdhan(adhanIdxCur), adhanIdxCur, false);
+        playAdhanFrom(AdhanPrep.builtInAdhan(this, adhanIdxCur), adhanIdxCur, false);
     }
 
     /** Plays one source; if it fails or hangs (e.g. waiting for the network), falls back to the built-in adhan once. */
@@ -8990,29 +8992,33 @@ public class MainActivity extends Activity {
                 if (!adhanRunning || m != adhanMp) return;
                 AppLog.info("ADHAN", "playing, length " + m.getDuration() / 1000 + " s (" + (u.startsWith("http") ? "network" : "on device") + ")");
                 m.start();
-                logAdhanMatch(idx);
+                if (!adhanTestCur) AdhanPrep.logMatch(this, idx, System.currentTimeMillis());
             });
-            adhanMp.setOnCompletionListener(m -> afterAdhan());
-            adhanMp.setOnErrorListener((m, what, extra) -> {
-                AppLog.info("ADHAN", "audio error what=" + what + " extra=" + extra + " url=" + u);
-                handler.removeCallbacks(adhanStall);
-                if (canFallBack && adhanRunning) {
-                    releaseAdhanMp();
-                    playAdhanFrom(offlineAdhan(idx), idx, false);
-                } else {
-                    toast("تعذّر تشغيل صوت الأذان — جرّب صوتاً آخر");
-                    afterAdhan();
-                }
-                return true;
-            });
+            listenAdhan(adhanMp, idx, canFallBack, u);
             adhanMp.prepareAsync();
             if (canFallBack) handler.postDelayed(adhanStall, 6000L);
         } catch (Exception e) {
             AppLog.error("ADHAN", "play failed: " + u, e);
             releaseAdhanMp();
-            if (canFallBack) playAdhanFrom(offlineAdhan(idx), idx, false);
+            if (canFallBack) playAdhanFrom(AdhanPrep.builtInAdhan(this, idx), idx, false);
             else afterAdhan();
         }
+    }
+
+    private void listenAdhan(android.media.MediaPlayer mp, final int idx, final boolean canFallBack, final String u) {
+        mp.setOnCompletionListener(m -> afterAdhan());
+        mp.setOnErrorListener((m, what, extra) -> {
+            AppLog.info("ADHAN", "audio error what=" + what + " extra=" + extra + " url=" + u);
+            handler.removeCallbacks(adhanStall);
+            if (canFallBack && adhanRunning) {
+                releaseAdhanMp();
+                playAdhanFrom(AdhanPrep.builtInAdhan(this, idx), idx, false);
+            } else {
+                toast("تعذّر تشغيل صوت الأذان — جرّب صوتاً آخر");
+                afterAdhan();
+            }
+            return true;
+        });
     }
 
     private void setSource(android.media.MediaPlayer mp, String u) throws java.io.IOException {
@@ -9030,25 +9036,11 @@ public class MainActivity extends Activity {
     /** Local playable path/URI for a chosen sound, or null if it is not on the device (a download is started). */
     private String localSound(String u) {
         if (u == null || u.isEmpty()) return null;
-        if (u.startsWith("android.resource:") || u.startsWith("content:")) return u;
-        if (u.startsWith("/")) {
-            File f = new File(u);
-            if (f.exists() && f.length() > 1000) return u;
-            if (u.startsWith(libPrefix())) fetchLibIfMissing(f.getName());
-            return null;
-        }
-        if (u.startsWith("http")) {
-            File f = soundCacheFile(u);
-            if (f.exists() && f.length() > 1000) return f.getAbsolutePath();
-            cacheSound(u, f);
-            return null;
-        }
+        String here = AdhanPrep.onDevice(this, u);
+        if (here != null) return here;
+        if (u.startsWith(libPrefix())) fetchLibIfMissing(new File(u).getName());
+        else if (u.startsWith("http")) cacheSound(u, AdhanPrep.cacheFile(this, u));
         return null;
-    }
-
-    private File soundCacheFile(String url) {
-        String ext = url.toLowerCase(Locale.US).contains(".m4a") ? ".m4a" : ".mp3";
-        return new File(new File(getFilesDir(), "audio/cache"), Integer.toHexString(url.hashCode()) + "_" + url.length() + ext);
     }
 
     /** Copies every chosen adhan / du'a sound onto the device (library files and links), quietly in the background. */
@@ -9258,10 +9250,7 @@ public class MainActivity extends Activity {
 
     /** Adhan / du'a volume; the Fajr adhan can be quieter (share of the normal level). */
     private float adhanVolume() {
-        if (TvVolume.forAdhan(prefs, adhanIdxCur) > 0) return 1f;   // the TV's own number sets the loudness
-        float v = prefs.getInt("adhan_vol", 80) / 100f;
-        if (adhanIdxCur == 0) v *= Math.max(10, Math.min(100, prefs.getInt("adhan_vol_fajr", 60))) / 100f;
-        return v;
+        return AdhanPrep.volume(prefs, adhanIdxCur);
     }
 
     /** Back to whatever was on screen before (after the adhan, or after iqama + prayer). */
@@ -9320,6 +9309,7 @@ public class MainActivity extends Activity {
             duaView = null;
         }
         adhanRunning = false;
+        AdhanPrep.launcherPlaying = false;
         TvVolume.restore(this, "adhan end");
         if (!adhanTestCur) HaHook.send(this, "adhan_end", adhanIdxCur, null);
         handler.postDelayed(() -> applyWeatherVis(true), 300L);
@@ -9784,14 +9774,9 @@ public class MainActivity extends Activity {
         l.add("⏲  تجربة الأذان بعد دقيقتين (أطفئ الشاشة أو التلفزيون وانتظر)");
         a.add(() -> {
             try {
-                android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
-                Intent ti = new Intent(this, AdhanReceiver.class).putExtra("idx", 1).putExtra("test", true);
-                android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(this, 8, ti,
-                        android.app.PendingIntent.FLAG_UPDATE_CURRENT);
-                long at = System.currentTimeMillis() + 120_000L;
-                if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
-                else am.setExact(android.app.AlarmManager.RTC_WAKEUP, at, pi);
-                HaHook.armFor(this, 1, at + WakeScheduler.leadMs(prefs));   // Alexa / Home Assistant wake the TV first
+                long target = System.currentTimeMillis() + 120_000L;
+                AdhanPrep.setAlarms(this, 1, target, true);
+                HaHook.armFor(this, 1, target);   // Alexa / Home Assistant wake the TV first
                 toast("سيبدأ الأذان بعد دقيقتين — أطفئ الشاشة الآن وانتظر");
                 AppLog.info("ADHAN", "2-minute test armed");
             } catch (Exception e) {
@@ -9808,6 +9793,9 @@ public class MainActivity extends Activity {
         l.add("ℹ  الأذان القادم:  " + (!prefs.getBoolean("adhan_on", false) || nx == 0L || ni < 0 ? "—"
                 : PRAYER_NAMES[ni] + " " + new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
                 .format(new java.util.Date(nx))));
+        a.add(this::showAdhanSettings);
+        String rd = prefs.getString(AdhanPrep.STATUS_KEY, "");
+        l.add("⏰  التجهيز المسبق (قبل الأذان بدقيقة، بلا صوت):  " + (rd.isEmpty() ? "يُفحص قبل الأذان القادم" : rd));
         a.add(this::showAdhanSettings);
         menu("🕌 الأذان", l, a, this::backToGroup);
     }
@@ -9906,10 +9894,6 @@ public class MainActivity extends Activity {
         menu("🎙 صوت المؤذن", l, a, this::showAdhanSettings);
     }
 
-    private String adhanKey(int idx) {
-        return idx == 0 ? "adhan_fajr_url" : "adhan_p_" + idx;
-    }
-
     private String soundNameOf(String key) {
         String u = prefs.getString(key, "");
         if (u.isEmpty()) return "نفس أذان بقية الصلوات";
@@ -9925,8 +9909,8 @@ public class MainActivity extends Activity {
         final List<Runnable> a = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             final int idx = i;
-            l.add("🕌  " + PRAYER_NAMES[i] + ":  " + soundNameOf(adhanKey(i)));
-            a.add(() -> showPrayerSound(adhanKey(idx), "أذان " + PRAYER_NAMES[idx]));
+            l.add("🕌  " + PRAYER_NAMES[i] + ":  " + soundNameOf(AdhanPrep.soundKey(i)));
+            a.add(() -> showPrayerSound(AdhanPrep.soundKey(idx), "أذان " + PRAYER_NAMES[idx]));
         }
         l.add("🕌  أذان الجمعة (بدل أذان الظهر يوم الجمعة):  " + soundNameOf("adhan_fri_url"));
         a.add(() -> showPrayerSound("adhan_fri_url", "أذان الجمعة"));
