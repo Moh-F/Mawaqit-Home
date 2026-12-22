@@ -576,6 +576,7 @@ public class MainActivity extends Activity {
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         TimeCfg.apply(this);
         resolveUrl(getIntent());
+        if (savedInstanceState == null && openedByHand(getIntent())) clearExit();
         loadLists();
         rows = Math.max(1, Math.min(3, prefs.getInt("rows", 1)));
         railRight = prefs.getInt("rail_side", 0) == 1;
@@ -733,6 +734,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (openedByHand(intent)) clearExit();
         String old = url;
         resolveUrl(intent);
         if (!url.equals(old)) webView.loadUrl(url);
@@ -847,7 +849,66 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Home screen: Back does nothing.
+        // Home screen: Back alone does nothing, twice asks about leaving the app.
+        if (adhanRunning || quranRunning || iqView != null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (backAt > 0 && now - backAt < 3000L) {
+            backAt = 0L;
+            showExit(null);
+        } else {
+            backAt = now;
+            toast("للخروج من التطبيق اضغط رجوع مرة أخرى");
+        }
+    }
+
+    private long backAt;
+
+    private void showExit(final Runnable back) {
+        List<String> l = new ArrayList<>();
+        List<Runnable> a = new ArrayList<>();
+        l.add("⏻  خروج إلى واجهة الجهاز (الأذان يبقى يعمل)");
+        a.add(this::exitApp);
+        l.add("↩  إلغاء");
+        a.add(() -> {
+            if (back != null) back.run();
+        });
+        menu("⏻ الخروج من التطبيق", l, a, back);
+    }
+
+    /**
+     * Leaves for the device's own home screen and stays away ("home_exit" also stops HomeWatch) until the person opens
+     * the app again or the device restarts. The process and the alarms stay, so the adhan still comes on time.
+     */
+    private void exitApp() {
+        AppLog.info("APP", "exit requested");
+        prefs.edit().putBoolean("home_exit", true).apply();
+        guardUntil = 0L;                                    // the after-boot guard must not bring us back
+        if (!startSystemHome()) moveTaskToBack(true);
+    }
+
+    /** The person is using the app again: Home and the after-adhan return work as usual. */
+    private void clearExit() {
+        if (prefs.getBoolean("home_exit", false)) prefs.edit().remove("home_exit").apply();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getAction() == MotionEvent.ACTION_DOWN && !adhanRunning && !quranRunning && iqView == null) clearExit();
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** Opened by hand (app icon or Home button), not by an alarm. */
+    private static boolean openedByHand(Intent in) {
+        return in != null && in.getCategories() != null && (in.getCategories().contains(Intent.CATEGORY_LAUNCHER)
+                || in.getCategories().contains(Intent.CATEGORY_LEANBACK_LAUNCHER)
+                || in.getCategories().contains(Intent.CATEGORY_HOME));
+    }
+
+    /** Behind the previous app; after an exit, when we are the default Home, to the device's own home screen. */
+    private void goBehind() {
+        if (prefs.getBoolean("home_exit", false) && isDefaultHome()
+                && !(HomeWatch.connected && HomeWatch.previousIsRealApp()) && startSystemHome()) return;
+        moveTaskToBack(true);
     }
 
     private static final String JS_STATE = "(function(){function vis(e){if(!e)return false;var r=e.getBoundingClientRect();"
@@ -4674,6 +4735,8 @@ public class MainActivity extends Activity {
         l.add("🛠  الصيانة والتحديثات:  " + (pendingInfo != null ? "⬆ تحديث متاح  •  " : "")
                 + "الحالة، السجل، الإصدار " + Updater.currentName(this));
         a.add(this::showGroupMaint);
+        l.add("⏻  الخروج من التطبيق");
+        a.add(() -> showExit(this::showLauncherSettings));
         menu("إعدادات Mawaqit Home", l, a, null);
     }
 
@@ -4783,19 +4846,25 @@ public class MainActivity extends Activity {
 
     private void openSystemHome() {
         HomeWatch.suspend(this, 3 * 60_000L);
+        toast(startSystemHome() ? "واجهة الجهاز الأصلية — يعود Mawaqit Home تلقائياً بعد 3 دقائق"
+                : "لم أجد واجهة الجهاز الأصلية");
+    }
+
+    /** Opens the device's own home screen; false when there is none. */
+    private boolean startSystemHome() {
         try {
             Intent h = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
             for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(h, 0)) {
                 String p = r.activityInfo.packageName;
-                if (p.equals(getPackageName()) || p.equals("com.android.settings")) continue;
+                if (p.equals(getPackageName()) || p.contains("settings") || p.contains("setupwizard")
+                        || p.contains("setupwraith") || p.contains("provision")) continue;
                 startActivity(new Intent(h).setClassName(p, r.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                toast("واجهة الجهاز الأصلية — يعود Mawaqit Home تلقائياً بعد 3 دقائق");
-                return;
+                return true;
             }
         } catch (Exception e) {
             AppLog.error("HOME", "open system home failed", e);
         }
-        toast("لم أجد واجهة الجهاز الأصلية");
+        return false;
     }
 
     private void openHomeChooser() {
@@ -8739,6 +8808,7 @@ public class MainActivity extends Activity {
         if (in == null) return;
         if (in.getBooleanExtra("boot_guard", false)) {
             in.removeExtra("boot_guard");
+            clearExit();
             AppLog.info("GUARD", "boot start received, watching the front for 3 minutes");
             guardUntil = System.currentTimeMillis() + 3 * 60_000L;
             guardTries = 0;
@@ -9275,7 +9345,7 @@ public class MainActivity extends Activity {
         if (!wanted) return false;
         long paused = prefs.getLong("media_paused_at", 0L);
         boolean wasPlaying = paused > 0 && System.currentTimeMillis() - paused < 25 * 60_000L;
-        boolean ok = wasPlaying || (prefs.getBoolean("ret_any_app", false) && HomeWatch.previousIsRealApp());
+        boolean ok = wasPlaying || prefs.getBoolean("home_exit", false) || (prefs.getBoolean("ret_any_app", false) && HomeWatch.previousIsRealApp());
         AppLog.info("RETURN", "was playing: " + wasPlaying + ", previous: " + HomeWatch.lastForeign + " -> "
                 + (ok ? "back to it" : "launcher main page"));
         return ok;
@@ -9297,12 +9367,12 @@ public class MainActivity extends Activity {
     /** Back to the previous app, after the "returning…" notice had a moment on screen (unless something new started). */
     private void moveBackSoon(long wait) {
         if (wait <= 0) {
-            moveTaskToBack(true);
+            goBehind();
             return;
         }
         handler.postDelayed(() -> {
             if (destroyed || adhanRunning || quranRunning || iqView != null) return;
-            moveTaskToBack(true);
+            goBehind();
         }, wait);
     }
 
@@ -12354,6 +12424,7 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         lastInput = SystemClock.elapsedRealtime();
+        if (e.getAction() == KeyEvent.ACTION_DOWN && !adhanRunning && !quranRunning && iqView == null) clearExit();
         int k = e.getKeyCode();
         if (nightView != null && nightView.getAlpha() > 0.02f && !quranRunning && !adhanRunning) {
             nightLiftUntil = SystemClock.elapsedRealtime() + Math.max(1, prefs.getInt("nd_lift", 2)) * 60_000L;

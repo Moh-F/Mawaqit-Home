@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.10.3';
+    var VERSION = '1.13.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -613,8 +613,8 @@
             case K.BACK:
             case K.ESC:
                 if (Store.get('back_stay')) {                                 // the app stays on screen (and the TV's "last app")
-                    if (now - st.backAt > 60000) UI.bubble('زر الرجوع لا يغلق التطبيق — للخروج استعمل زر Home، والخيار في الإعدادات ← التلفاز والريموت', 5000);
-                    st.backAt = now;
+                    if (now - st.backAt < 5000) { st.backAt = 0; UI.hideBubble(); showExit(Menu.close); }
+                    else { st.backAt = now; UI.bubble('للخروج من التطبيق اضغط رجوع مرة أخرى', 5000); }
                     break;
                 }
                 if (now - st.backAt < 2500) { st.backAt = 0; UI.hideBubble(); TV.hide(); }
@@ -711,8 +711,22 @@
             go('status', 'أوقات اليوم والتنبيهات', st.source, showStatus),
             go('backup', 'نسخ احتياطي واستعادة', 'نسخة تلقائية كل يوم', showBackup),
             go('log', 'سجل الأحداث', 'للتشخيص عند وجود مشكلة', function () { Menu.info('سجل الأحداث', Log.lines().slice(-80).reverse().join('\n') || '—', back, true); }),
-            go('about', 'حول التطبيق', 'الإصدار ' + VERSION, showAbout)
+            go('about', 'حول التطبيق', 'الإصدار ' + VERSION, showAbout),
+            sec(''),
+            go('close', 'الخروج من التطبيق', 'إخفاء التطبيق أو إغلاقه', function () { showExit(showSettings); })
         ], Menu.close, null, 'OK: فتح   •   رجوع أو الأحمر: إغلاق');
+    }
+
+    /** Leave the app: hide it (keeps running, so the adhan sounds on time) or close it completely. */
+    function showExit(back) {
+        var opens = Store.get('adhan_autoopen');
+        Menu.open('الخروج من التطبيق', [
+            {label: 'إخفاء التطبيق', sub: 'يبقى يعمل في الخلفية للأذان والقراءات المجدولة', act: function () { Menu.close(); TV.hide(); }},
+            {label: 'إغلاق التطبيق نهائياً', danger: true,
+                sub: opens ? 'يفتحه التلفاز من جديد وقت الأذان' : 'لا أذان حتى تفتحه بنفسك (الفتح التلقائي متوقف)',
+                act: function () { scheduleAlarms(); Menu.close(); TV.exit(); }},
+            {label: 'إلغاء', act: back}
+        ], back, 0, 'OK: اختيار   •   رجوع: إلغاء');
     }
 
     /** TV: Back behaviour, speaker volume and a minimum volume for the adhan. */

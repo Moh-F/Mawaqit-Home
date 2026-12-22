@@ -1,5 +1,9 @@
 # Mawaqit Home for Samsung TV
 
+## 1.13.0
+- Leave the app: Settings → "الخروج من التطبيق" (last row), or Back twice on the main screen. Choose between hiding the app (it keeps running for the adhan) and closing it completely (the TV opens it again at the adhan when auto-open is on).
+- الخروج من التطبيق: آخر سطر في الإعدادات، أو زر الرجوع مرتين في الشاشة الرئيسية. اختر إخفاء التطبيق (يبقى يعمل للأذان) أو إغلاقه نهائياً (يفتحه التلفاز وقت الأذان إذا كان الفتح التلقائي مفعّلاً).
+
 ## 1.10.3
 - Fix: the About screen now displays the same version as the Samsung TV package (`1.10.3`).
 - إصلاح: شاشة «حول التطبيق» تعرض الآن رقم الإصدار نفسه الموجود في حزمة تلفاز Samsung (`1.10.3`).

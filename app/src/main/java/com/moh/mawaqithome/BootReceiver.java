@@ -19,6 +19,7 @@ public class BootReceiver extends BroadcastReceiver {
         if (WakeScheduler.prefs(ctx).getBoolean("home_watch", true)) HomeWatch.enableSelf(ctx);
         KeepAlive.sync(ctx);
         boolean replaced = Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
+        if (!replaced) WakeScheduler.prefs(ctx).edit().remove("home_exit").apply();    // "exit" lasts until a reboot
         if (!replaced && !WakeScheduler.prefs(ctx).getBoolean("boot", true)) return;
         try {
             Intent i = new Intent(ctx, MainActivity.class);

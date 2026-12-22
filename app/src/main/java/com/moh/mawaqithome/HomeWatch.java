@@ -141,7 +141,7 @@ public class HomeWatch extends AccessibilityService {
 
     private void bringBack(String why) {
         SharedPreferences p = WakeScheduler.prefs(this);
-        if (!p.getBoolean("home_watch", true)) return;
+        if (!p.getBoolean("home_watch", true) || p.getBoolean("home_exit", false)) return;   // left on purpose
         long now = System.currentTimeMillis();
         if (now < p.getLong("home_suspend_until", 0L)) return;
         if (now - lastLaunch < 1200L) return;
@@ -186,6 +186,7 @@ public class HomeWatch extends AccessibilityService {
         if (e.getKeyCode() != android.view.KeyEvent.KEYCODE_HOME) return false;
         SharedPreferences p = WakeScheduler.prefs(this);
         if (!p.getBoolean("home_watch", true) || !p.getBoolean("home_key", true)) return false;
+        if (p.getBoolean("home_exit", false)) return false;
         if (System.currentTimeMillis() < p.getLong("home_suspend_until", 0L)) return false;
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() == 0) {

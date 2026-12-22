@@ -162,6 +162,17 @@ server.listen(0, async function () {
     await key(403);
     await key(10009);
     check(await page.evaluate(function () { return !!document.getElementById('bubble') && !document.getElementById('bubble').classList.contains('hidden'); }), 'Back keeps the app open and explains why');
+    // leaving: Back twice, or the last settings row -> hide / close / cancel
+    await page.evaluate(function () { window._left = []; window._tv = {hide: TV.hide, exit: TV.exit}; TV.hide = function () { _left.push('hide'); }; TV.exit = function () { _left.push('exit'); }; });
+    await key(10009);
+    check((await selText()) === 'إخفاء التطبيق', 'Back twice asks how to leave, hide selected');
+    await shot('04h-exit');
+    await key(10009);
+    check(await page.evaluate(function () { return !Menu.isOpen() && !_left.length; }), 'Back in the exit question cancels');
+    await key(403); await goRow('الخروج من التطبيق'); await key(13); await key(13);
+    await key(403); await goRow('الخروج من التطبيق'); await key(13); await goRow('إغلاق التطبيق نهائياً'); await key(13);
+    var left = await page.evaluate(function () { TV.hide = _tv.hide; TV.exit = _tv.exit; return _left.join() + '|' + Menu.isOpen(); });
+    check(left === 'hide,exit|false', 'exit question hides, then closes the app (' + left + ')');
 
     // built-in board
     await page.evaluate(function () { Store.set('bg_mode', 'own'); });
