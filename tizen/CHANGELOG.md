@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.14.0
+- Updates without a computer. The TV looks for a new version on GitHub every 30 minutes, downloads it silently and starts it when nobody uses the app and no adhan or reading is near. Or at once with one press: Settings → "تحديث التطبيق" → "تحديث الآن", or the update tile at the top of the strip. Settings and saved prayer times stay.
+- A half download is never used, and a version that does not run is replaced by the installed one automatically. Starting never needs the internet.
+- This version must be installed from the computer once more; later versions arrive by themselves (except rare ones that change the icon, permissions, fonts or built-in sounds; the TV then says so).
+- التحديث صار بلا كومبيوتر: التلفاز يبحث عن نسخة جديدة على GitHub كل نصف ساعة، ينزّلها بصمت، ويبدأها حين لا يستخدم أحد التطبيق ولا يقترب أذان أو قراءة. أو فوراً بضغطة: الإعدادات ← «تحديث التطبيق» ← «تحديث الآن»، أو من أول مربع في الشريط. الإعدادات والأوقات المحفوظة تبقى.
+- التحميل الناقص لا يُستخدم أبداً، والنسخة التي لا تعمل يرجع التطبيق عنها وحده للنسخة المثبّتة.
+- هذه النسخة تحتاج تثبيتاً أخيراً من الكومبيوتر، وما بعدها يصل وحده (إلا نادراً عند تغيير الأيقونة أو الصلاحيات أو الخطوط أو الأصوات المدمجة، والتلفاز يخبرك).
+
 ## 1.13.0
 - Fix: the city on the weather card lost its German letters ("Saarbrucken"). The IP location service returns plain ASCII names; the app now asks the Open-Meteo geocoder once for the real spelling ("Saarbrücken"), also for a name already saved on the TV.
 - The weather card always shows the time of its last update ("آخر تحديث: 14:30"), orange when it is older than 30 minutes. Setting `w_age` (on by default, synced with Android).

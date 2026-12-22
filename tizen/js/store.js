@@ -65,6 +65,7 @@
         watchdog: true,
         fav_apps: [],
         sounds_click: false,
+        ota_auto: true,             // download and start new versions silently (js/ota.js); off: only "تحديث الآن"
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,
         q_bg: 88,                   // how dark the Quran / adhkar screen is over the home screen behind it (%)

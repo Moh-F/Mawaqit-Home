@@ -29,7 +29,7 @@
         w_city: 1,           // Android: boolean; TV: city name
         cd_events: 1,        // Android stores a JSON string in another shape
         quran_items: 1,      // idem
-        ui_size: 1, reload_h: 1, fav_apps: 1, sounds_click: 1, back_stay: 1,
+        ui_size: 1, reload_h: 1, fav_apps: 1, sounds_click: 1, back_stay: 1, ota_auto: 1,
         adhan_tv_vol: 1, adhan_tv_vol_fajr: 1, ann_snd: 1,    // TV volume levels: this TV's own scale (Android uses adhan_vol %)
         azk_after_on: 1, azk_after_mask: 1, pre_shape: 1, pre_size: 1, q_bg: 1,
         adhan_autoopen: 1, autoopen_secs: 1, q_open_secs: 1, alarm_test_at: 1, watchdog: 1, q_now_s: 1, q_join: 1, q_wa: 1,
