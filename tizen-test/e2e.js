@@ -20,7 +20,8 @@ var calendar = [], tmr = new Date(d.getTime() + 86400000);
 for (var mi = 0; mi < 12; mi++) calendar.push({});
 calendar[d.getMonth()][String(d.getDate())] = [hm(times[0]), hm(times[0] + 90)].concat(times.slice(1).map(hm));
 calendar[tmr.getMonth()][String(tmr.getDate())] = [hm(times[0]), hm(times[0] + 90)].concat(times.slice(1).map(hm));
-var conf = {name: 'مسجد التجربة', times: times.map(function (m) { return hm(m - 30); }), shuruq: '07:45', jumua: '13:30', latitude: '49.24', longitude: '6.99',
+// no latitude / longitude, like the mosque pages now: the place comes from the IP service
+var conf = {name: 'مسجد التجربة', times: times.map(function (m) { return hm(m - 30); }), shuruq: '07:45', jumua: '13:30',
     hijriAdjustment: 0, iqamaCalendar: [], calendar: calendar};
 var mosque = '<!doctype html><html><body style="margin:0;background:#0b3d2e;color:#fff;font:60px sans-serif;display:flex;align-items:center;'
     + 'justify-content:center;height:100vh">صفحة Mawaqit (وهمية للاختبار)<script>var confData = ' + JSON.stringify(conf) + ';</script></body></html>';
@@ -52,8 +53,9 @@ server.listen(0, async function () {
         var u = route.request().url();
         if (u.indexOf(base) === 0) return route.continue();
         if (/mawaqit\.net/.test(u)) return route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: mosque});
+        if (/geocoding-api\.open-meteo/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({results: [{name: 'Saarbrücken', latitude: 49.2326, longitude: 7.0098}]})});
         if (/open-meteo/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(weather)});
-        if (/ipwho/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({success: true, latitude: 49.2, longitude: 7, city: 'Saarbrücken'})});
+        if (/ipwho/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({success: true, latitude: 49.2, longitude: 7, city: 'Saarbrucken'})});
         if (/alquran\.cloud/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(ayahs)});
         if (/commons\.wikimedia\.org/.test(u)) return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({query: {pages: {1: {imageinfo: [
             {thumburl: 'https://upload.wikimedia.org/test/photo.jpg', width: 1920, height: 1080, extmetadata: {Artist: {value: 'Tester'}, LicenseShortName: {value: 'CC BY-SA 4.0'}}}]}}}})});
@@ -80,6 +82,17 @@ server.listen(0, async function () {
     var ts = await page.evaluate(function () { var e = document.getElementById('tstat'); return e.className + '|' + e.textContent; });
     check(/^ts-online\|● أونلاين$/.test(ts), 'green "● أونلاين" status (' + ts + ')');
     check(await page.evaluate(function () { return !document.getElementById('weather').classList.contains('off'); }), 'weather card shown');
+    // the IP service gives "Saarbrucken" (ASCII): the card must show the real spelling, and when it was updated
+    var wc = await page.evaluate(function () {
+        var q = function (e) { return document.querySelector('#weather ' + e).textContent; };
+        return {city: q('.w-city'), age: q('.w-age')};
+    });
+    check(wc.city === 'Saarbrücken', 'weather card: city with its umlaut (' + wc.city + ')');
+    check(/^آخر تحديث: \d\d:\d\d$/.test(wc.age), 'weather card: time of the last update (' + wc.age + ')');
+    check(await page.evaluate(function () {
+        var w = document.getElementById('weather'), a = w.getBoundingClientRect(), j = document.querySelector('#board .b-jm').getBoundingClientRect();
+        return j.width > 0 && a.right <= j.left && w.scrollWidth <= w.clientWidth;
+    }), 'weather card beside the Jumuah card, nothing cut or covered');
     await shot('01-main');
     check(await page.evaluate(function () {
         var w = document.getElementById('bNW'), v = document.getElementById('bNT');

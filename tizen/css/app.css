@@ -107,7 +107,9 @@ body[data-sky="night"] #stars { opacity: 1; } body[data-sky="dawn"] #stars { opa
 
 /* board mode: only the weather card stays on top of the board, as a glass card */
 body.own #clock, body.own #cd, body.own #moon { display: none; }
-body.own #weather { background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .14); top: 40px; left: 54px; right: auto; bottom: auto; -webkit-transform: none; transform: none; }
+body.own #weather { background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .14); top: 40px; left: 36px; right: auto; bottom: auto; -webkit-transform: none; transform: none;
+    width: 330px; min-width: 0; box-sizing: border-box; padding: 16px 10px; }    /* narrow: the Jumuah card beside the clock starts at about 385 px */
+body.own #weather .w-day { margin: 0 6px; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- widgets */
 #widgets { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 10; pointer-events: none;
@@ -149,11 +151,13 @@ body.devname .w-tc { top: 70px; }
 #weather .w-now > * { margin: 0 7px; }
 #weather .w-now .tmp { font-size: 66px; font-weight: 700; }
 #weather .w-sub { font-size: 22px; opacity: .85; text-align: center; }
+#weather .w-sub span { display: inline-block; white-space: nowrap; margin: 0 5px; }
 #weather .w-days { display: flex; justify-content: center; margin-top: 10px; }
 #weather .w-day { margin: 0 10px; }
 #weather .w-day { text-align: center; font-size: 22px; }
 #weather .w-day .mx { font-size: 26px; font-weight: 700; direction: ltr; }
-#weather .w-age { font-size: 16px; opacity: .55; text-align: center; margin-top: 4px; }
+#weather .w-age { font-size: 20px; opacity: .75; text-align: center; margin-top: 8px; }
+#weather .w-age.old { color: #FFB74D; opacity: 1; }
 .wi { width: 64px; height: 64px; display: inline-block; vertical-align: middle; }
 .wi.s { width: 40px; height: 40px; }
 

@@ -40,7 +40,7 @@
         pre_on: true, pre_min: 10, pre_secs: true, pre_mask: 31,
         pre_shape: 'circle',        // circle (like the Android badge) | pill
         pre_size: 100,
-        w_on: true, w_city: '', w_lat: null, w_lon: null,
+        w_on: true, w_age: true, w_city: '', w_lat: null, w_lon: null,
         clock_on: true,
         times_badge: true,          // "● أونلاين" when the mosque page was read (same key as Android)
         dev_name: true,             // small "current device" label at the top centre (same key as Android)

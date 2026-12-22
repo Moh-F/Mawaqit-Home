@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.13.0
+- Fix: the city on the weather card lost its German letters ("Saarbrucken"). The IP location service returns plain ASCII names; the app now asks the Open-Meteo geocoder once for the real spelling ("Saarbrücken"), also for a name already saved on the TV.
+- The weather card always shows the time of its last update ("آخر تحديث: 14:30"), orange when it is older than 30 minutes. Setting `w_age` (on by default, synced with Android).
+- Fix: the weather card no longer covers the Jumuah card beside the clock (it is narrower now).
+- إصلاح: اسم المدينة في بطاقة الطقس كان بلا الأحرف الألمانية (Ä Ö Ü ß). الآن يظهر «Saarbrücken» كما يُكتب.
+- بطاقة الطقس تعرض دائماً وقت آخر تحديث، وبالبرتقالي إذا مضى عليه أكثر من 30 دقيقة. يمكن إخفاؤه من «الطقس والموقع».
+- إصلاح: بطاقة الطقس لم تعد تغطي بطاقة الجمعة بجانب الساعة (صارت أضيق).
+
 ## 1.12.0
 - The adhan gets ready like an alarm clock: 20 s before, silently, the player loads the sound and confirms that it is ready. If it is not ready 6 s before the adhan, the built-in adhan takes its place in time (before, that was noticed only 6 s after the prayer time).
 - Fix: sounds inside the app were loaded ahead but loaded again on the second of the adhan; now the prepared player just starts.

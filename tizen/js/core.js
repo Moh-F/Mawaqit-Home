@@ -397,6 +397,28 @@
         return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(+d); });
     }
 
+    /** Lower case without marks, for comparing place names; "de" also writes ä ö ü as ae oe ue. */
+    function foldName(s, de) {
+        s = String(s || '').toLowerCase().replace(/ß/g, 'ss');
+        if (de) s = s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue');
+        return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
+    }
+
+    /**
+     * IP services return ASCII names ("Saarbrucken"); picks the real spelling ("Saarbrücken") from geocoder results:
+     * the nearest result within about 50 km, the same name first. Nothing near: the name stays as it is.
+     */
+    function cityName(name, lat, lon, results) {
+        var best = null, bestD = 1e9, n = foldName(name);
+        (results || []).forEach(function (r) {
+            var d = Math.abs(r.latitude - lat) + Math.abs(r.longitude - lon);
+            if (!r.name || !(d < 0.5) || (r.feature_code && !/^PPL/.test(r.feature_code))) return;      // towns only, no airports
+            if (foldName(r.name) !== n && foldName(r.name, true) !== n) d += 1;
+            if (d < bestD) { bestD = d; best = r.name; }
+        });
+        return best || name;
+    }
+
     function weatherKind(code, day) {
         if (code === 0 || code === 1) return day === false ? 'moon' : 'sun';
         if (code === 2) return day === false ? 'cloud' : 'partly';
@@ -560,7 +582,7 @@
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
         mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, openLead: openLead, secsLabel: secsLabel, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,
-        weatherKind: weatherKind, letters: letters, bare: bare, dropBasmala: dropBasmala, readEst: readEst, hms: hms, textSecs: textSecs, dhikrSecs: dhikrSecs, prayerEnd: prayerEnd
+        weatherKind: weatherKind, cityName: cityName, letters: letters, bare: bare, dropBasmala: dropBasmala, readEst: readEst, hms: hms, textSecs: textSecs, dhikrSecs: dhikrSecs, prayerEnd: prayerEnd
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.MHCore = api;
