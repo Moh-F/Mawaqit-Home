@@ -204,6 +204,18 @@ t('wordAt and digits', function () {
     assert.strictEqual(C.weatherKind(63, true), 'rain');
 });
 
+t('city name from the IP service gets its real spelling back', function () {
+    var r = [{name: 'Saarbrücken', latitude: 49.2326, longitude: 7.0098}, {name: 'Saarbrücken-Schafbrücke', latitude: 49.24, longitude: 7.0}];
+    assert.strictEqual(C.cityName('Saarbrucken', 49.24, 7.0, r), 'Saarbrücken');
+    assert.strictEqual(C.cityName('Koeln', 50.94, 6.96, [{name: 'Köln', latitude: 50.93, longitude: 6.95}]), 'Köln');
+    assert.strictEqual(C.cityName('Munich', 48.14, 11.58, [{name: 'München', latitude: 48.137, longitude: 11.575}]), 'München');
+    assert.strictEqual(C.cityName('Giessen', 50.58, 8.68, [{name: 'Gießen', latitude: 50.587, longitude: 8.678}]), 'Gießen');
+    assert.strictEqual(C.cityName('Saarbrucken', 52.5, 13.4, r), 'Saarbrucken');       // same name, far away
+    assert.strictEqual(C.cityName('Cologne', 50.94, 6.96, [{name: 'Konrad-Adenauer-Flughafen', latitude: 50.94, longitude: 6.96, feature_code: 'AIRP'},
+        {name: 'Köln', latitude: 50.933, longitude: 6.95, feature_code: 'PPLA2'}]), 'Köln');
+    assert.strictEqual(C.cityName('Berlin', 52.5, 13.4, undefined), 'Berlin');
+});
+
 t('sky phase and prayer span', function () {
     var times = [300, 720, 900, 1020, 1140];
     assert.strictEqual(C.skyPhase(times, 420, 200), 'night');
