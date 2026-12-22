@@ -10,7 +10,7 @@
     function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 
     function stopAudio(a) {
-        try { a.onended = a.onerror = a.ontimeupdate = a.onplaying = null; a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { /* ignore */ }
+        try { a.onended = a.onerror = a.ontimeupdate = a.onplaying = a.oncanplay = null; a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { /* ignore */ }
     }
 
     /** Library name / bundled file / full URL -> playable URL */
@@ -282,6 +282,12 @@
             Snd.get(soundUrl(Store.get('adhan_dua_url')), null, true);
         },
 
+        /** "The last self-check said…" for the status page (kept on this TV only). */
+        readyNote: function (idx, at, test, s) {
+            var d = new Date(at);
+            Store.cachePut('ready', (test ? '(تجربة) ' : '') + UI.prayerName(idx, at) + ' ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()) + '  ' + s);
+        },
+
         DUAL: false,        // preload the next ayah in the second <audio> (only where the player allows two at once)
         prep: null,         // {idx, src}: the adhan file already loaded into aMain, waiting for its second
 
@@ -311,14 +317,35 @@
             };
             Log.info('ADHAN', 'prepare ' + idx + ' in ' + (at - Date.now()) + ' ms');
             var name = P.adhanName(idx, at), u = soundUrl(name), local = offlineSound(name, idx, false);
+            // silent get-ready: the player loads the sound and answers "ready"; what is not ready 6 s before the adhan is
+            // replaced by the built-in sound while there is still time
             var load = function (src) {
                 if (P.mode !== 'ann' || !src) return;
                 stopAudio(aMain);
+                var p = P.prep = {idx: idx, src: src, ready: false};
                 aMain.preload = 'auto';
+                aMain.oncanplay = function () {
+                    if (P.prep !== p || p.ready) return;
+                    p.ready = true;
+                    var left = Math.max(0, at - Date.now());
+                    Log.info('ADHAN', 'ready ' + left + ' ms before the adhan' + (src === local ? ' (built-in)' : ''));
+                    P.readyNote(idx, at, test, '✓ جاهز قبل الأذان بـ ' + Math.round(left / 1000) + ' ث' + (src === local ? ' (الأذان المدمج)' : ''));
+                };
+                aMain.onerror = function () { if (P.prep === p) spare('player error'); };
                 aMain.src = src;
                 try { aMain.load(); } catch (e) { /* ignore */ }
-                P.prep = {idx: idx, src: src};
             };
+            var spare = function (why) {
+                if (P.mode !== 'ann') return;
+                if (P.prep && P.prep.src === local) {
+                    Log.info('ADHAN', 'built-in sound not ready: ' + why);
+                    P.readyNote(idx, at, test, '✗ لم يجهز الصوت');
+                    return;
+                }
+                Log.info('ADHAN', 'chosen sound not ready (' + why + ') -> built-in ' + local);
+                load(local);
+            };
+            if (at - Date.now() > 8000) later(function () { if (!P.prep || !P.prep.ready) spare('not ready 6 s before the adhan'); }, at - 6000 - Date.now());
             if (Snd.local(u) || !isOnline()) load(Snd.local(u) ? u : local);
             else Snd.get(u, function (b) { load(b || (isOnline() ? '' : local)); }, true);
             if (lead > 0) later(banner, Math.max(0, at - lead - Date.now()));
@@ -368,6 +395,8 @@
                 aMain.onplaying = function () {
                     started = true;
                     var d = new Date(P.at);      // match record: the sound vs the mosque's time for this prayer
+                    if (!P.test) Store.cachePut('adhanAt', UI.prayerName(idx, P.at) + ' ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes())
+                        + '  (بعد ' + ((Date.now() - P.at) / 1000).toFixed(2) + ' ث)');
                     Log.info('ADHAN', 'sound after ' + (Date.now() - P.at) + ' ms of the mosque time ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()));
                 };
                 aMain.ontimeupdate = function () { if (bar) bar(aMain.currentTime, aMain.duration); };
@@ -387,7 +416,8 @@
                 }, 6000);
             };
             // sound first, then the screen: nothing heavy may run between the second of the adhan and play()
-            if (prep && aMain.src === prep.src) play(prep.src, prep.src !== local, true);
+            // (the attribute, not .src: that one is always absolute and never equals a file inside the .wgt)
+            if (prep && aMain.getAttribute('src') === prep.src) play(prep.src, prep.src !== local, true);
             else play(u, u !== local);
             later(function () { if (P.mode === 'adhan') P.afterAdhan(); }, 10 * 60000);   // guard
             App.wake(true);

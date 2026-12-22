@@ -168,19 +168,20 @@ public final class WakeScheduler {
         return Math.max(pause, ann) * 1000L;
     }
 
-    /** One exact alarm at the next selected prayer minute (adhan). Re-armed after each firing. */
+    /** The adhan whose alarm already fired: re-arming in its last seconds must not set it again (nor drop it before). */
+    static final String FIRED_KEY = "next_adhan_fired";
+
+    /** The alarms of the next selected prayer (get ready + adhan). Re-armed after each firing. */
     public static void scheduleAdhan(Context ctx) {
         try {
             SharedPreferences p = prefs(ctx);
-            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-            Intent i = new Intent(ctx, AdhanReceiver.class);
             if (!p.getBoolean("adhan_on", false)) {
-                am.cancel(PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT));
+                AdhanPrep.cancelAlarms(ctx);
                 return;
             }
             int mask = p.getInt("adhan_mask", 31);
             long now = System.currentTimeMillis();
-            long lead = leadMs(p);   // media pause + announcement before the adhan
+            long fired = p.getLong(FIRED_KEY, 0L);
             long best = Long.MAX_VALUE;
             int bi = -1;
             // Match the eight-day search used by the wake scheduler and Tizen prayer alarms.
@@ -196,24 +197,18 @@ public final class WakeScheduler {
                 for (int k = 0; k < 5; k++) {
                     if ((mask & (1 << k)) == 0) continue;
                     long at = c.getTimeInMillis() + (long) t[k] * 60_000L;
-                    if (at - lead > now + 1000L && at < best) {
+                    if (at > now + 1000L && at != fired && at < best) {
                         best = at;
                         bi = k;
                     }
                 }
             }
             if (bi < 0) {
-                PendingIntent stale = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);
-                am.cancel(stale);
-                stale.cancel();
+                AdhanPrep.cancelAlarms(ctx);
                 p.edit().remove("next_adhan").remove("next_adhan_idx").apply();
                 return;
             }
-            i.putExtra("idx", bi);
-            i.putExtra("target", best);
-            PendingIntent pi = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT);
-            if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best - lead, pi);
-            else am.setExact(AlarmManager.RTC_WAKEUP, best - lead, pi);
+            AdhanPrep.setAlarms(ctx, bi, best, false);
             p.edit().putLong("next_adhan", best).putInt("next_adhan_idx", bi).apply();
         } catch (Exception e) {
             AppLog.error("ADHAN", "schedule failed", e);
