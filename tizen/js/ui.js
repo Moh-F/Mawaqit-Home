@@ -139,13 +139,19 @@
                     + '</div>' + wIcon(dd.code, true, true) + '<div class="mx"><span style="color:' + heat(dd.max) + '">' + dd.max
                     + '°</span> / ' + dd.min + '°</div>' + (dd.rain >= 0 ? '<div>☂ ' + dd.rain + '%</div>' : '') + '</div>';
             }
-            var age = Math.round((Date.now() - w.at) / 60000);
+            var upd = '';
+            if (Store.get('w_age') && w.at) {
+                var a = new Date(w.at), age = Math.round((Date.now() - w.at) / 60000);
+                upd = '<div class="w-age' + (age >= 30 ? ' old' : '') + '">آخر تحديث: '
+                    + (a.toDateString() === new Date().toDateString() ? '' : '<span class="num">' + C.pad2(a.getDate()) + '.' + C.pad2(a.getMonth() + 1) + '.</span> ')
+                    + '<span class="num">' + C.pad2(a.getHours()) + ':' + C.pad2(a.getMinutes()) + '</span></div>';
+            }
             el.innerHTML = '<div class="w-city">' + esc(w.city || '') + '</div>'
                 + '<div class="w-now">' + wIcon(w.code, w.isDay) + '<span class="tmp" style="color:' + heat(w.temp) + '">' + w.temp + '°</span></div>'
-                + '<div class="w-sub">' + (w.feels !== null ? 'المحسوسة ' + w.feels + '°  ' : '') + 'رطوبة ' + w.hum + '%'
-                + (w.wind !== null ? '  رياح ' + w.wind + ' كم/س' : '') + '</div>'
+                + '<div class="w-sub">' + (w.feels !== null ? '<span>المحسوسة ' + w.feels + '°</span> ' : '') + '<span>رطوبة ' + w.hum + '%</span>'
+                + (w.wind !== null ? ' <span>رياح ' + w.wind + ' كم/س</span>' : '') + '</div>'
                 + '<div class="w-days">' + days + '</div>'
-                + (age >= 30 ? '<div class="w-age">آخر تحديث قبل ' + age + ' د</div>' : '');
+                + upd;
         },
 
         /** Countdown card rows, like the Android cdRows(). */

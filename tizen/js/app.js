@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.12.0';
+    var VERSION = '1.13.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -145,16 +145,36 @@
         }, function () { done(); }, 8000);
     }
 
+    /** The IP service drops ä ö ü ß from the city; asks the geocoder once for the real spelling (again later if offline). */
+    function fixCity() {
+        var ip = Store.cacheGet('ip');
+        if (!ip || !ip.city || ip.named) return;
+        json('https://geocoding-api.open-meteo.com/v1/search?count=10&language=de&name=' + encodeURIComponent(ip.city), function (o) {
+            var old = ip.city;
+            ip.city = C.cityName(old, ip.lat, ip.lon, o && o.results);
+            ip.named = true;
+            Store.cachePut('ip', ip);
+            Log.info('LOC', 'city ' + old + ' -> ' + ip.city);
+            if (st.weather && st.weather.city === old) {
+                st.weather.city = ip.city;
+                Store.cachePut('weather', st.weather);
+                UI.weather(st.weather);
+            }
+        }, function (e) { Log.info('LOC', 'city name lookup failed: ' + (e && e.message || e)); }, 8000);
+    }
+
     // ---------------------------------------------------------------- weather (Open-Meteo, no key)
     function fetchWeather() {
+        fixCity();
         var loc = location();
         var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon
             + '&current=temperature_2m,relative_humidity_2m,weather_code,apparent_temperature,wind_speed_10m,is_day'
             + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3';
         json(u, function (j) {
             try {
+                // the city is read here, not when asking: fixCity() may have answered in between
                 var c = j.current, d = j.daily, w = {
-                    at: Date.now(), city: loc.city, temp: Math.round(c.temperature_2m), hum: Math.round(c.relative_humidity_2m),
+                    at: Date.now(), city: location().city, temp: Math.round(c.temperature_2m), hum: Math.round(c.relative_humidity_2m),
                     code: c.weather_code, isDay: c.is_day !== 0,
                     feels: c.apparent_temperature !== undefined ? Math.round(c.apparent_temperature) : null,
                     wind: c.wind_speed_10m !== undefined ? Math.round(c.wind_speed_10m) : null, days: []
@@ -168,7 +188,7 @@
                 Store.cachePut('weather', w);
                 UI.weather(w);
             } catch (e) { Log.err('WEATHER', e); }
-        }, function (e) { Log.err('WEATHER', e); });
+        }, function (e) { Log.err('WEATHER', e); UI.weather(st.weather); });      // the card shows how old its data is
     }
 
     // ---------------------------------------------------------------- photo background on the board (no API keys)
@@ -1252,6 +1272,7 @@
         var back = showWeather;
         Menu.open('الطقس والموقع', [
             tog('بطاقة الطقس', 'w_on', function () { UI.weather(st.weather); }),
+            tog('وقت آخر تحديث على البطاقة', 'w_age', function () { UI.weather(st.weather); }),
             {label: 'الموقع', go: true, value: function () {
                 return Store.get('w_lat') !== null ? Store.get('w_city') || (Store.get('w_lat') + ', ' + Store.get('w_lon')) : 'تلقائي (' + (location().city || 'المسجد') + ')';
             }, act: function () {
