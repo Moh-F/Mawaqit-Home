@@ -568,6 +568,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        applyOrientation(getSharedPreferences("cfg", MODE_PRIVATE));      // before the first layout: no turn at start
         super.onCreate(savedInstanceState);
         AppLog.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -848,6 +849,36 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         // Home screen: Back does nothing.
+        if (!isTvDevice(this) && quranRunning) stopQuran(true);       // phones: the back gesture ends the reading
+    }
+
+    private boolean swallowTouch;
+
+    /** Phones have no remote keys: a touch does what the first key press does (wake the screen, bring the strip back). */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        int act = e.getActionMasked();
+        if (act == MotionEvent.ACTION_DOWN) {
+            lastInput = SystemClock.elapsedRealtime();
+            swallowTouch = false;
+            if (nightView != null && nightView.getAlpha() > 0.02f && !quranRunning && !adhanRunning) {
+                nightLiftUntil = SystemClock.elapsedRealtime() + Math.max(1, prefs.getInt("nd_lift", 2)) * 60_000L;
+                nightView.animate().cancel();
+                nightView.animate().alpha(0f).setDuration(ms(400L)).start();
+                swallowTouch = true;
+            } else if (stage > 0) {
+                applyStage(0, true);
+                swallowTouch = true;
+            } else if (stripHidden && !adhanRunning && !quranRunning && annView == null) {
+                showStripNow();
+                swallowTouch = true;
+            } else scheduleStripHide();
+        }
+        if (swallowTouch) {
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) swallowTouch = false;
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
     }
 
     private static final String JS_STATE = "(function(){function vis(e){if(!e)return false;var r=e.getBoundingClientRect();"
@@ -862,7 +893,7 @@ public class MainActivity extends Activity {
             + "function iq(){var all=document.querySelectorAll('body *');for(var i=0;i<all.length;i++){var e=all[i];"
             + "if(e.children.length>0)continue;var t=(e.textContent||'').trim();if(!t||t.length>60)continue;"
             + "if(/(الإقامة|الاقامة|إقامة|اقامة|iqama|iqamah|الأذان|الآذان|الاذان|أذان|اذان|adhan|athan|azan)/i.test(t)&&vis(e)){var f=parseFloat(getComputedStyle(e).fontSize)||0;"
-            + "if(f>=36)return true;}}return false;}"
+            + "if(f>=(innerHeight>innerWidth?innerWidth*.07:36))return true;}}return false;}"
             + "if(!shown(p))return '0:'+cover;return iq()?'2':'1';})()";
 
     private final Runnable pageStateTask = new Runnable() {
@@ -1373,6 +1404,7 @@ public class MainActivity extends Activity {
 
     private float unit() {
         int w = sizeW > 0 ? sizeW : getResources().getDisplayMetrics().widthPixels;
+        if (portrait()) return Math.max(0.6f, Math.min(4f, w / 480f));   // a narrow screen seen from close by
         return Math.max(0.6f, Math.min(2.4f, w / 1280f));
     }
 
@@ -1781,6 +1813,10 @@ public class MainActivity extends Activity {
      */
     private void positionWeather() {
         if (sizeW <= 0 || weatherCard == null) return;
+        if (portrait()) {
+            placePortraitCards();
+            return;
+        }
         int cw = weatherCardWidth();
         weatherCard.measure(View.MeasureSpec.makeMeasureSpec(cw, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(sizeH, View.MeasureSpec.AT_MOST));
@@ -3099,7 +3135,7 @@ public class MainActivity extends Activity {
         float mx = p.measureText("🕌  Mawaqit Home");
         for (Tab tb : tabs) mx = Math.max(mx, p.measureText(tb.icon + "   " + tb.name));
         int need = Math.round(mx) + dp(14 * 2 + 14 * 2 + 12);
-        return Math.max(dp(200), Math.min(Math.round(sw * 0.5f), need));
+        return Math.max(dp(200), Math.min(Math.round(sw * (portrait() ? 0.75f : 0.5f)), need));
     }
 
     private float railHidden() {
@@ -3135,11 +3171,161 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------- Responsive
 
+    // ---- upright phones: detected from the screen itself, see PortraitLayout
+
+    /** Which way the app is shown: 0 automatic (TV wide; phones and tablets as they are held), 1 wide, 2 upright. */
+    private static final String[] ORIENT_NAMES = {"تلقائي (حسب الشاشة ومسكة الجهاز)", "عرضي دائماً", "طولي دائماً"};
+
+    private void applyOrientation(SharedPreferences p) {
+        if (isTvDevice(this)) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            return;
+        }
+        int m = p.getInt("po_mode", 0);
+        setRequestedOrientation(m == 1 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : m == 2 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER);        // follows the rotation lock too
+    }
+
+    private boolean portrait() { return sizeW > 0 && sizeH > sizeW * 1.1f; }
+
+    private Boolean wasPortrait;                    // layout of the last pass; null = nothing laid out yet
+    private String poSig = "";
+    private int webZoom = -1;
+
+    private PortraitLayout portraitGeom() {
+        return new PortraitLayout(sizeW, sizeH, getResources().getDisplayMetrics().density,
+                sizeH - stripH - stripLift(),
+                prefs.getBoolean("dev_name", true) || prefs.getBoolean("times_badge", true),
+                prefs.getBoolean("moon_show", true),
+                prefs.getBoolean("w_show", true) || prefs.getBoolean("cd_show", false),
+                prefs.getInt("po_cards", 25), prefs.getInt("po_text", 100));
+    }
+
+    /** Upright: moon between sunrise and Jumua, countdown and weather side by side under the prayers. */
+    private void placePortraitCards() {
+        if (weatherCard == null || cdCard == null || moonCard == null) return;
+        PortraitLayout g = portraitGeom();
+        int maxW = View.MeasureSpec.makeMeasureSpec(sizeW, View.MeasureSpec.AT_MOST);
+        int maxH = View.MeasureSpec.makeMeasureSpec(sizeH, View.MeasureSpec.AT_MOST);
+        if (moonCard.getVisibility() == View.VISIBLE) {
+            moonCard.measure(maxW, maxH);
+            int mw = Math.max(1, moonCard.getMeasuredWidth()), mh = Math.max(1, moonCard.getMeasuredHeight());
+            float s = Math.min(g.moonW / (float) mw, g.trioH / (float) mh);
+            putCard(moonCard, g.moonL + (g.moonW - mw * s) / 2f, g.trioT + (g.trioH - mh * s) / 2f, s);
+        }
+        List<View> cards = new ArrayList<>();
+        if (cdCard.getVisibility() == View.VISIBLE) cards.add(cdCard);
+        if (weatherCard.getVisibility() == View.VISIBLE) cards.add(weatherCard);
+        int n = cards.size();
+        int[] cw = new int[n], ch = new int[n];
+        for (int i = 0; i < n; i++) {
+            View v = cards.get(i);
+            v.measure(v == weatherCard ? View.MeasureSpec.makeMeasureSpec(weatherCardWidth(), View.MeasureSpec.EXACTLY) : maxW, maxH);
+            cw[i] = v.getMeasuredWidth();
+            ch[i] = v.getMeasuredHeight();
+        }
+        int availW = g.w - 2 * g.margin;
+        float[] s = PortraitLayout.fit(cw, ch, availW, g.bandH, g.gap, 1.4f);
+        float used = 0f;
+        for (int i = 0; i < n; i++) used += cw[i] * s[i];
+        float space = n == 0 ? 0f : (availW - used) / (n + 1), x = g.margin + space;
+        for (int i = 0; i < n; i++) {
+            putCard(cards.get(i), x, g.bandT + (g.bandH - ch[i] * s[i]) / 2f, s[i]);
+            x += cw[i] * s[i] + space;
+        }
+        if (!g.signature().equals(poSig)) {          // a card was switched on/off: the page gives or takes the room
+            poSig = g.signature();
+            if (pageOk) applyPageCss();
+        }
+    }
+
+    private static void putCard(View v, float x, float y, float scale) {
+        v.setPivotX(0f);
+        v.setPivotY(0f);
+        v.setScaleX(scale);
+        v.setScaleY(scale);
+        v.setTranslationX(x);
+        v.setTranslationY(y);
+    }
+
+    /** Settings changed only for the upright layout: lay everything out again. */
+    private void relayout() {
+        if (sizeW > 0) onSized(sizeW, sizeH);
+    }
+
+    /** The screen was turned (or is upright at the start): everything that is sized once is sized again. */
+    private void afterTurn(boolean up) {
+        if (!up) for (View v : new View[]{weatherCard, cdCard, moonCard}) {
+            v.setScaleX(1f);
+            v.setScaleY(1f);
+        }
+        WebSettings ws = webView.getSettings();
+        if (webZoom < 0) webZoom = ws.getTextZoom();
+        ws.setTextZoom(up ? 100 : webZoom);          // the list is sized to the screen: the system font size must not break it
+        bubble.setSingleLine(!up);
+        bubble.setMaxLines(up ? 5 : 1);
+        bubble.setMaxWidth(up ? sizeW - dp(32) : Integer.MAX_VALUE);
+        moonUpdate(true);
+        cdRefreshNow();
+        preStyle();
+        updateTimesBadge();
+        if (duaView != null) duaView.setMaxWidth(Math.round(cardSpace() * 0.85f) - 2 * dp(26));
+        fitEventBar(adhanBar);
+        fitEventBar(duaBar);
+        if (quranRunning) quranLookLive.run();
+        if (pageOk) applyPageCss();
+        root.post(() -> {
+            showTab(currentTab, -1);                 // the strip has its new width now
+            if (topDlg != null && topDlg.dock >= 0 && topDlg.panel != null) {
+                placeDocked(topDlg);
+                dockMain(topDlg.dock, topDlg.dockSize);
+            }
+        });
+    }
+
+    private void showPortraitSettings() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        final Runnable back = this::showPortraitSettings;
+        final int m = Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)));
+        l.add("🔄  شكل الشاشة:  " + ORIENT_NAMES[m]);
+        a.add(() -> choice("شكل الشاشة", ORIENT_NAMES, m, i -> {
+            prefs.edit().putInt("po_mode", i).apply();
+            applyOrientation(prefs);
+            showPortraitSettings();
+        }, back));
+        l.add("🔠  حجم خط الأوقات بالشكل الطولي:  " + prefs.getInt("po_text", 100) + "%");
+        a.add(() -> numberDialog("حجم خط الأوقات (طولي)", "po_text", 100, 60, 130, "%", null, this::relayout, back, back));
+        l.add("🌦  مساحة بطاقات الطقس والعدّاد:  " + prefs.getInt("po_cards", 25) + "%");
+        a.add(() -> numberDialog("مساحة البطاقات تحت الصلوات (طولي)", "po_cards", 25, 10, 45, "%", null, this::relayout, back, back));
+        l.add("☰  صفوف أيقونات التطبيقات:  " + Math.max(1, Math.min(3, prefs.getInt("po_rows", 1))));
+        a.add(() -> choice("صفوف الأيقونات (طولي)", new String[]{"صف واحد", "صفان", "ثلاثة صفوف"},
+                Math.max(1, Math.min(3, prefs.getInt("po_rows", 1))) - 1, i -> {
+                    prefs.edit().putInt("po_rows", i + 1).apply();
+                    relayout();
+                    showPortraitSettings();
+                }, back));
+        l.add("🔲  حجم الأيقونات:  " + prefs.getInt("po_tile", 60) + " dp");
+        a.add(() -> numberDialog("حجم أيقونات الشريط (طولي)", "po_tile", 60, 40, 100, " dp", null, this::relayout, back, back));
+        menu("📱 الشكل الطولي (الجوال)", l, a, this::showGroupScreen);
+    }
+
     private void onSized(int w, int h) {
+        final boolean up = portrait();
+        final boolean turned = wasPortrait == null ? up : wasPortrait != up;
+        wasPortrait = up;
+        rows = Math.max(1, Math.min(3, prefs.getInt(up ? "po_rows" : "rows", 1)));
         pageRatio = prefs.getInt("top_pct", 82) / 100f;
         fillMode = prefs.getInt("fit", 1) == 1;
         int hp = prefs.getInt("strip_hp", 0);                  // 0 = automatic (from the page area)
         stripH = hp > 0 ? Math.round(h * hp / 100f) : h - Math.round(h * pageRatio);
+        int labelH = dp(22);
+        if (up) {                                    // the strip is as tall as its icons; no name line without a remote
+            labelH = dp(4);
+            stripH = rows * dp(Math.max(40, Math.min(100, prefs.getInt("po_tile", 60)))) + (rows - 1) * tileGap() + labelH + dp(9);
+            fillMode = true;
+        }
         topH = h - stripH;
         pageRatio = topH / (float) h;
         layoutWeather();
@@ -3148,7 +3334,7 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams wl = (FrameLayout.LayoutParams) webView.getLayoutParams();
         applyRootBg();
         if (fillMode) {
-            wl.height = prefs.getBoolean("strip_over", false) ? ViewGroup.LayoutParams.MATCH_PARENT : topH;
+            wl.height = up || prefs.getBoolean("strip_over", false) ? ViewGroup.LayoutParams.MATCH_PARENT : topH;
             webView.setScaleX(1f);
             webView.setScaleY(1f);
         } else {
@@ -3158,9 +3344,8 @@ public class MainActivity extends Activity {
         }
         webView.setLayoutParams(wl);
 
-        int labelH = dp(22);
         int avail = stripH - labelH - dp(9);
-        float scale = prefs.getInt("tile_pct", 100) / 100f;
+        float scale = up ? 1f : prefs.getInt("tile_pct", 100) / 100f;
         int perRow = (avail - (rows - 1) * tileGap()) / rows;
         float base = perRow * 0.96f;
         tilePx = Math.max(dp(34), Math.min(perRow, Math.round(base * scale)));
@@ -3168,7 +3353,7 @@ public class MainActivity extends Activity {
 
         FrameLayout.LayoutParams sl = (FrameLayout.LayoutParams) strip.getLayoutParams();
         sl.height = stripH;
-        sl.width = Math.round(w * Math.max(30, Math.min(100, prefs.getInt("strip_wp", 100))) / 100f);
+        sl.width = up ? w : Math.round(w * Math.max(30, Math.min(100, prefs.getInt("strip_wp", 100))) / 100f);
         sl.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         sl.bottomMargin = stripLift();
         strip.setLayoutParams(sl);
@@ -3195,11 +3380,12 @@ public class MainActivity extends Activity {
         bubble.setLayoutParams(bu);
 
         AppLog.info("LAYOUT", "screen " + w + "x" + h + " page=" + topH + " strip=" + stripH
-                + " tile=" + tilePx + " rows=" + rows + " mode=" + (fillMode ? "fill" : "scale"));
+                + " tile=" + tilePx + " rows=" + rows + " mode=" + (up ? "portrait" : fillMode ? "fill" : "scale"));
 
         rebuildRailItems();
         showTab(currentTab, -1);
         applyStage(stage, false);
+        if (turned) afterTurn(up);
         if (root.findFocus() == null) focusFirst();
         maybeShowNotice();
     }
@@ -3306,7 +3492,30 @@ public class MainActivity extends Activity {
             }
         }
         timesBadge.setMaxWidth(dp(alert ? 900 : 280));
+        placePills(alert);
         if (alert) timesBadge.setAlpha(1f);
+    }
+
+    /** Upright there is no room for two centred lines: name left, "online" right, a red message wraps under them. */
+    private void placePills(boolean alert) {
+        boolean up = portrait();
+        if (!up && (wasPortrait == null || !(timesBadge.getTag() instanceof Boolean))) return;    // wide from the start
+        timesBadge.setTag(Boolean.TRUE);
+        FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) timesBadge.getLayoutParams();
+        bl.gravity = Gravity.TOP | (up && !alert ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL);
+        bl.leftMargin = bl.rightMargin = up ? dp(12) : 0;
+        if (up) bl.topMargin = dp(alert ? 32 : 6);
+        timesBadge.setSingleLine(!(up && alert));
+        if (up && alert) {
+            timesBadge.setMaxLines(4);
+            timesBadge.setMaxWidth(sizeW - dp(24));
+        }
+        timesBadge.setLayoutParams(bl);
+        FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) devLabel.getLayoutParams();
+        dl.gravity = Gravity.TOP | (up ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL);
+        dl.leftMargin = dl.rightMargin = up ? dp(12) : 0;
+        devLabel.setMaxWidth(up ? Math.round(sizeW * 0.58f) : dp(280));
+        devLabel.setLayoutParams(dl);
     }
 
     /** The name the owner gave the device (Fire TV / Android settings), else make + model, e.g. "Amazon AFTMM". */
@@ -3616,7 +3825,7 @@ public class MainActivity extends Activity {
             "▭ مستطيلة (بانر التطبيق إن وُجد)", "▭ مستطيلة مجسّمة"};
 
     private boolean rectIcons() {
-        return prefs.getInt("icon_style", 0) >= 9;
+        return prefs.getInt("icon_style", 0) >= 9 && !portrait();     // phone apps have no banners: square tiles
     }
 
     private int tileGap() {
@@ -3635,7 +3844,9 @@ public class MainActivity extends Activity {
 
     /** Draws the app icon on a plate whose shape/finish follows the "icon style" setting. */
     private void styleIcon(ImageView iv, boolean hasBanner) {
-        final int st = prefs.getInt("icon_style", 0);
+        int stp = prefs.getInt("icon_style", 0);
+        if (stp >= 9 && !rectIcons()) stp = stp == 9 ? 1 : 3;
+        final int st = stp;
         if (st == 0) return;
         final boolean circle = st == 2 || st == 7;
         final float r = circle ? iconPx / 2f : st == 8 ? dp(2) : iconPx * (st >= 9 ? 0.16f : 0.22f);
@@ -3784,6 +3995,7 @@ public class MainActivity extends Activity {
         Runnable backAction;
         int dock = -1;                                  // -1 floating, else DOCK_RIGHT / DOCK_LEFT / DOCK_BOTTOM
         int dockSize;                                   // panel width (side) or height (bottom), px
+        View panel;                                     // docked: its content, re-sized when the phone is turned
 
         @Override public void onBackPressed() {
             dismiss();                                  // Back = one step back (the "رجوع" button), not out of the menus
@@ -3871,6 +4083,30 @@ public class MainActivity extends Activity {
         if (Math.abs(root.getScaleX() - s) < 0.001f) return;
         root.animate().scaleX(s).scaleY(s).setDuration(prefs.getInt("anim_pct", 100) * 220L / 100L)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    /** Puts a docked menu at its edge for the screen as it is now (also after the phone was turned). */
+    private void placeDocked(Dlg d) {
+        d.dock = Math.max(0, dockSide());
+        d.dockSize = dockSizeFor(d.dock);
+        int pw = d.dock == DOCK_BOTTOM ? ViewGroup.LayoutParams.MATCH_PARENT : d.dockSize;
+        int ph = d.dock == DOCK_BOTTOM ? d.dockSize : ViewGroup.LayoutParams.MATCH_PARENT;
+        ViewGroup.LayoutParams cl = d.panel.getLayoutParams();
+        if (cl != null) {
+            cl.width = pw;
+            cl.height = ph;
+            d.panel.setLayoutParams(cl);
+        }
+        Window w = d.getWindow();
+        if (w == null) return;
+        w.setLayout(pw, ph);
+        WindowManager.LayoutParams lp = w.getAttributes();
+        lp.gravity = d.dock == DOCK_BOTTOM ? Gravity.BOTTOM | Gravity.FILL_HORIZONTAL
+                : (d.dock == DOCK_RIGHT ? Gravity.RIGHT : Gravity.LEFT) | Gravity.FILL_VERTICAL;
+        lp.x = 0;
+        lp.y = 0;
+        lp.windowAnimations = 0;
+        w.setAttributes(lp);
     }
 
     private int openDialogs = 0;
@@ -4142,7 +4378,8 @@ public class MainActivity extends Activity {
             root.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            int maxW = Math.min(dm.widthPixels - dp(40), Math.round(dm.widthPixels * 0.80f));
+            int maxW = portrait() ? dm.widthPixels - dp(24)
+                    : Math.min(dm.widthPixels - dp(40), Math.round(dm.widthPixels * 0.80f));
             int width = Math.min(maxW, Math.max(dp(380), Math.round(dm.widthPixels * 0.40f)));
             android.graphics.Paint mp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             mp.setTypeface(tf(true));
@@ -4163,25 +4400,18 @@ public class MainActivity extends Activity {
             }
             width = Math.min(maxW, Math.max(width, need));
             if (dock >= 0) {
-                int pw = dock == DOCK_BOTTOM ? ViewGroup.LayoutParams.MATCH_PARENT : d.dockSize;
-                int ph = dock == DOCK_BOTTOM ? d.dockSize : ViewGroup.LayoutParams.MATCH_PARENT;
-                d.setContentView(root, new ViewGroup.LayoutParams(pw, ph));
+                d.panel = root;
+                d.setContentView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
                 final Window w = d.getWindow();
                 if (w != null) {
                     w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                     w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                     w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_FULLSCREEN);
                     w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-                    w.setLayout(pw, ph);
-                    WindowManager.LayoutParams lp = w.getAttributes();
-                    lp.gravity = dock == DOCK_BOTTOM ? Gravity.BOTTOM | Gravity.FILL_HORIZONTAL
-                            : (dock == DOCK_RIGHT ? Gravity.RIGHT : Gravity.LEFT) | Gravity.FILL_VERTICAL;
-                    lp.x = 0;
-                    lp.y = 0;
-                    lp.windowAnimations = 0;
-                    w.setAttributes(lp);
-                    w.getDecorView().setPadding(0, 0, 0, 0);
                 }
+                placeDocked(d);
+                if (w != null) w.getDecorView().setPadding(0, 0, 0, 0);
                 return finishCreate(d, w);
             }
             d.setContentView(root, new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -4195,7 +4425,7 @@ public class MainActivity extends Activity {
                 int side = prefs.getInt("ui_side", 0);       // 0 left, 1 centre, 2 right
                 lp.gravity = (side == 0 ? Gravity.LEFT : side == 2 ? Gravity.RIGHT
                         : Gravity.CENTER_HORIZONTAL) | Gravity.CENTER_VERTICAL;
-                lp.x = side == 1 ? 0 : dp(28);
+                lp.x = side == 1 ? 0 : dp(portrait() ? 12 : 28);
                 lp.y = 0;
                 w.setAttributes(lp);
             }
@@ -4897,6 +5127,10 @@ public class MainActivity extends Activity {
             updateTimesBadge();
             showGroupScreen();
         });
+        if (!isTvDevice(this)) {
+            l.add("📱  الشكل الطولي / العرضي:  " + ORIENT_NAMES[Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)))]);
+            a.add(this::showPortraitSettings);
+        }
         l.add("🎨  الخط والألوان والأصوات وقائمة الإعدادات");
         a.add(this::showMotionSettings);
         menu("🖥 الشاشة والمظهر", l, a, this::showLauncherSettings);
@@ -5806,6 +6040,10 @@ public class MainActivity extends Activity {
     }
 
     private void positionCd() {
+        if (portrait()) {
+            placePortraitCards();
+            return;
+        }
         positionMoon();
         if (cdCard == null || sizeW <= 0) return;
         cdCard.measure(View.MeasureSpec.makeMeasureSpec(sizeW, View.MeasureSpec.AT_MOST),
@@ -6236,7 +6474,7 @@ public class MainActivity extends Activity {
         if (prefs.getBoolean("moon_label", true)) {
             int pct = (int) Math.round(100 * (1 - Math.cos(phi)) / 2);
             String t = moonPhaseName(age);
-            if (prefs.getBoolean("moon_label_details", true))
+            if (prefs.getBoolean("moon_label_details", true) && !portrait())    // no room for it upright
                 t += "\nعمره " + arDigits((int) Math.floor(age)) + " يوماً  •  مضاء " + arDigits(pct) + "٪";
             moonLabel.setText(t);
             moonLabel.setVisibility(View.VISIBLE);
@@ -6266,6 +6504,10 @@ public class MainActivity extends Activity {
     }
 
     private void positionMoon() {
+        if (portrait()) {
+            placePortraitCards();
+            return;
+        }
         if (moonCard == null || sizeW <= 0 || moonCard.getVisibility() != View.VISIBLE) return;
         moonCard.measure(View.MeasureSpec.makeMeasureSpec(sizeW, View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(sizeH, View.MeasureSpec.AT_MOST));
@@ -6800,7 +7042,7 @@ public class MainActivity extends Activity {
     private boolean syncExcluded(String k) {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
-                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("tvvol_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
+                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("tvvol_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.equals("strip_lift") || k.equals("ui_panel")) return true;
         switch (k) {
@@ -8149,12 +8391,18 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    private String quranHint() {
+        return isTvDevice(this) ? "OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة"
+                : "لمسة: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة";
+    }
+
     private void buildQuranView(String title) {
         quranView = new FrameLayout(this);
         int bga = Math.max(50, Math.min(100, prefs.getInt("q_bg_alpha", 96)));
         quranView.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{withAlpha(0xFF06140E, bga * 255 / 100), withAlpha(0xFF020604, bga * 255 / 100)}));
         quranView.setClickable(true);
+        if (!isTvDevice(this)) quranView.setOnClickListener(v -> toggleQuranPause());
         quranView.setElevation(dp(30));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -8180,7 +8428,8 @@ public class MainActivity extends Activity {
         qMeta.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(15) * prefs.getInt("q_title_pct", 100) / 100f);
         qMeta.setGravity(Gravity.CENTER);
         qMeta.setTextDirection(View.TEXT_DIRECTION_RTL);
-        qMeta.setSingleLine(true);
+        qMeta.setSingleLine(!portrait());
+        if (portrait()) qMeta.setMaxLines(2);
         qMeta.setEllipsize(android.text.TextUtils.TruncateAt.END);
         qMeta.setText(quranMetaText());
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -8216,7 +8465,7 @@ public class MainActivity extends Activity {
         qInfo.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(15));
         qInfo.setGravity(Gravity.CENTER);
         qInfo.setTextDirection(View.TEXT_DIRECTION_RTL);
-        qInfo.setSingleLine(true);
+        qInfo.setSingleLine(!portrait());
         qInfo.setVisibility(prefs.getBoolean("q_times", true) ? View.VISIBLE : View.GONE);
         col.addView(qInfo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -8226,7 +8475,7 @@ public class MainActivity extends Activity {
         qHint.setTextColor(0x88FFFFFF);
         qHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(12));
         qHint.setGravity(Gravity.CENTER);
-        qHint.setText("OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة");
+        qHint.setText(quranHint());
         qHint.setVisibility(prefs.getBoolean("q_hint", true) ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -8321,7 +8570,8 @@ public class MainActivity extends Activity {
         if (quranPlayer.isPaused()) quranPlayer.resume();
         else quranPlayer.pause();
         if (qTitle != null) qTitle.setAlpha(quranPlayer.isPaused() ? 0.5f : 1f);
-        if (qHint != null) qHint.setText(quranPlayer.isPaused() ? "⏸ متوقف مؤقتاً — OK للمتابعة" : "OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة");
+        if (qHint != null) qHint.setText(quranPlayer.isPaused() ? isTvDevice(this) ? "⏸ متوقف مؤقتاً — OK للمتابعة"
+                : "⏸ متوقف مؤقتاً — المس الشاشة للمتابعة" : quranHint());
         toast(quranPlayer.isPaused() ? "إيقاف مؤقت" : "متابعة");
     }
 
@@ -8971,11 +9221,22 @@ public class MainActivity extends Activity {
         b.lStart = "--:--";
         b.lEnd = "00:00";
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                Math.min(dp(460), Math.round(cardSpace() * 0.75f)),
+                eventBarWidth(),
                 Math.max(b.thick() * 3 + dp(4), Math.round(fs(14) * prefs.getInt("q_bar_lsz", 100) / 100f * 1.6f)));
         lp.topMargin = dp(10);
         box.addView(b, lp);
         return b;
+    }
+
+    private int eventBarWidth() {
+        return Math.min(dp(460), Math.round(cardSpace() * 0.75f));
+    }
+
+    /** After a rotation (the activity is not rebuilt): the bar follows the new width. */
+    private void fitEventBar(QBar b) {
+        if (b == null || b.getLayoutParams() == null) return;
+        b.getLayoutParams().width = eventBarWidth();
+        b.requestLayout();
     }
 
     private void setEventBar(QBar b, long pos, long dur) {
@@ -11101,13 +11362,18 @@ public class MainActivity extends Activity {
             int x = prefs.getInt("pg_" + k + "_x", 0), y = prefs.getInt("pg_" + k + "_y", 0),
                     z = prefs.getInt("pg_" + k + "_s", 100);
             boolean h = prefs.getBoolean("pg_" + k + "_h", false);
-            if (!h && x == 0 && y == 0 && z == 100) continue;
+            if (!h && ((x == 0 && y == 0 && z == 100) || portrait())) continue;   // moved for the wide page only
             css.append(e[2]).append("{");
             if (h) css.append("visibility:hidden!important;");
             else css.append("transform:translate(").append(x).append("vw,").append(y)
                     .append("vh) scale(").append(z / 100f).append(")!important;");
             css.append("}");
         }
+        if (portrait()) {
+            PortraitLayout g = portraitGeom();
+            poSig = g.signature();
+            css.append(g.css());
+        } else if (!isTvDevice(this)) css.append(PortraitLayout.SLIDES);
         if (pf > 0) css.append(".currentTime>div:not(#mh-ck){display:none!important}");
         final boolean natOn = nativeVideoWanted();
         final boolean vidOn = bgVideo() && bgVSrc() != 0 && !prefs.getString("bg_vurl", "").isEmpty() && !natOn;
@@ -11121,8 +11387,8 @@ public class MainActivity extends Activity {
                 + ";window.__mhimg=" + JSONObject.quote(imgOn ? "/__mhbg/bg_" + prefs.getInt("bg_slot", 0)
                         + ".jpg?v=" + prefs.getLong("bg_last", 0) : "")
                 + ";window.__mhfade=" + Math.max(0, Math.min(10, prefs.getInt("bg_fade", 2)))
-                + ";window.__mhvw=" + (sizeW > sizeH ? Math.max(0, Math.min(1920, prefs.getInt("page_vw", 960))) : 0)
-                + ";function vp(){var w=window.__mhvw;if(!w)return;var m=document.querySelector('meta[name=viewport]');"
+                + ";window.__mhvw=" + (sizeW > sizeH ? Math.max(0, Math.min(1920, prefs.getInt("page_vw", 960))) : portrait() ? -1 : 0)
+                + ";function vp(){var w=window.__mhvw;if(!w)return;if(w<0)w='device-width';var m=document.querySelector('meta[name=viewport]');"
                 + "if(!m){m=document.createElement('meta');m.setAttribute('name','viewport');"
                 + "(document.head||document.documentElement).appendChild(m);}"
                 + "var c='width='+w;if(m.getAttribute('content')!==c)m.setAttribute('content',c);}"
@@ -11204,6 +11470,10 @@ public class MainActivity extends Activity {
     private void showPageElements() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
+        if (portrait()) {
+            l.add("ℹ  التحريك والتكبير للشكل العرضي فقط. الإخفاء يعمل بالشكلين.");
+            a.add(this::showPageElements);
+        }
         for (final String[] e : PG) {
             l.add(e[1] + ":  " + pgSummary(e[0]));
             a.add(() -> showPageElement(e));
@@ -12442,6 +12712,7 @@ public class MainActivity extends Activity {
 
     private void resizeWebFill(final boolean full, boolean animate) {
         final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) webView.getLayoutParams();
+        if (portrait()) return;                         // always the full screen, see onSized
         final int target = full || prefs.getBoolean("strip_over", false)
                 ? ViewGroup.LayoutParams.MATCH_PARENT : topH;
         if (!animate) {
