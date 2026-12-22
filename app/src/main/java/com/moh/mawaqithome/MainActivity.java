@@ -8703,6 +8703,9 @@ public class MainActivity extends Activity {
 
     private android.media.MediaPlayer adhanMp, duaMp;
     private TextView duaView;
+    private LinearLayout adhanCard, duaBox;          // "أذان …" while the adhan plays; the du'a text after it
+    private QBar adhanBar, duaBar;                   // how far the adhan / du'a is, and the time left
+    private long duaT0, duaMs;                       // du'a shown as text only: start and length
     private boolean adhanRunning, adhanReturn, duaTimeUp, duaAudioDone, adhanEndScheduled;
     private static final String DUA_TEXT = "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ،\n"
             + "آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ،\nوَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ";
@@ -8935,9 +8938,98 @@ public class MainActivity extends Activity {
             u = offlineAdhan(idx);
             AppLog.info("ADHAN", "chosen sound not on the device (" + chosen + ") -> built-in adhan");
         }
+        showAdhanCard(idx);
         playAdhanFrom(u, idx, true);
         handler.postDelayed(adhanGuard, 10 * 60_000L);
     }
+
+    // ---- progress of the adhan and of the du'a after it (setting adhan_bar)
+
+    /** Screen width; before the first layout (opened by the adhan alarm) the display's own. */
+    private int cardSpace() {
+        return sizeW > 0 ? sizeW : getResources().getDisplayMetrics().widthPixels;
+    }
+
+    private LinearLayout eventCard() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(26), dp(18), dp(26), dp(18));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xE6081510);
+        g.setCornerRadius(dp(22));
+        g.setStroke(Math.max(1, dp(2)), 0xFFF4C95D);
+        box.setBackground(g);
+        box.setElevation(dp(20));
+        return box;
+    }
+
+    /** The bar under the text (same look as the Quran bar); null when it is switched off. */
+    private QBar addEventBar(LinearLayout box) {
+        if (!prefs.getBoolean("adhan_bar", true)) return null;
+        QBar b = new QBar();
+        b.lStart = "--:--";
+        b.lEnd = "00:00";
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                Math.min(dp(460), Math.round(cardSpace() * 0.75f)),
+                Math.max(b.thick() * 3 + dp(4), Math.round(fs(14) * prefs.getInt("q_bar_lsz", 100) / 100f * 1.6f)));
+        lp.topMargin = dp(10);
+        box.addView(b, lp);
+        return b;
+    }
+
+    private void setEventBar(QBar b, long pos, long dur) {
+        if (b == null || dur <= 0) return;
+        pos = Math.max(0, Math.min(dur, pos));
+        b.frac = (float) pos / dur;
+        b.lStart = "-" + hms(dur - pos);
+        b.lEnd = hms(pos);
+        b.invalidate();
+    }
+
+    /** "أذان الظهر" with the bar, for as long as the adhan sounds. */
+    private void showAdhanCard(int idx) {
+        hideAdhanCard();
+        if (!prefs.getBoolean("adhan_bar", true)) return;
+        String nm = idx >= 0 && idx < 5 ? " " + PRAYER_NAMES[idx] : "";
+        if (idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) nm = " الجمعة";
+        adhanCard = eventCard();
+        TextView t = text(30, true);
+        t.setText("🕌  أذان" + nm);
+        t.setGravity(Gravity.CENTER);
+        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        adhanCard.addView(t);
+        adhanBar = addEventBar(adhanCard);
+        root.addView(adhanCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        handler.removeCallbacks(eventBarTick);
+        handler.post(eventBarTick);
+    }
+
+    private void hideAdhanCard() {
+        if (adhanCard != null) root.removeView(adhanCard);
+        adhanCard = null;
+        adhanBar = null;
+    }
+
+    private final Runnable eventBarTick = new Runnable() {
+        @Override public void run() {
+            if (!adhanRunning || (adhanBar == null && duaBar == null)) return;
+            try {
+                if (adhanBar != null) {
+                    if (adhanMp != null && adhanPrepared) setEventBar(adhanBar, adhanMp.getCurrentPosition(), adhanMp.getDuration());
+                } else if (duaMs > 0) {
+                    setEventBar(duaBar, SystemClock.elapsedRealtime() - duaT0, duaMs);
+                } else if (duaAudioDone) {
+                    setEventBar(duaBar, 1, 1);
+                } else if (duaMp != null) {
+                    setEventBar(duaBar, duaMp.getCurrentPosition(), duaMp.getDuration());
+                }
+            } catch (Exception ignored) {                                // player between two states
+            }
+            handler.postDelayed(this, 200L);
+        }
+    };
 
     /** Built-in adhan inside the APK (works with no network and no download): fajr gets its own. */
     /** Match record for each adhan: the second the sound started vs the mosque's time for that prayer. */
@@ -9102,6 +9194,7 @@ public class MainActivity extends Activity {
     private void afterAdhan() {
         if (!adhanRunning) return;
         releaseAdhanMp();
+        hideAdhanCard();
         if (duaView != null || duaMp != null) return;                    // already in the du'a phase
         final long minMs = Math.max(1, prefs.getInt("adhan_dua_secs", 20)) * 1000L;
         final boolean text = prefs.getBoolean("adhan_dua_show", true);
@@ -9113,7 +9206,7 @@ public class MainActivity extends Activity {
         }
         final String au = auLocal == null ? "" : auLocal;
         if (au.isEmpty()) {                                              // text only: timed by the setting
-            if (text) showDuaText();
+            if (text) showDuaText(minMs);
             duaAudioDone = true;
             handler.postDelayed(() -> {
                 duaTimeUp = true;
@@ -9126,7 +9219,8 @@ public class MainActivity extends Activity {
         duaTimeUp = true;
         final Runnable fallback = () -> {
             if (!adhanRunning) return;
-            if (text && duaView == null) showDuaText();
+            if (text && duaView == null) showDuaText(minMs);
+            else if (text) startDuaTimer(minMs);
             duaAudioDone = true;
             duaTimeUp = false;
             handler.postDelayed(() -> {
@@ -9154,7 +9248,7 @@ public class MainActivity extends Activity {
             duaMp.setOnPreparedListener(m -> {
                 duaStarted[0] = true;
                 if (!adhanRunning || m != duaMp) return;
-                if (text) showDuaText();
+                if (text) showDuaText(0L);
                 m.start();
                 if (text) startDuaSync();
             });
@@ -9230,7 +9324,14 @@ public class MainActivity extends Activity {
         handler.postDelayed(this::endAdhan, Math.max(0, prefs.getInt("adhan_wait", 3)) * 1000L);
     }
 
-    private void showDuaText() {
+    /** The bar follows the clock (text without a sound) instead of the recording. */
+    private void startDuaTimer(long ms) {
+        duaT0 = SystemClock.elapsedRealtime();
+        duaMs = ms;
+    }
+
+    /** timedMs: how long the text stays when there is no recording to follow; 0 = follow the recording. */
+    private void showDuaText(long timedMs) {
         duaView = new TextView(this);
         duaView.setText(DUA_TEXT);
         duaView.setTextColor(Color.WHITE);
@@ -9239,17 +9340,16 @@ public class MainActivity extends Activity {
         duaView.setGravity(Gravity.CENTER);
         duaView.setTextDirection(View.TEXT_DIRECTION_RTL);
         duaView.setLineSpacing(0f, 1.3f);
-        duaView.setPadding(dp(26), dp(18), dp(26), dp(18));
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(0xE6081510);
-        g.setCornerRadius(dp(22));
-        g.setStroke(Math.max(1, dp(2)), 0xFFF4C95D);
-        duaView.setBackground(g);
-        duaView.setElevation(dp(20));
+        duaBox = eventCard();
+        duaBox.addView(duaView);
+        duaBar = addEventBar(duaBox);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        duaView.setMaxWidth(Math.round(sizeW * 0.85f));
-        root.addView(duaView, lp);
+        duaView.setMaxWidth(Math.round(cardSpace() * 0.85f) - 2 * dp(26));
+        root.addView(duaBox, lp);
+        startDuaTimer(timedMs);
+        handler.removeCallbacks(eventBarTick);
+        handler.post(eventBarTick);
     }
 
     private int adhanIdxCur = -1;
@@ -9315,10 +9415,12 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         duaMp = null;
-        if (duaView != null) {
-            root.removeView(duaView);
-            duaView = null;
-        }
+        handler.removeCallbacks(eventBarTick);
+        hideAdhanCard();
+        if (duaBox != null) root.removeView(duaBox);
+        duaBox = null;
+        duaBar = null;
+        duaView = null;
         adhanRunning = false;
         TvVolume.restore(this, "adhan end");
         if (!adhanTestCur) HaHook.send(this, "adhan_end", adhanIdxCur, null);
@@ -9748,6 +9850,11 @@ public class MainActivity extends Activity {
         a.add(() -> numberDialog("صوت أذان الفجر ودعائه — أهدأ للنائمين", "adhan_vol_fajr", 60, 10, 100, "%", null, null, back, back));
         l.add("🕋  وضع الإقامة (عدّاد بعد الأذان):  " + onOff(prefs.getBoolean("iq_on", false)));
         a.add(this::showIqamaSettings);
+        l.add("▬  خط التقدّم تحت الأذان والدعاء:  " + onOff(prefs.getBoolean("adhan_bar", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("adhan_bar", !prefs.getBoolean("adhan_bar", true)).apply();
+            showAdhanSettings();
+        });
         l.add("🤲  دعاء بعد الأذان (نصاً على الشاشة):  " + onOff(prefs.getBoolean("adhan_dua_show", true)));
         a.add(() -> {
             prefs.edit().putBoolean("adhan_dua_show", !prefs.getBoolean("adhan_dua_show", true)).apply();
