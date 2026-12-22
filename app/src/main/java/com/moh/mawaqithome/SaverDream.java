@@ -68,6 +68,13 @@ public class SaverDream extends DreamService {
                 loadOk = true;
                 hbLast = "";
                 hbSame = 0;
+                int vw = v.getWidth(), vh = v.getHeight();
+                if (vh > vw * 1.1f && vw > 0) {              // upright phone: same prayer list as the launcher
+                    float d = getResources().getDisplayMetrics().density;
+                    String css = new PortraitLayout(vw, vh, d, vh - Math.round(40 * d), false, false, false, 25, p().getInt("po_text", 100)).css();
+                    v.evaluateJavascript("(function(){var s=document.createElement('style');s.textContent="
+                            + org.json.JSONObject.quote(css) + ";document.head.appendChild(s);})()", null);
+                }
             }
 
             @android.annotation.TargetApi(23)
