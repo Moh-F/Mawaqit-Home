@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
 
     private static final String MOVE_HINT = "↔ وضع التحريك: يمين/يسار للتحريك • OK للتثبيت";
     private static final String APP_DETAILS_ACTION = "android.settings.APPLICATION_DETAILS_SETTINGS";
-    private static final String[] PRAYER_NAMES = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
+    static final String[] PRAYER_NAMES = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
     private static final String[] MONTHS = {"كانون الثاني", "شباط", "آذار", "نيسان", "أيار",
             "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"};
     private static final String[] CAT_ICONS = {"📁", "📡", "🎬", "🛠", "🎮", "📚", "🎵", "⭐",
@@ -344,6 +344,8 @@ public class MainActivity extends Activity {
     private boolean resumeSaverPending = false;
 
     // health
+    /** The launcher is resumed (main thread only); read by {@link SaverDream} before it pauses the shared JS timers. */
+    static boolean inFront;
     private boolean pageOk = false, errorThisLoad = false, resumed = false;
     /** Until this time (elapsedRealtime) no "no internet" notice: Wi-Fi needs a few seconds after standby. */
     private long netGraceUntil = 0L;
@@ -780,6 +782,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        inFront = true;
         webView.onResume();
         webView.resumeTimers();
         resumeNativeVideo();
@@ -828,12 +831,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         resumed = false;
+        inFront = false;
         try {
             pauseNativeVideo();
         } catch (Exception ignored) {
         }
         webView.onPause();
-        webView.pauseTimers();
+        if (!SaverDream.showing) webView.pauseTimers();      // process-wide: would freeze the screensaver's page too
         super.onPause();
     }
 
