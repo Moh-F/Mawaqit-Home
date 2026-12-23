@@ -159,6 +159,8 @@
         K: K,
         icon: icon,
         isOpen: function () { return !!cur; },
+        /** the open menu itself, to tell later whether it is still the same one */
+        token: function () { return cur; },
 
         /**
          * items: [{label, sub?, value?, sw?, go?, icon?, act?, lr?, info?, section?, mono?, dis?}]
