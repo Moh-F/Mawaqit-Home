@@ -19,7 +19,9 @@ function ver(v, change) {
     return o;
 }
 // the test runs at 10:xx local time wherever it is started, so that the prayers never cross midnight
-var off = 10 - new Date().getUTCHours(), ZONE = 'Etc/GMT' + (off > 0 ? '-' + off : '+' + -off);
+var off = 10 - new Date().getUTCHours();
+if (off < -12) off += 24;                                // no zone is further west
+var ZONE = 'Etc/GMT' + (off > 0 ? '-' + off : '+' + -off);
 function calendar(minsAhead) {
     var base = 600 + new Date().getUTCMinutes() + minsAhead, f = function (m) { m = (m + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); };
     var c = [], day = [base, base + 60, base + 120, base + 180, base + 240, base + 300].map(f);

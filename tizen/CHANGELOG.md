@@ -8,6 +8,11 @@
 - التحميل الناقص لا يُستخدم أبداً، والنسخة التي لا تعمل يرجع التطبيق عنها وحده للنسخة المثبّتة.
 - هذه النسخة تحتاج تثبيتاً أخيراً من الكومبيوتر، وما بعدها يصل وحده (إلا نادراً عند تغيير الأيقونة أو الصلاحيات أو الخطوط أو الأصوات المدمجة، والتلفاز يخبرك).
 
+## 1.13.1
+- The TV app is now connected to the developer's dashboard like the Android app: anonymous statistics (random id, app version, TV model), messages from the developer, and the details of errors so they can be fixed. Never sent: the mosque, the place, web addresses or the sync key. Network errors stay on the TV. Switch it off under "التلفاز والريموت".
+- A message never appears during the adhan, the Quran or the adhkar, or close to a prayer, and closes by itself after two minutes.
+- التطبيق على التلفاز صار مربوطاً بلوحة المطوّر مثل نسخة Android: إحصاءات مجهولة، ورسائل من المطوّر، وتفاصيل الأخطاء حتى تُصلَّح. لا يُرسل المسجد ولا المكان ولا الروابط ولا مفتاح المزامنة. يمكن إيقافه من «التلفاز والريموت».
+
 ## 1.13.0
 - Fix: the city on the weather card lost its German letters ("Saarbrucken"). The IP location service returns plain ASCII names; the app now asks the Open-Meteo geocoder once for the real spelling ("Saarbrücken"), also for a name already saved on the TV.
 - The weather card always shows the time of its last update ("آخر تحديث: 14:30"), orange when it is older than 30 minutes. Setting `w_age` (on by default, synced with Android).

@@ -755,7 +755,9 @@
                 act: hasVol ? function () { TV.setMute(!TV.muted()); } : undefined},
             volKey('صوت التلفاز وقت الأذان', 'adhan_tv_vol', 'بدون تغيير', back, 'رقم من عدّاد صوت التلفاز، ويرجع كما كان بعد الأذان'),
             volKey('صوت التلفاز لأذان الفجر', 'adhan_tv_vol_fajr', 'مثل بقية الصلوات', back),
-            {label: 'تجربة الأذان الآن', sub: 'لسماع مستوى الصوت', act: function () { Menu.close(); Player.testAdhan(1); }}
+            {label: 'تجربة الأذان الآن', sub: 'لسماع مستوى الصوت', act: function () { Menu.close(); Player.testAdhan(1); }},
+            sec('المطوّر'),
+            tog('إحصاءات مجهولة وتقارير الأخطاء', 'stats', null, 'رقم عشوائي وإصدار التطبيق وموديل التلفاز والأخطاء فقط. لا يُرسل المسجد ولا المكان ولا الروابط')
         ];
         Menu.open('التلفاز والريموت', items, showSettings);
     }
@@ -1488,6 +1490,17 @@
         ], showSettings);
     }
 
+    /** A notice from the dashboard: only on a free screen, never near an adhan; it closes by itself. */
+    function statsNotice(x, shown) {
+        var t = st.pd && st.pd.times, now = new Date(), m = now.getHours() * 60 + now.getMinutes();
+        var near = t && t.some(function (p) { return m > p - 10 && m < p + 25; });
+        if (near || document.hidden || Player.busy() || Menu.isOpen()) { setTimeout(function () { statsNotice(x, shown); }, 5 * 60000); return; }
+        Menu.info(x.title, x.text);
+        shown();
+        var mine = Menu.token();
+        setTimeout(function () { if (Menu.token() === mine) Menu.close(); }, 120000);
+    }
+
     function showAbout() {
         Menu.info('حول Mawaqit Home', 'Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار ' + VERSION
             + '\n\nالجهاز: ' + TV.model()
@@ -1697,6 +1710,8 @@
             netDown = true;
             if (!Player.busy()) UI.bubble('لا يوجد اتصال بالإنترنت — بانتظار الشبكة…', 8000);   // the adhan plays from the TV anyway
         });
+        Stats.show = statsNotice;
+        Stats.start(VERSION);
         ipLookup(function () {
             UI.splash(70);
             fetchPrayer(function () {
