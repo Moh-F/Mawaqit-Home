@@ -568,6 +568,22 @@ server.listen(0, async function () {
     await page.waitForTimeout(1500);
     check(await page.evaluate(function () { return document.getElementById('notice').classList.contains('hidden'); }), 'return notice goes away');
 
+    // a message from the developer (js/stats.js): waits while something plays, then shows once
+    var dm = await page.evaluate(function () {
+        var pd = App.prayerData(), keep = pd.times, r = {}, got = 0, ok = function () { got++; };
+        Menu.close();
+        pd.times = [];                                   // no prayer near
+        var busy = Player.busy; Player.busy = function () { return true; };
+        Stats.show({id: 'm1', title: 'رسالة من المطوّر', text: 'نص الرسالة'}, ok);
+        r.busy = Menu.isOpen() || got > 0;
+        Player.busy = busy;
+        Stats.show({id: 'm1', title: 'رسالة من المطوّر', text: 'نص الرسالة'}, ok);
+        r.open = Menu.isOpen(); r.got = got; r.txt = document.body.innerText.indexOf('نص الرسالة') >= 0;
+        Menu.close(); pd.times = keep;
+        return r;
+    });
+    check(!dm.busy && dm.open && dm.got === 1 && dm.txt, 'message from the developer waits for a free screen (' + JSON.stringify(dm) + ')');
+
     // the real trigger: wait for the next prayer minute from the fake page (max ~2 min)
     var at = await page.evaluate(function () { var p = App.prayerData(); return MHCore.atMinute(p.times[2]); });
     var wait = at - Date.now() - 4000;
