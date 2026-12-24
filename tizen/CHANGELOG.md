@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.14.1
+- Fix: a long surah (al-Baqarah) stopped after about 50 minutes. Every ayah was decoded whole in the TV's memory, and the two-minute ayah 102 comes right there. Long ayahs are now decoded in pieces of about 15 seconds, joined without a seam, so memory stays low from the first ayah to the last.
+- Fix: when the internet dropped during a reading, the ayahs that did not load were skipped one after the other to the end of the surah. The reading now waits ("لا يوجد اتصال بالإنترنت") and goes on at the same ayah when the connection is back. After 15 minutes without internet it ends.
+- If the TV closes the app in the middle of a reading, opening it within 15 minutes goes on from the same place. Not after Back or a normal exit.
+- إصلاح: السور الطويلة (البقرة) كانت تتوقف بعد حوالي 50 دقيقة، لأن كل آية كانت تُحمَّل كاملة في ذاكرة التلفاز، والآية 102 (دقيقتان) تأتي هناك تماماً. الآن تُقرأ الآيات الطويلة على مقاطع قصيرة متصلة بلا فاصل.
+- إصلاح: عند انقطاع الإنترنت كانت الآيات تُتخطى حتى نهاية السورة. الآن تنتظر القراءة وتكمل من نفس الآية حين يعود الاتصال (وتنتهي بعد 15 دقيقة بلا إنترنت).
+- إذا أغلق التلفاز التطبيق أثناء القراءة، ففتحه خلال 15 دقيقة يكمل من نفس الموضع.
+
 ## 1.14.0
 - Updates without a computer. The TV looks for a new version on GitHub every 30 minutes, downloads it silently and starts it when nobody uses the app and no adhan or reading is near. Or at once with one press: Settings → "تحديث التطبيق" → "تحديث الآن", or the update tile at the top of the strip. Settings and saved prayer times stay.
 - A half download is never used, and a version that does not run is replaced by the installed one automatically. Starting never needs the internet.
