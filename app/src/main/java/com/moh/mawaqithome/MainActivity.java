@@ -5464,6 +5464,7 @@ public class MainActivity extends Activity {
             AppLog.error("APP", "restart alarm failed", t);
         }
         finishAffinity();
+        ExitReports.expectRestart(this);
         handler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300L);
     }
 

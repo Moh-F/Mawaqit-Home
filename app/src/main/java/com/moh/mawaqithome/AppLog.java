@@ -64,6 +64,8 @@ public final class AppLog {
             }
         });
         info("APP", "---- start ----");
+        Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        ExitReports.start(app, Updater.currentName(app), Updater.currentCode(app), exits(app));
     }
 
     public static synchronized File file() {
@@ -140,11 +142,46 @@ public final class AppLog {
                     .put("l", level).put("tag", tag).put("m", Redact.text(msg));
             if (stack != null) o.put("st", Redact.text(stack.length() > 12000 ? stack.substring(0, 12000) : stack));
             if (ctx != null && !ctx.isEmpty()) o.put("ctx", Redact.text(ctx));
-            List<String> lines = readLines(f);
-            lines.add(o.toString());
-            writeLines(f, lines.subList(Math.max(0, lines.size() - MAX_PENDING), lines.size()));
+            addPending(o);
         } catch (Exception ignored) {
         }
+    }
+
+    /** What ExitReports found out about the end of an earlier run. */
+    static ExitReports.Out exits(final Context ctx) {
+        return new ExitReports.Out() {
+            @Override public String logBefore(long time) {
+                // local time, like the lines of the log
+                String at = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(time));
+                List<String> last = new ArrayList<>();
+                synchronized (AppLog.class) {
+                    if (file == null) return "";
+                    for (String l : readLines(file)) {
+                        // lines without a time (stack traces) are left out
+                        if (l.length() > 19 && l.charAt(4) == '-' && l.charAt(13) == ':' && l.substring(0, 19).compareTo(at) <= 0) {
+                            last.add(l.length() > 300 ? l.substring(0, 300) : l);
+                        }
+                    }
+                }
+                return android.text.TextUtils.join("\n", last.subList(Math.max(0, last.size() - CONTEXT_LINES), last.size()));
+            }
+
+            @Override public void report(JSONObject r) throws org.json.JSONException {
+                for (String k : new String[]{"ctx", "st"}) if (r.has(k)) r.put(k, Redact.text(r.getString(k)));
+                info("EXIT", "previous run " + r.getString("t") + ": " + r.getString("m"));
+                if (!"warn".equals(r.getString("l"))) errorCount++;
+                addPending(r);
+                Stats.reportSoon(ctx);
+            }
+        };
+    }
+
+    private static synchronized void addPending(JSONObject o) {
+        File f = pendingFile();
+        if (f == null) return;
+        List<String> lines = readLines(f);
+        lines.add(o.toString());
+        writeLines(f, lines.subList(Math.max(0, lines.size() - MAX_PENDING), lines.size()));
     }
 
     /** Error reports not yet sent (oldest first, at most 20). */
