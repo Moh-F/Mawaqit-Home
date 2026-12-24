@@ -88,7 +88,11 @@ final class PortraitLayout {
         return "font-size:" + u(Math.min(byHeight * text, byWidth)) + "!important;";
     }
 
-    String css() {
+    String css() { return css(100); }
+
+    /** @param sec size of the clock's seconds, percent of the hours: smaller seconds leave room for larger hours */
+    String css(int sec) {
+        float clock = 8f / (5f + 3f * sec / 100f);
         int inner = w - 2 * margin;
         float row = prayH / 5f;
         int card = Math.round(clockH * 0.74f), next = clockH - card;
@@ -106,7 +110,7 @@ final class PortraitLayout {
         // clock card: time, both dates side by side, next prayer under it
         c.append(".content .middle-bloc{").append(box(clockT, clockH)).append(wide()).append("}")
                 .append(".center-time{height:").append(u(card)).append("!important;padding:0!important;").append(round).append("}")
-                .append(".content .currentTime{").append(fs(card * 0.62f, inner * 0.205f))
+                .append(".content .currentTime{").append(fs(card * (sec < 100 ? 0.66f : 0.62f), inner * 0.205f * clock))
                 .append("height:68%!important;line-height:1!important;margin:0!important;display:flex!important}")
                 .append("#hijriDate,#gregorianDate{").append(fs(card * 0.19f, inner * 0.052f))
                 .append("top:68%!important;line-height:1.3!important;opacity:1!important;animation:none!important;transition:none!important;white-space:nowrap}")

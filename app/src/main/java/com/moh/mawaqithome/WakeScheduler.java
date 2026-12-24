@@ -38,10 +38,35 @@ public final class WakeScheduler {
     public static int[] loadFor(SharedPreferences p, int dayOffset) {
         Calendar day = Calendar.getInstance();
         day.add(Calendar.DAY_OF_YEAR, dayOffset);
-        String url = p.getString("url_v2", "");
+        String url = p.getString("url_v2", "");                            // no mosque chosen yet: no times, no adhan
         // Never accept an unbound calendar or the legacy per-day copy: it may belong to another mosque.
         if (url.isEmpty() || !MosqueTimes.hasFor(p, url)) return null;
         return MosqueTimes.forDate(p, day);
+    }
+
+    /** The user has entered his mosque's page. Until then no times are shown and no adhan is called. */
+    static boolean mosqueChosen(SharedPreferences p) {
+        return !p.getString("url_v2", "").isEmpty();
+    }
+
+    /**
+     * Last check before an adhan alarm may sound: this second is this prayer in the calendar of the mosque that is set
+     * now. An alarm set before the mosque was changed fails it.
+     */
+    static boolean isPrayerTime(SharedPreferences p, int idx, long target) {
+        if (idx < 0 || idx > 4) return false;
+        for (int d = -1; d <= 1; d++) {
+            int[] t = loadFor(p, d);
+            if (t == null) continue;
+            Calendar c = Calendar.getInstance();
+            c.set(Calendar.HOUR_OF_DAY, 0);
+            c.set(Calendar.MINUTE, 0);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            c.add(Calendar.DAY_OF_YEAR, d);
+            if (c.getTimeInMillis() + t[idx] * 60_000L == target) return true;
+        }
+        return false;
     }
 
     public static void save(SharedPreferences p, int[] t, String source) {
