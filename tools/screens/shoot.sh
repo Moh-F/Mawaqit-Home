@@ -31,7 +31,7 @@ picture() {      # name, settings file
   a exec-out screencap -p > "$OUT/$1.png"
   a forward tcp:9222 "localabstract:webview_devtools_remote_$(a shell pidof $PKG | tr -d '\r')" > /dev/null
   timeout 20 node "$HERE/rects.js" > "$OUT/$1.json" || true
-  a logcat -d | grep -aE "MawaqitHome: (LAYOUT|WEATHER|PAGE)|AndroidRuntime: |MawaqitHome.*(xception|rror)" | tail -8 | cut -c1-220
+  a logcat -d | grep -aE "MawaqitHome: (LAYOUT|WEATHER|PAGE|PRAYER|MATCH)|AndroidRuntime: |MawaqitHome.*(xception|rror)" | tail -8 | cut -c1-220
 }
 sed 's#</map>#    <int name="last_code" value="1" />\n</map>#' "$HERE/first.xml" > old.xml
 for s in $SIZES; do

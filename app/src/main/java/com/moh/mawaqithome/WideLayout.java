@@ -119,7 +119,8 @@ final class WideLayout {
         c.append(".top-content .content>div:first-child{").append(fact(right, rightL)).append(fact).append("}")
                 .append(".top-content .content>div:last-child{").append(fact(left, leftL)).append(fact).append("}")
                 .append(".content .custom-time{flex:1 1 0;min-height:0;width:100%!important;margin:0!important;padding:0!important;"
-                        + "background:rgba(0,0,0,.45);line-height:1.15!important;").append(round).append(CENTRE).append("}")
+                        + "background:rgba(0,0,0,.45);line-height:1.15!important;").append(round)
+                .append("display:flex;align-items:center!important;justify-content:center!important}")      // may be hidden by the page (imsak, Eid)
                 .append(factText("first-child", right)).append(factText("last-child", left))
                 .append(".joumouaa .prayer{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .4em}");
         c.append(".prayers{").append(box(margin, prayT, w - 2 * margin, prayH))

@@ -38,7 +38,8 @@ final class Look {
     }
 
     private static final Map<String, Object> ALL = new HashMap<>();
-    private static final Map<String, Object> LOW = new HashMap<>(), ON_TV = new HashMap<>(), LARGE = new HashMap<>();
+    private static final Map<String, Object> LOW = new HashMap<>(), ON_TV = new HashMap<>(), LARGE = new HashMap<>(),
+            TALL = new HashMap<>(), FLAT = new HashMap<>();
 
     static {
         // one typeface for the page and the cards: the system fonts for Arabic differ from device to device
@@ -65,14 +66,19 @@ final class Look {
         LOW.put("w_hum", false);
         LOW.put("w_age", false);
         LOW.put("moon_label_details", false);
+        FLAT.put("top_pct", 87);                // a tablet is close to the eyes: smaller icons, more room for the times
+        // upright the weather lies under the prayers, wide and low: fewer lines, larger text
+        TALL.put("w_hum", false);
+        TALL.put("w_age", false);
+        LARGE.putAll(TALL);
         LARGE.put("po_tile", 76);
-        LARGE.put("po_cards", 24);
     }
 
     /** The value of the new look for a key, null when the old default still holds. */
     static Object value(String key, int kind) {
-        Map<String, Object> own = kind == TV ? ON_TV : kind == WIDE_LOW ? LOW : kind == UP_LARGE ? LARGE : null;
-        Object v = own == null ? null : own.get(key);
+        Map<String, Object> own = kind == TV ? ON_TV : kind == WIDE_LOW ? LOW : kind == UP_LARGE ? LARGE
+                : kind == UP ? TALL : FLAT;
+        Object v = own.get(key);
         return v != null ? v : ALL.get(key);
     }
 

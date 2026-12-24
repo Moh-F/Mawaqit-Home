@@ -588,6 +588,18 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         super.attachBaseContext(base);
+        try {                                        // wall screens that are no TV box: the density of a phone would make everything tiny
+            SharedPreferences p = base.getSharedPreferences("cfg", MODE_PRIVATE);
+            android.util.DisplayMetrics dm = base.getResources().getDisplayMetrics();
+            int small = Math.min(dm.widthPixels, dm.heightPixels);
+            if (!isTvDevice(base) && small / dm.density >= 900f && p.getBoolean("norm_ui", true)
+                    && (Look.isNew(p) || p.getInt("last_code", 0) == 0)) {
+                android.content.res.Configuration c = new android.content.res.Configuration();
+                c.densityDpi = Math.round(160f * small / 540f);
+                applyOverrideConfiguration(c);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -2975,6 +2987,14 @@ public class MainActivity extends Activity {
             top = (a << 24) | (pc[0] & 0xFFFFFF);
             bot = (a << 24) | (pc[1] & 0xFFFFFF);
         }
+        if (style == 1 && Look.isNew(prefs)) {           // no frame: the picture just gets darker towards the edge of the screen
+            strip.setBackground(stripLift() > 0 ? null : new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0, bot}));
+            hair.setVisibility(View.INVISIBLE);
+            strip.setElevation(0f);
+            return;
+        }
+        hair.setVisibility(View.VISIBLE);
         // 3D: rounded top corners, gold rim, a glossy highlight layer and a raised edge
         GradientDrawable body = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{top, bot});
@@ -3242,9 +3262,10 @@ public class MainActivity extends Activity {
 
     private boolean inGrid(View v, String card) { return v != null && v.getVisibility() == View.VISIBLE && !moved(card); }
 
+    private int wideMargin() { return Math.round(Math.min(sizeW * 0.0175f, topH * 0.035f)); }
+
     private WideLayout wideGeom() {
-        int m = Math.round(Math.min(sizeW * 0.0175f, topH * 0.035f));
-        return new WideLayout(sizeW, topH - stripLift(), m, pillsShown() ? dp(24) : 0,
+        return new WideLayout(sizeW, topH - stripLift(), wideMargin(), pillsShown() ? dp(24) : 0,
                 inGrid(cdCard, "cd") || inGrid(moonCard, "moon"), inGrid(weatherCard, "w"));
     }
 
@@ -3276,6 +3297,9 @@ public class MainActivity extends Activity {
         lp.width = Math.round(bw / s);
         lp.height = Math.round(bh / s);
         v.setLayoutParams(lp);
+        String rad = v == weatherCard ? "w_radius" : v == cdCard ? "cd_radius" : "moon_card_r";
+        if (!prefs.contains(rad) && v.getBackground() instanceof GradientDrawable)      // the same corners as the page's boxes
+            ((GradientDrawable) v.getBackground()).setCornerRadius((portrait() ? dp(14) : wideMargin() * 0.9f) / s);
         putCard(v, x, y, s);
     }
 
@@ -3446,6 +3470,9 @@ public class MainActivity extends Activity {
             labelH = dp(4);
             stripH = rows * dp(Math.max(40, Math.min(100, prefs.getInt("po_tile", 60)))) + (rows - 1) * tileGap() + labelH + dp(9);
             fillMode = true;
+        } else if (Look.isNew(prefs) && !isTvDevice(this)) {
+            stripH -= labelH - dp(4);                // no name line without a remote
+            labelH = dp(4);
         }
         topH = h - stripH;
         pageRatio = topH / (float) h;
@@ -3576,7 +3603,11 @@ public class MainActivity extends Activity {
         boolean mismatch = have && "bad".equals(prefs.getString("mq_match", ""));
         String text;
         int dot, bgc;
-        if (!have) {
+        if (!have && !mqFailed) {                    // first start: nothing went wrong, the page is still being read
+            text = "⏳ جارٍ قراءة أوقات الصلاة من صفحة المسجد…";
+            dot = 0xFFF4C95D;
+            bgc = 0x59000000;
+        } else if (!have) {
             text = "⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ";
             dot = 0;
             bgc = 0xCCB3261E;
@@ -3653,7 +3684,10 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) timesBadge.getLayoutParams();
         bl.gravity = Gravity.TOP | (up && !alert ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL);
         bl.leftMargin = bl.rightMargin = up ? dp(12) : 0;
-        if (up) bl.topMargin = dp(alert ? 32 : 6);
+        final boolean inPlace = up && Look.isNew(prefs);      // the message takes the line of the device name, not the mosque's
+        if (up) bl.topMargin = dp(alert && !inPlace ? 32 : inPlace && alert ? 3 : 6);
+        timesBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, inPlace && alert ? 9.5f : 12f);
+        if (inPlace) devLabel.setVisibility(alert || !prefs.getBoolean("dev_name", true) ? View.GONE : View.VISIBLE);
         timesBadge.setSingleLine(!(up && alert));
         if (up && alert) {
             timesBadge.setMaxLines(4);
