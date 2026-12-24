@@ -67,6 +67,7 @@
 
     /** A value from settings.json in TV form, or undefined when the TV cannot use it. */
     function fromRemote(k, v, def) {
+        if (k === 'url') return typeof v === 'string' && /^https:\/\//.test(v) ? v : undefined;   // never takes the mosque away
         if (SOUND[k]) {
             if (typeof v !== 'string') return undefined;
             if (v === '' || /^https:\/\//.test(v)) return v;
@@ -81,6 +82,7 @@
 
     /** A TV value in settings.json form, or undefined when it should not travel. */
     function toRemote(k, v) {
+        if (k === 'url' && !v) return undefined;                       // no mosque chosen here: nothing to tell the others
         if (SOUND[k]) {
             if (typeof v !== 'string') return undefined;
             if (v === '' || /^https?:\/\//.test(v)) return v;

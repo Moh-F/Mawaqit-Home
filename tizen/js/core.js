@@ -595,8 +595,71 @@
     /** The event of an adhkar set. */
     function afterAzkarEvent(z) { return z === 'after' ? 'iqama' : z === 'sleep' ? 'sleep' : 'azkar'; }
 
+    /**
+     * Frame table of an MP3 file: {sr, spf, off} (off[i] = byte where frame i starts, the last entry = end of the
+     * sound), or null for anything else. The info frame of the encoder (Xing / Info / VBRI) holds no sound: left out.
+     */
+    function mp3Map(b) {
+        var BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+        var n = b.length, p = 0, sr = 0, spf = 0, off = [], h, x;
+        var head = function (o) {
+            if (o + 4 > n || b[o] !== 0xFF || (b[o + 1] & 0xE0) !== 0xE0) return null;
+            var v = (b[o + 1] >> 3) & 3, br = b[o + 2] >> 4, s = (b[o + 2] >> 2) & 3;
+            if (v === 1 || ((b[o + 1] >> 1) & 3) !== 1 || !br || br === 15 || s === 3) return null;      // MPEG 1 / 2 / 2.5, layer III
+            var rate = [44100, 48000, 32000][s] >> (v === 3 ? 0 : v === 2 ? 1 : 2);
+            return {v1: v === 3, sr: rate, mono: b[o + 3] >> 6 === 3,
+                len: Math.floor((v === 3 ? 144 * BR1[br] : 72 * BR2[br]) * 1000 / rate) + ((b[o + 2] >> 1) & 1)};
+        };
+        if (n > 10 && b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) p = 10 + (b[6] << 21 | b[7] << 14 | b[8] << 7 | b[9]);     // ID3v2 tag
+        while (p + 4 <= n) {
+            h = head(p);
+            if (!h || (sr && h.sr !== sr) || (!sr && p + h.len < n && !head(p + h.len))) { p++; continue; }          // not a frame: look on
+            if (p + h.len > n) break;                                                                               // cut off at the end
+            if (!sr) {
+                sr = h.sr; spf = h.v1 ? 1152 : 576;
+                x = p + 4 + (h.v1 ? (h.mono ? 17 : 32) : (h.mono ? 9 : 17));
+                var tag = String.fromCharCode(b[x], b[x + 1], b[x + 2], b[x + 3]), vbri = String.fromCharCode(b[p + 36], b[p + 37], b[p + 38], b[p + 39]);
+                if (tag === 'Xing' || tag === 'Info' || vbri === 'VBRI') { p += h.len; continue; }
+            }
+            off.push(p);
+            p += h.len;
+            x = p;
+        }
+        if (off.length < 10) return null;
+        off.push(x);
+        return {sr: sr, spf: spf, off: off};
+    }
+
+    /** How many parts of about `secs` seconds the sound is decoded in (1 = in one go). */
+    function mp3Parts(m, secs) { return Math.max(1, Math.round((m.off.length - 1) * m.spf / m.sr / secs)); }
+
+    /**
+     * Part k of n: the bytes from..to to decode, its length in seconds, and how much sound follows it (tail). A frame
+     * borrows bits from the frames before it, so 12 frames ahead of the part are decoded too and not played.
+     */
+    function mp3Part(m, n, k) {
+        var all = m.off.length - 1, a = Math.round(all * k / n), z = Math.round(all * (k + 1) / n), e = Math.min(all, z + 2), f = m.spf / m.sr;
+        return {from: m.off[Math.max(0, a - 12)], to: m.off[e], frames: e - Math.max(0, a - 12), at: a * f, len: (z - a) * f, tail: (e - z) * f};
+    }
+
+    /**
+     * The bytes of a part as an MP3 of its own (Uint8Array). An info frame with the number of frames comes first:
+     * without it the decoder guesses the length from the bit rate and cuts a variable-bit-rate file short.
+     */
+    function mp3Slice(b, p) {
+        var v1 = ((b[p.from + 1] >> 3) & 3) === 3, h2 = (b[p.from + 2] & 0x0C) | (v1 ? 0x50 : 0x80);                // 64 kbit/s, same sample rate
+        var rate = [44100, 48000, 32000][(h2 >> 2) & 3] >> (v1 ? 0 : ((b[p.from + 1] >> 3) & 3) === 2 ? 1 : 2);
+        var len = Math.floor((v1 ? 144 : 72) * 64000 / rate), mono = b[p.from + 3] >> 6 === 3;
+        var o = new Uint8Array(len + p.to - p.from), x = 4 + (v1 ? (mono ? 17 : 32) : (mono ? 9 : 17));
+        o[0] = 0xFF; o[1] = b[p.from + 1] | 1; o[2] = h2; o[3] = b[p.from + 3];
+        [0x58, 0x69, 0x6E, 0x67, 0, 0, 0, 1, p.frames >>> 24, (p.frames >> 16) & 255, (p.frames >> 8) & 255, p.frames & 255].forEach(function (c, i) { o[x + i] = c; });   // "Xing", flags, frames
+        o.set(b.subarray(p.from, p.to), len);
+        return o;
+    }
+
     var api = {
         AFTER: AFTER, afterMode: afterMode, afterTarget: afterTarget, afterAzkarEvent: afterAzkarEvent,
+        mp3Slice: mp3Slice, mp3Map: mp3Map, mp3Parts: mp3Parts, mp3Part: mp3Part,
         phaseTheme: phaseTheme, THEME_SKY: THEME_SKY, ramadanNow: ramadanNow, ramadanTimes: ramadanTimes,
         skyPhase: skyPhase, prayerSpan: prayerSpan,
         DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, MW_KEY: MW_KEY,
