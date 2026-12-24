@@ -1,7 +1,7 @@
 # CLAUDE.md — Mawaqit Home
 
 > ذاكرة المشروع لـ Claude. اقرأها كاملة قبل أي عمل، وحدّثها في نهاية كل مهمة (انظر «قاعدة التحديث» بالأسفل).
-> آخر تحديث: 2026-12-24 · Android `2.1.90+` (رقم البناء من CI) · Samsung TV `tizen 1.14.2`
+> آخر تحديث: 2026-12-24 · Android `2.1.405` · Samsung TV `tizen 1.14.2`
 > 🗺️ **المرجع الشامل لكل التطبيقات:** `Moh-F/App-Template/docs/PROJECTS_OVERVIEW.md` (المصدر الوحيد). عند أي تغيير في هذا التطبيق (إصدار، ميزة، قرار، مشكلة مفتوحة) حدّث سطره هناك أيضاً بـ PR صغير على App-Template.
 
 ## قواعد العمل الثابتة (متفق عليها مع Moh)
@@ -10,6 +10,7 @@
 - لا يوجد Android SDK في بيئة Claude: CI هو المترجم. ادفع، اقرأ سجل CI، أصلح.
 - قل بوضوح ما تم اختباره وما لم يُختبر (مثلاً: «بُني أخضر على CI؛ لم يُجرَّب على جهاز»).
 - كل تغيير عبر PR إلى `main`، ونهاية كل PR قسم `Tested` / `Not tested`.
+- طلب يرفع `VERSION_NAME` (أندرويد) لا يُدمج إلا بعد أن يجرّب Moh النسخة التجريبية ويكتب «اعتمد». الطلبات التي لا ترفعه تُدمج بعد نجاح CI ولا تنشر شيئاً على أندرويد.
 - كل تغيير بصري يُضاف كخيار في الإعدادات (يُعدّل من الريموت أو صفحة الجوال بدون بناء جديد).
 
 ## ما هو التطبيق
@@ -24,7 +25,7 @@
     `SleepUtil`/`WakeUtil` (HDMI-CEC + Alexa)، `HaHook` (Home Assistant webhook)، `RemoteSync` (مزامنة الإعدادات عبر GitHub)،
     `LogCloud` (رفع السجل)، `Stats` (لوحة التحكم المشتركة)، `Redact` (حذف البيانات الحساسة قبل الإرسال)، `Updater`، `PhoneServer` (صفحة الجوال على LAN).
   - `applicationId com.moh.mawaqithome` · `minSdk 22` · `targetSdk 28` (مقصود: تثبيت جانبي على Fire OS 6).
-  - `versionName = 2.1.<run_number>` و `versionCode = 100 + run` — الرقم يأتي تلقائياً من رقم تشغيل CI.
+  - `versionName` = `VERSION_NAME` في `gradle.properties` (يُرفع يدوياً منذ 12-24)، و`versionCode = 300 + رقم تشغيل build.yml`: لا تُعِد تسمية هذا الملف، وإلا يبدأ الرقم من 1 وتتوقف التحديثات.
 - **Samsung TV (Tizen 3.0+, Chromium 47):** `tizen/` تطبيق ويب `.wgt` بـ ES5 فقط (لا `let`/arrow/CSS variables/flex gap).
   `tizen/js/{app,core,data,menu,player,store,ui,sync}.js` (+ `crypto.js`, `qrcode.js` منقولان من FA IPTV)، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
   التحديث الذاتي: `tizen/js/ota.js` + المُحمِّل `tizen/shell/boot.js` + `tizen/tools/stage.js` (يجمع السكربتات في `js/mh.js` ويولّد `tizen-ota-s<shell>.json`).
@@ -33,8 +34,9 @@
 - `audio/` مكتبة أذان/دعاء/أذكار مدمجة. `tools/stamp_icon.py` يطبع رقم الإصدار على الأيقونة، `tools/moon_texture.py`.
 
 ## البناء والإصدار
-- `build.yml`: كل push إلى `main` (ما عدا `tizen/**`) → APK موقّع → يحذف ويعيد إنشاء release باسم **`latest`** (ملاحظاته فيها `versionCode=N`) والتحديث الداخلي يقرأه.
-  الأسرار: `KEYSTORE_B64`, `KEYSTORE_PASSWORD`. بدونها: compile check فقط. تغيير `CLAUDE.md` وحده لا يبني APK جديداً.
+- `build.yml`، تجربة قبل النشر (12-24، مثل Device Agent): PR غير مسودة يرفع `VERSION_NAME` في `gradle.properties` (+ `release_notes/{ar,en,de}.md`) ← APK موقّع يُثبَّت فوق النسخة المنشورة على محاكي ويُشغَّل، ثم prerelease باسم `trial-vX.Y.Z-bN` لأجهزة التجربة فقط (`/v1/trial` في اللوحة). بعد الدمج يُنشر الملف نفسه بنفس رقم البناء في release باسم **`latest`** (يُحذف ويُعاد إنشاؤه، ملاحظاته فيها `versionCode=N`) والتحديث الداخلي يقرأه.
+- الدمج بدون رفع الرقم لا ينشر شيئاً (قبل 12-24 كان كل دمج يصل للجميع). المدموج يجب أن يطابق المجرَّب (`scripts/trial.sh source`، بلا `tizen/`)، وإلا يفشل النشر: حدّث الفرع من `main` قبل الدمج ليُبنى تجريبي جديد. PR مسودة = بلا نسخة تجريبية.
+- التطبيق لا يسأل `/v1/trial` بعد (يأتي مع المحدّث الموحّد)، فالنسخة التجريبية تُثبَّت يدوياً. الأسرار: `KEYSTORE_B64`, `KEYSTORE_PASSWORD`.
 - `pr-check.yml`: يبني debug لكل PR.
 - `tizen.yml` + `tizen-release.yml`: كل دمج يغيّر `tizen/` ورقم `config.xml` بدون release → يختبر ويوقّع وينشر `tizen-vX.Y.Z` (لا يُعلَّم latest).
   شهادات Samsung أُضيفت كأسرار 12-06 (`TIZEN_AUTHOR_P12_B64`, `TIZEN_DISTRIBUTOR_P12_B64`, `TIZEN_AUTHOR_PASSWORD`, `TIZEN_DISTRIBUTOR_PASSWORD`، نفس شهادة FA IPTV من `%USERPROFILE%\SamsungCertificate\FA`). التثبيت: `tizen/tools/install-tv.ps1 -TvIp <ip>`.
@@ -162,7 +164,7 @@
 - مهلة الفتح قبل القراءة المجدولة (12-18): Tizen اختبار وحدة فقط (`C.openLead`)، Android بُني على CI فقط. لم يُجرَّب على الأجهزة؛ منبّه Tizen على UE50MU6170 قد لا يكون دقيقاً بالثانية للمهل القصيرة جداً (1–5 ث).
 - صوت التلفاز رقماً (Android، 12-18): بُني على CI فقط. لم يُجرَّب: UPnP 9197 على UE50MU6170 (هل يرد `GetVolume` والتلفاز يعمل؟)، ولا هل صوت Google TV/Fire TV ثابت (`isVolumeFixed`) — إذا كان ثابتاً ولم يرد التلفاز تظهر رسالة «تعذّرت القراءة» ويبقى الصوت بالنسبة.
 - إعدادات Android الجانبية (12-18): بُنيت على CI فقط، لم تُجرَّب على جهاز (سلاسة تصغير WebView/فيديو الخلفية على Fire Stick، اللوحة السفلية على S24 بالوضع الطولي، الكيبورد في حقول النص).
-- لا يوجد `CHANGELOG.md` لنسخة Android (الإصدار يُرقَّم تلقائياً).
+- لا يوجد `CHANGELOG.md` لنسخة Android (ملاحظات الإصدار في `release_notes/`).
 
 ## العلاقة بالتطبيقات الأخرى
 - `Moh-F/mawaqit-sync` (خاص): ملف `sync/settings.json` للإعدادات المشتركة + `logs/<اسم الجهاز>.txt` (السجلات المرفوعة).

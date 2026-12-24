@@ -1,0 +1,3 @@
+- Neues Aussehen bei der Erstinstallation und nach dem Zurücksetzen, passend für jede Bildschirmgröße. Bestehende Installationen bleiben unverändert.
+- Keine Gebetszeiten und kein Adhan, bevor du deine Moschee gewählt hast.
+- Kleinere Sekunden in der Uhr des neuen Aussehens.
