@@ -1,5 +1,21 @@
 # Mawaqit Home for Samsung TV
 
+## 1.18.0
+- The app now speaks Arabic, German and English: menus, prayer board, dates, weather, messages. Settings > Look and fonts > Language; the screen changes at once. In German and English everything runs from left to right.
+- A TV that already uses the app stays Arabic. A new installation follows the language of the TV (English if it is another one).
+- The Quran, adhkar, du'a and the spoken sentence before the adhan stay Arabic. The language is set on each TV and is not synced.
+- التطبيق الآن بالعربية والألمانية والإنجليزية: القوائم ولوحة الأوقات والتواريخ والطقس والرسائل. الإعدادات ← المظهر والخطوط ← اللغة، وتتبدّل الشاشة فوراً. في الألمانية والإنجليزية كل شيء من اليسار لليمين.
+- التلفاز الذي يستخدم التطبيق الآن يبقى على العربية. التثبيت الجديد يتبع لغة التلفاز (وإلا الإنجليزية).
+- القرآن والأذكار والدعاء والجملة المنطوقة قبل الأذان تبقى عربية. اللغة لكل تلفاز وحده ولا تُزامن.
+
+## 1.14.3
+- Fix: a long surah (al-Baqarah) stopped after about 50 minutes. Every ayah was decoded whole in the TV's memory, and the two-minute ayah 102 comes right there. Long ayahs are now decoded in pieces of about 15 seconds, joined without a seam, so memory stays low from the first ayah to the last.
+- Fix: when the internet dropped during a reading, the ayahs that did not load were skipped one after the other to the end of the surah. The reading now waits ("لا يوجد اتصال بالإنترنت") and goes on at the same ayah when the connection is back. After 15 minutes without internet it ends.
+- If the TV closes the app in the middle of a reading, opening it within 15 minutes goes on from the same place. Not after Back or a normal exit.
+- إصلاح: السور الطويلة (البقرة) كانت تتوقف بعد حوالي 50 دقيقة، لأن كل آية كانت تُحمَّل كاملة في ذاكرة التلفاز، والآية 102 (دقيقتان) تأتي هناك تماماً. الآن تُقرأ الآيات الطويلة على مقاطع قصيرة متصلة بلا فاصل.
+- إصلاح: عند انقطاع الإنترنت كانت الآيات تُتخطى حتى نهاية السورة. الآن تنتظر القراءة وتكمل من نفس الآية حين يعود الاتصال (وتنتهي بعد 15 دقيقة بلا إنترنت).
+- إذا أغلق التلفاز التطبيق أثناء القراءة، ففتحه خلال 15 دقيقة يكمل من نفس الموضع.
+
 ## 1.14.2
 - No built-in mosque any more: until the user enters the link of their own mosque there are no prayer times and no adhan, and the screen says how to choose one. A TV that already uses the app keeps its mosque, also after resetting the settings.
 - Changing the mosque removes the old mosque's times and alarms at once, before the new page is read.

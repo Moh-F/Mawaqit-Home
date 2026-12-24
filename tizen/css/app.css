@@ -482,3 +482,28 @@ body.anim #pre { -webkit-animation: fxFade .5s ease-out; animation: fxFade .5s e
 body.anim #notice { -webkit-animation: fxFade .4s ease-out; animation: fxFade .4s ease-out; }
 body.anim .fx.fx-out { -webkit-animation: fxOut .28s ease-in forwards !important; animation: fxOut .28s ease-in forwards !important; pointer-events: none; }
 body:not(.anim) #menu { -webkit-animation: none; animation: none; }
+
+/* ================================================================ left-to-right languages (body.ltr, js/i18n.js): the same screens, mirrored inside; Quran, adhkar and du'a stay right-to-left */
+#dua { direction: rtl; }
+body.ltr #dua .evbar { direction: ltr; }
+body.ltr #bMoon { margin: 0 16px 0 0; }
+body.ltr #board .b-nt, body.ltr #board .b-bar, body.ltr #board .b-row, body.ltr #board .b-p .tg, body.ltr #tstat, body.ltr #iqTime.txt, body.ltr #notice, body.ltr .evbar, body.ltr #plTimes,
+body.ltr #plBar, body.ltr .mi .v, body.ltr .mi.info { direction: ltr; }
+body.ltr #board .b-ticker b { margin: 0 10px 0 0; }
+body.ltr #board .b-rw { margin: 0 40px 0 0; }
+body.ltr .evbar .l { text-align: left; } body.ltr .evbar .e { text-align: right; }
+body.ltr .evbar .fill, body.ltr #plFill { right: auto; left: 0; }
+body.ltr #plT0 { text-align: left; padding: 0 22px 0 0; } body.ltr #plT1 { text-align: right; padding: 0 0 0 22px; }
+body.ltr #plKnob { right: auto; left: 0; margin: -12px 0 0 -12px; -webkit-transition: left .4s linear; transition: left .4s linear; }
+body.ltr.sside .tile { text-align: left; }
+body.ltr.sside .tile img, body.ltr.sside .tile .ic { margin: 0 16px 0 0; }
+body.ltr #menuList { padding: 14px 36px 20px 28px; } body.ltr.mside #menuList { padding: 12px 26px 18px 18px; }
+body.ltr #menuScroll { left: auto; right: 14px; }
+body.ltr .mi .mic { margin: 0 20px 0 0; } body.ltr.mside .mi .mic { margin: 0 14px 0 0; }
+body.ltr .mi .v { margin: 0 0 0 20px; } body.ltr.mside .mi .v { margin: 0 0 0 12px; }
+body.ltr .mi .chev { margin: 0 0 0 14px; -webkit-transform: scaleX(-1); transform: scaleX(-1); }
+body.ltr .mi .sw { margin: 0 0 0 20px; }
+body.ltr .mi .sw i { right: 39px; } body.ltr .mi .sw.on i { right: 5px; }
+body.ltr #menuHint .hk { margin: 0 26px 0 0; } body.ltr.mside #menuHint .hk { margin: 0 16px 0 0; }
+body.ltr #menuHint .hk b { margin: 0 8px 0 0; }
+body.ltr #notice .t { margin: 0 0 0 18px; }

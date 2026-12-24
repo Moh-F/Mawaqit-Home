@@ -330,4 +330,41 @@ t('ayah 1 loses the Bismillah the text source puts before it (BOM, Uthmani marks
     assert.strictEqual(C.dropBasmala('الٓمٓ'), 'الٓمٓ');
 });
 
+t('MP3 in parts: every frame once, each part an MP3 of its own with its frame count', function () {
+    var b = new Uint8Array(require('fs').readFileSync(require('path').join(__dirname, '../tizen/audio/Makkah.mp3')));
+    var m = C.mp3Map(b), all = m.off.length - 1, n = C.mp3Parts(m, 15), sum = 0;
+    assert.strictEqual(m.sr, 16000);
+    assert.strictEqual(m.spf, 576);
+    assert.ok(Math.abs(all * m.spf / m.sr - 202.46) < 0.1, 'length');
+    assert.strictEqual(n, 13);
+    for (var k = 0; k < n; k++) {
+        var p = C.mp3Part(m, n, k);
+        assert.ok(Math.abs(p.at - sum) < 1e-6 && p.len > 14 && p.len < 17);
+        sum += p.len;
+        var s = C.mp3Slice(b, p), sm = C.mp3Map(s);
+        assert.strictEqual(sm.off.length - 1, p.frames);                  // the info frame is not counted as sound
+        assert.ok(p.frames * m.spf / m.sr >= p.len + p.tail - 1e-6);
+        assert.ok(s.length < 60000);
+    }
+    assert.ok(Math.abs(sum - all * m.spf / m.sr) < 1e-6);
+    assert.strictEqual(C.mp3Parts(m, 1000), 1);
+});
+
+t('MP3 frame table: ID3 tag, encoder info frame and a cut-off end are not sound; a WAV is none', function () {
+    var fr = function (tag) { var f = new Uint8Array(417); f.set([0xFF, 0xFB, 0x90, 0x00]); if (tag) f.set([0x49, 0x6E, 0x66, 0x6F], 36); return f; };   // 128k 44.1 kHz stereo
+    var id3 = new Uint8Array(110); id3.set([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 100]);
+    var parts = [id3, fr(true)], len;
+    for (var i = 0; i < 20; i++) parts.push(fr());
+    parts.push(fr().subarray(0, 200));
+    len = parts.reduce(function (a, p) { return a + p.length; }, 0);
+    var b = new Uint8Array(len), o = 0;
+    parts.forEach(function (p) { b.set(p, o); o += p.length; });
+    var m = C.mp3Map(b);
+    assert.strictEqual(m.off.length, 21);
+    assert.strictEqual(m.off[0], 110 + 417);
+    assert.strictEqual(m.off[20], 110 + 21 * 417);
+    assert.strictEqual(C.mp3Map(new Uint8Array(require('fs').readFileSync(require('path').join(__dirname, '../tizen/audio/ann/ann_0.wav')))), null);
+    assert.strictEqual(C.mp3Map(new Uint8Array(5000)), null);
+});
+
 console.log(n + ' tests passed');

@@ -74,7 +74,7 @@ server.listen(0, async function () {
     var mode = function () { return page.evaluate(function () { return Player.mode; }); };
     var check = function (c, msg) { if (!c) { errors.push('FAIL: ' + msg); console.log('FAIL: ' + msg); } else console.log('ok - ' + msg); };
 
-    await page.addInitScript(function () { if (!localStorage.getItem('mh.url')) localStorage.setItem('mh.url', '"https://mawaqit.net/ar/test-mosque"'); });
+    await page.addInitScript(function () { if (!localStorage.getItem('mh.url')) localStorage.setItem('mh.url', '"https://mawaqit.net/ar/test-mosque"'); if (!localStorage.getItem('mh.lang')) localStorage.setItem('mh.lang', '"ar"'); });
     await page.goto(base + 'index.html');
     await page.waitForFunction(function () { return document.getElementById('splash').classList.contains('gone'); }, null, {timeout: 15000});
     await page.waitForTimeout(800);
@@ -356,6 +356,9 @@ server.listen(0, async function () {
     await page.unroute('**/Islam_Sobhi.mp3');
     await page.evaluate(function () { Player.stop(false); Store.set('adhan_url', 'Makkah.mp3'); });
 
+    await page.route('**/everyayah.com/**', function (route) {                        // ayahs of ~15 s (one part each)
+        route.fulfill({status: 200, contentType: 'audio/mpeg', headers: {'Access-Control-Allow-Origin': '*'}, body: mp3.slice(0, 30000)});
+    });
     // Quran through Web Audio: each ayah scheduled on the audio clock exactly where the previous one ends
     await page.evaluate(function () { Store.set('adhan_on', false); Store.set('q_wa', true); Player.stop(false); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
     await page.waitForTimeout(3000);
@@ -373,6 +376,7 @@ server.listen(0, async function () {
     await page.waitForTimeout(1500);
     check(await page.evaluate(function () { var q = Player.q; return q && q.wa && q.i === 1 && q.sched && q.sched[1] && q.srcs.length > 0; }), 'Next key restarts the clock at the next ayah');
     await page.evaluate(function () { Player.stop(false); Store.set('q_wa', false); });
+    await page.unroute('**/everyayah.com/**');
 
     // 1.9.7: a long reading must not keep every played ayah in memory, and must never hang on one that does not come
     var clip = fs.readFileSync(path.join(ROOT, 'audio', 'ann', 'ann_0.wav'));          // ~2 s "ayahs"
@@ -392,6 +396,51 @@ server.listen(0, async function () {
     check(hang.again && hang.off && hang.wa === false, 'an ayah that never loads: tried again, then the <audio> player goes on (' + JSON.stringify(hang) + ')');
     await page.evaluate(function () { Player.stop(false); Store.set('q_wa', false); });
     await page.unroute('**/everyayah.com/**');
+
+    // 1.14.3: a long ayah is decoded in parts, never whole (al-Baqarah 102 ran the TV out of memory)
+    var longMp3 = fs.readFileSync(path.join(ROOT, 'audio', 'Makkah.mp3'));             // 202 s as every ayah
+    var offline = false;
+    await page.route('**/everyayah.com/**', function (route) {
+        if (offline) return route.abort('internetdisconnected');
+        route.fulfill({status: 200, contentType: 'audio/mpeg', headers: {'Access-Control-Allow-Origin': '*'}, body: longMp3});
+    });
+    await page.evaluate(function () { Store.set('q_wa', true); Player.quran({s: 1, a: 0, b: 0, r: ''}, true, {n: 2, sec: 180, tries: 1}); });
+    await page.waitForTimeout(4000);
+    var held = function () {
+        return page.evaluate(function () {
+            var q = Player.q, secs = 0, k;
+            if (!q || !q.wa) return {wa: q && q.wa};
+            q.srcs.forEach(function (x) { secs += x.buffer.duration; });
+            for (k in q.bufs) for (var p in q.bufs[k].buf) secs += q.bufs[k].buf[p].b.duration;
+            var sc = q.sched[q.i];
+            return {wa: q.wa, n: q.items[q.i].n, sec: Math.round(Player.WA.ctx.currentTime - sc.t), secs: Math.round(secs), kept: Store.cacheGet('reading')};
+        });
+    };
+    var h1 = await held();
+    check(h1.wa && h1.n === 2 && h1.sec >= 170 && h1.sec <= 182, 'a cut-off reading goes on inside its ayah (' + JSON.stringify(h1) + ')');
+    check(h1.secs < 80, 'long ayahs: only parts are decoded in memory (' + h1.secs + ' s of sound, whole ayahs would be 606 s)');
+    check(h1.kept && h1.kept.n === 2 && h1.kept.item.s === 1, 'the place of the reading is kept');
+    // network gone when the last ayah is needed: wait there, then go on with it (it used to skip to the end)
+    offline = true;
+    await page.evaluate(function () { var q = Player.q; q.bufs = {}; q.pre = {}; q.wait = {}; });
+    await page.evaluate(function () { Player.q.i = 2; Player.q.sched = null; Player.qPlay(); });
+    await page.waitForTimeout(6000);
+    var w1 = await page.evaluate(function () { return {i: Player.q && Player.q.i, info: document.getElementById('plInfo').textContent}; });
+    check(w1.i === 2 && /لا يوجد اتصال/.test(w1.info), 'no network: the reading waits at its ayah (' + JSON.stringify(w1) + ')');
+    offline = false;
+    await page.waitForTimeout(7000);
+    var w2 = await held();
+    check(w2.wa && w2.n === 3 && !/لا يوجد/.test(await page.evaluate(function () { return document.getElementById('plInfo').textContent; })), 'network back: goes on with the same ayah (' + JSON.stringify(w2) + ')');
+    await page.evaluate(function () { Player.stop(false); });
+    check(await page.evaluate(function () { return !Store.cacheGet('reading') && Player.cutOff(Date.now()) === null; }), 'a stopped reading is not started again later');
+    check(await page.evaluate(function () {
+        var now = Date.now(), r = {item: {s: 2}, n: 102, sec: 40, at: now - 60000, tries: 0}, a, b;
+        Store.cachePut('reading', {item: {s: 2}, n: 102, sec: 40, at: now - 3600000, tries: 0}); a = Player.cutOff(now);
+        r.tries = 3; Store.cachePut('reading', r); b = Player.cutOff(now);
+        return a === null && b === null;
+    }), 'not after an hour, and not for ever at the same ayah');
+    await page.unroute('**/everyayah.com/**');
+    await page.evaluate(function () { Store.set('q_wa', false); });
 
     // Quran through one <audio> (the switch off, or Web Audio missing)
     await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
