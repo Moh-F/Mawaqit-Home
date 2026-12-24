@@ -43,7 +43,10 @@ public class AdhanReceiver extends BroadcastReceiver {
         AdhanPrep.allow(ctx, idx, fTarget, test);                      // the prepared sound starts on its second
         WakeUtil.wakeScreen(ctx, 3 * 60_000L);
         if (off) WakeUtil.adbWake(ctx);
-        if (pause > 0 || test) WakeUtil.pauseMedia(ctx);
+        if (pause > 0 || test) {
+            WakeUtil.pauseMedia(ctx);                                  // first: it checks whether something is playing
+            AdhanLink.hold(ctx, Math.max(0L, target - now) + AdhanLink.OPEN_MS, "adhan soon");
+        }
 
         final BroadcastReceiver.PendingResult pr = goAsync();
         Runnable go = new Runnable() {

@@ -275,6 +275,7 @@ final class AdhanPrep {
         try {
             mp.start();
             startedAt = System.currentTimeMillis();
+            if (AdhanLink.active()) AdhanLink.hold(app, AdhanLink.ADHAN_MS, "adhan");
             AppLog.info("READY", name() + ": started " + (startedAt - target) + " ms after its second");
             if (!test) logMatch(app, idx, startedAt);
         } catch (Exception e) {
@@ -290,6 +291,7 @@ final class AdhanPrep {
         if (cur == this) cur = null;
         release();
         TvVolume.restore(app, "adhan end");
+        AdhanLink.end(app, "adhan end");
         WakeUtil.resumeMedia(app);
     }
 
