@@ -859,6 +859,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         destroyed = true;
         if (adhanRunning) AdhanPrep.launcherPlaying = false;
+        if (adhanRunning || iqView != null) AdhanLink.end(this, "launcher closed");
         try {
             unregisterReceiver(netRx);
         } catch (Exception ignored) {
@@ -9371,18 +9372,22 @@ public class MainActivity extends Activity {
         if (adhanRunning) return;
         if (quranRunning) stopQuran(false);                         // the adhan always comes first
         if (!test) {
-            if (!prefs.getBoolean("adhan_on", false)) return;
             String key = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date())
                     + "-" + idx;
-            if (key.equals(prefs.getString("adhan_last", ""))) return;
+            if (!prefs.getBoolean("adhan_on", false) || key.equals(prefs.getString("adhan_last", ""))) {
+                AdhanLink.end(this, "no adhan");
+                return;
+            }
             prefs.edit().putString("adhan_last", key).apply();
             int sm = soundMode();
             if (sm != 0) {                                     // phone on vibrate / silent / do-not-disturb
                 AppLog.info("ADHAN", "not played: sound mode " + sm);
                 if (sm == 1) vibrateAlert();
+                AdhanLink.end(this, "silent phone");
                 return;
             }
         }
+        if (AdhanLink.active()) AdhanLink.hold(this, AdhanLink.ADHAN_MS, "adhan");
         adhanReturn = annReturn != null ? annReturn : prefs.getBoolean("adhan_return", true) && !resumed
                 && HomeWatch.previousIsRealApp();
         annReturn = null;
@@ -9908,7 +9913,13 @@ public class MainActivity extends Activity {
         TvVolume.restore(this, "adhan end");
         if (!adhanTestCur) HaHook.send(this, "adhan_end", adhanIdxCur, null);
         handler.postDelayed(() -> applyWeatherVis(true), 300L);
-        if (startIqama()) return;                                        // iqama countdown, then the prayer, then back
+        if (startIqama()) {                                              // iqama countdown, then the prayer, then back
+            if (AdhanLink.active() && prefs.getBoolean("iq_block", true))
+                AdhanLink.hold(this, iqEnd - System.currentTimeMillis() + AdhanLink.OPEN_MS, "iqama");
+            else AdhanLink.end(this, "adhan end");
+            return;
+        }
+        AdhanLink.end(this, "adhan end");
         AppLog.info("ADHAN", "finished; returning to previous app: " + adhanReturn);
         finishReturn(adhanReturn);
     }
@@ -10020,6 +10031,7 @@ public class MainActivity extends Activity {
         applyWeatherVis(true);
         if (natural) HaHook.send(this, "prayer_end", iqIdx, null);
         AppLog.info("IQAMA", natural ? "finished" : "cancelled");
+        AdhanLink.end(this, "iqama end");
         if (natural && prefs.getBoolean("iq_azk", false)) {
             try {
                 startAzkar(new JSONObject().put("id", 9000004L).put("z", "after").put("zt", "الأذكار بعد السلام من الصلاة"), true);
