@@ -1,0 +1,3 @@
+- New look on first install and after a reset, fitted to every screen size. Existing installations keep their look.
+- No prayer times and no adhan before you have chosen your mosque.
+- Smaller seconds in the clock of the new look.
