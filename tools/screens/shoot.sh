@@ -28,6 +28,12 @@ picture() {      # name, settings file
   a shell "run-as $PKG mkdir -p shared_prefs; cat /data/local/tmp/cfg.xml | run-as $PKG sh -c 'cat > shared_prefs/cfg.xml'"
   a logcat -c
   a shell am start -W -n $PKG/.MainActivity > /dev/null
+  sleep 8
+  if ! a logcat -d | grep -qa "MawaqitHome: LAYOUT"; then      # not on screen: say why, then start it again
+    echo "NOT-STARTED $1"
+    a logcat -d | grep -aE "mawaqithome|MawaqitHome|AndroidRuntime" | tail -40 | cut -c1-260
+    a shell am start -W -n $PKG/.MainActivity
+  fi
   for _ in $(seq 25); do sleep 3; a logcat -d | grep -qa "MawaqitHome: PRAYER: .*:.* | next" && break; done     # the mosque page is there
   sleep 12
   a exec-out screencap -p > "$OUT/$1.png"
