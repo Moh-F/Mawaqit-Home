@@ -36,6 +36,8 @@ public class HomeWatch extends AccessibilityService {
     /** Last app (not us, not the system UI) whose window came to the front, and whether the service is running. */
     static volatile String lastForeign;
     static volatile boolean connected;
+    /** Last remote key in any app (elapsed ms). Only the time is kept, never which key. */
+    static volatile long lastKeyAt;
 
     static boolean isLauncher(String pkg) {
         if (pkg == null) return true;
@@ -183,6 +185,7 @@ public class HomeWatch extends AccessibilityService {
      */
     @Override
     protected boolean onKeyEvent(android.view.KeyEvent e) {
+        lastKeyAt = SystemClock.elapsedRealtime();
         if (e.getKeyCode() != android.view.KeyEvent.KEYCODE_HOME) return false;
         SharedPreferences p = WakeScheduler.prefs(this);
         if (!p.getBoolean("home_watch", true) || !p.getBoolean("home_key", true)) return false;
