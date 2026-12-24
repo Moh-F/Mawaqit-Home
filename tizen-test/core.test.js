@@ -330,4 +330,16 @@ t('ayah 1 loses the Bismillah the text source puts before it (BOM, Uthmani marks
     assert.strictEqual(C.dropBasmala('الٓمٓ'), 'الٓمٓ');
 });
 
+t('prayer banner: once before and once at the prayer, minutes in Arabic', function () {
+    var T = 1e12, L = 600000, no = {before: 0, at: 0};
+    assert.strictEqual(C.bannerDue(T - L - 1, T, L, no), '');
+    assert.strictEqual(C.bannerDue(T - L, T, L, no), 'before');
+    assert.strictEqual(C.bannerDue(T - 5, T, L, {before: T, at: 0}), '');
+    assert.strictEqual(C.bannerDue(T, T, L, no), 'at');
+    assert.strictEqual(C.bannerDue(T, T, L, {before: 0, at: T}), '');
+    assert.strictEqual(C.bannerDue(T + 60000, T, L, no), '');
+    assert.strictEqual(C.bannerDue(T, 0, L, no), '');
+    assert.strictEqual([500, 119000, 599000, 660000].map(C.minsLabel).join(), 'دقيقة,دقيقتين,10 دقائق,11 دقيقة');
+});
+
 console.log(n + ' tests passed');

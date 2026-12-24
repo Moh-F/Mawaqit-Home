@@ -1,5 +1,11 @@
 # Mawaqit Home for Samsung TV
 
+## 1.17.0
+- Notifications over another app, on TVs that allow it: some minutes before a prayer (same time as the bubble) and at the prayer time when the app does not open itself for the adhan. Each has its own switch in Adhan → before the adhan. Not shown while the app is on the screen, where the bubble and the adhan already say it.
+- "Try a TV notification" in the same page shows whether this TV allows it. Older models do not.
+- إشعارات فوق التطبيقات الأخرى، على التلفازات التي تسمح بها: قبل الصلاة بنفس مهلة الفقاعة، ووقت الصلاة إذا كان التطبيق لا يفتح وحده للأذان. لكل منهما خيار في الأذان ← قبل الأذان.
+- «تجربة إشعار التلفاز» في نفس الصفحة تبيّن هل يسمح هذا التلفاز بها. الموديلات الأقدم لا تسمح.
+
 ## 1.15.0
 - Settings: the adhan, the iqama and the Quran each have a tab of their own, and everything about one of them is inside its tab only. The long adhan list is split into short pages: sound and volume, before the adhan, the du'a, opening the app, after the adhan. The scheduled readings have their own page in the Quran tab.
 - The adhkar after the prayer moved from the iqama to the adhkar tab. New tab for the mosque and its times. The position of the weather card is with the weather, that of the countdown card with the countdowns. Rows that appeared in two places now appear once.

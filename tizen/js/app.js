@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.15.0';
+    var VERSION = '1.17.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -393,6 +393,36 @@
         retNoteUntil = Date.now() + 2500;
         notice(UI.esc(toApp ? 'جارٍ العودة لآخر تطبيق مفتوح…' : 'جارٍ العودة للشاشة الرئيسية…'));
         return true;
+    }
+
+    // ---------------------------------------------------------------- the TV's own banner while another app is on screen
+    var ntfDone = {before: 0, at: 0}, ntfAt = 0;
+
+    /**
+     * Before a prayer (pre_min, pre_mask: as the bubble) and at its time, the latter only when the app does not open
+     * itself for the adhan. While the app is on the screen the bubble and the adhan are there: then only marked as given.
+     */
+    function prayerBanner(now) {
+        if (now - ntfAt < 3000 || !TV.canBanner()) return;
+        ntfAt = now;
+        for (var k = 0; k < 5; k++) {
+            if (!(Store.get('pre_mask') & (1 << k))) continue;
+            var target = prayerAt(k, now - 60000), due = C.bannerDue(now, target, Store.get('pre_min') * 60000, ntfDone);
+            if (!due) continue;
+            ntfDone[due] = target;
+            var opens = Store.get('adhan_on') && Store.get('adhan_autoopen') && (Store.get('adhan_mask') & (1 << k));
+            if (!document.hidden || !Store.get('ntf_' + due) || (due === 'at' && opens)) continue;
+            var name = k === 1 && new Date(target).getDay() === 5 ? 'الجمعة' : D.PRAYERS[k], d = new Date(target);
+            var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+            if (due === 'before') TV.banner('صلاة ' + name + ' بعد ' + C.minsLabel(target - now), 'الأذان الساعة ' + hm);
+            else TV.banner('حان وقت صلاة ' + name, hm);
+        }
+    }
+
+    function bannerTest() {
+        var r = TV.banner('إشعار تجريبي', 'الإشعارات تعمل على هذا التلفاز');
+        UI.bubble(r === 'unsupported' ? 'هذا التلفاز لا يتيح للتطبيقات إشعارات فوق التطبيقات الأخرى'
+            : r ? 'رفض التلفاز الإشعار: ' + r : 'أُرسل الإشعار. إن لم يظهر شريط من التلفاز فهو لا يدعمه', 8000);
     }
 
     // ---------------------------------------------------------------- adhkar after the prayer (text)
@@ -837,6 +867,11 @@
         items.push(tog('نطق «سيُرفع الآن أذان …» بالصوت', 'ann_snd', null, 'تُسمع الجملة مع الرسالة وتنتهي قبل الأذان (الرسالة تظهر 4 ث على الأقل)'));
         items.push(tog('فقاعة «الظهر بعد 05:00»', 'pre_on', null, 'دائرة تعدّ الوقت الباقي للأذان، فوق الشاشة الرئيسية'));
         items.push(num('تظهر الفقاعة قبل الأذان بـ', 'pre_min', 1, 120, 1, ' د', back));
+        if (TV.canBanner()) {
+            items.push(tog('إشعار قبل الصلاة فوق التطبيقات الأخرى', 'ntf_before', null, 'بنفس مهلة الفقاعة، حين تشاهد تطبيقاً آخر'));
+            items.push(tog('إشعار «حان وقت الصلاة»', 'ntf_at', null, 'فقط إذا كان التطبيق لا يفتح وحده للأذان'));
+        }
+        items.push({label: 'تجربة إشعار التلفاز', sub: 'يبيّن هل يسمح هذا التلفاز بإشعارات فوق التطبيقات', act: bannerTest});
         items.push({label: 'شكل الفقاعة', value: function () { return Store.get('pre_shape') === 'pill' ? 'مستطيلة' : 'دائرة'; },
             act: function () { Store.set('pre_shape', Store.get('pre_shape') === 'pill' ? 'circle' : 'pill'); }});
         items.push(num('حجم الفقاعة', 'pre_size', 50, 200, 10, '%', back));
@@ -1618,6 +1653,7 @@
         checkAlarmTest(now);
         checkItems(now);
         quranNotice(now);
+        prayerBanner(now);
         checkAfterAzkar(now);
         occRemind(now);
         saverTick(now);
