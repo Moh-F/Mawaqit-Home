@@ -22,12 +22,12 @@ jobs:
 
       - name: Syntax check (ES5 only - 2017+ Samsung TVs run old Chromium)
         run: |
-          for f in tizen/js/*.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$f"; done
+          for f in tizen/js/*.js tizen/shell/*.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$f"; done
           python3 -c "import json; json.load(open('tizen/data/azkar.json', encoding='utf-8'))"
           python3 -c "import xml.dom.minidom as m; m.parse('tizen/config.xml')"
 
       - name: Unit tests
-        run: node tizen-test/core.test.js && node tizen-test/sync.test.js && node tizen-test/stats.test.js
+        run: node tizen-test/core.test.js && node tizen-test/sync.test.js && node tizen-test/ota.test.js && node tizen-test/stats.test.js
 
       # The .wgt must be signed with YOUR Samsung certificate on your PC (see tizen/README-AR.md).
       # This zip is the ready project folder, to download and build without cloning.

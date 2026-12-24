@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.13.1';
+    var VERSION = '1.14.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -517,6 +517,9 @@
             {ic: 'alarm', name: 'تجربة الفتح التلقائي', act: alarmTest},
             {ic: 'reload', name: 'تحديث الأوقات', act: function () { loadPage(); fetchPrayer(); fetchWeather(); UI.bubble('جاري التحديث…'); }}
         ];
+        var nv = Ota.ready || Ota.available;
+        if (nv) t.unshift({ic: 'update', name: 'تحديث التطبيق إلى ' + nv, act: function () { hideStrip(); Ota.now(UI.bubble); }});
+        st.favStart = t.length;        // favourite apps come after the fixed tiles
         (Store.get('fav_apps') || []).forEach(function (a) {
             t.push({img: a.icon, name: a.name, app: a.id, act: function () { TV.launch(a.id); }});
         });
@@ -563,7 +566,7 @@
         clearTimeout(stripTimer);
         stripTimer = setTimeout(hideStrip, 25000);
         var n = st.tiles.length;
-        var favStart = 6;              // favourite apps sit between the fixed tiles and "+"
+        var favStart = st.favStart;
         var side = Store.get('strip_side');
         if (side && code === K.LEFT) { hideStrip(); return true; }    // column on the right: left = away from it
         if (side ? code === K.UP || code === K.DOWN : code === K.LEFT || code === K.RIGHT) {
@@ -602,7 +605,7 @@
         if (!a) return;
         Menu.open(a.name, [
             {label: 'فتح', act: function () { Menu.close(); TV.launch(a.id); }},
-            {label: 'تحريك', act: function () { Menu.close(); st.moving = 6 + i; st.tileSel = st.moving; showStrip(); }},
+            {label: 'تحريك', act: function () { Menu.close(); st.moving = st.favStart + i; st.tileSel = st.moving; showStrip(); }},
             {label: 'إزالة من المفضلة', act: function () {
                 Store.set('fav_apps', favs.filter(function (x) { return x.id !== a.id; }));
                 Menu.close(); st.tileSel = 0; showStrip();
@@ -731,6 +734,7 @@
             go('status', 'أوقات اليوم والتنبيهات', st.source, showStatus),
             go('backup', 'نسخ احتياطي واستعادة', 'نسخة تلقائية كل يوم', showBackup),
             go('log', 'سجل الأحداث', 'للتشخيص عند وجود مشكلة', function () { Menu.info('سجل الأحداث', Log.lines().slice(-80).reverse().join('\n') || '—', back, true); }),
+            go('update', 'تحديث التطبيق', function () { return 'الإصدار ' + VERSION + '  •  ' + Ota.status(); }, showUpdate),
             go('about', 'حول التطبيق', 'الإصدار ' + VERSION, showAbout)
         ], Menu.close, null, 'OK: فتح   •   رجوع أو الأحمر: إغلاق');
     }
@@ -1478,6 +1482,14 @@
         }
     }
 
+    function showUpdate() {
+        Menu.open('تحديث التطبيق', [
+            {label: 'تحديث الآن', sub: Ota.status, act: function () { Menu.close(); Ota.now(UI.bubble); }},
+            tog('تحديث تلقائي صامت', 'ota_auto', null, 'يُنزَّل فور توفره (فحص كل نصف ساعة)، ويبدأ حين لا يستخدم أحد التطبيق ولا يقترب أذان أو قراءة'),
+            {label: 'الإعدادات والأوقات المحفوظة تبقى كما هي. إذا لم تعمل نسخة جديدة يرجع التطبيق وحده للنسخة المثبّتة.', info: true}
+        ], showSettings);
+    }
+
     /** A notice from the dashboard: only on a free screen, never near an adhan; it closes by itself. */
     function statsNotice(x, shown) {
         var t = st.pd && st.pd.times, now = new Date(), m = now.getHours() * 60 + now.getMinutes();
@@ -1561,6 +1573,7 @@
         if (now - lastPrayerFetch > (st.pd ? 3600000 : 120000)) { lastPrayerFetch = now; fetchPrayer(); }
         if (now - lastBadge > 30000) { lastBadge = now; timesBadge(); }
         if (Store.get('bg_mode') === 'live' && now - st.pageLoadedAt > Store.get('reload_h') * 3600000 && !Player.busy()) loadPage();
+        Ota.tick(now);                                  // last: getting here means the whole round worked
     }
 
     // ---------------------------------------------------------------- app control (alarm launches)
@@ -1593,6 +1606,28 @@
             try { var a = $('aFx'); a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; a.play(); } catch (e) { /* ignore */ }
         },
         chime: function () { /* the TV has no speech engine for web apps; the iqama panel is the signal */ },
+        lastInput: function () { return st.lastInput; },
+        idle: function (min) { return Date.now() - st.lastInput > min * 60000; },
+        /**
+         * Safe moment for a restart: nothing plays or is open, the app is on the screen (or hiddenOk), no scheduled reading or adhkar
+         * within `before` minutes, and no adhan within `before` minutes ahead / `after` minutes ago.
+         */
+        quiet: function (before, after, hiddenOk) {
+            var now = Date.now(), ahead = before * 60000;
+            if (Player.busy() || Menu.isOpen() || (document.hidden && !hiddenOk) || st.moving >= 0) return false;
+            var timesFor = function (date) { var pd = st.conf ? C.parseConf(st.conf, date) : null; return pd && pd.times; };
+            if (C.nearAdhan(timesFor, now, before, after)) return false;
+            if (allItems().some(function (o) { var n = C.itemNext(o, timesFor, now - 60000); return n && n - now < ahead; })) return false;
+            var test = Store.get('alarm_test_at');
+            if (test && test > now - 60000 && test - now < ahead) return false;
+            var t = st.pd && st.pd.times;
+            if (!t || !Store.get('azk_after_on')) return true;
+            for (var k = 0; k < 5; k++) {                // the adhkar shown after the prayer
+                var end = C.prayerEnd(t, st.pd.iqama, k, C.atMinute(t[k], now), Store.get('iq_src'), Store.get('iq_' + k), Store.get('iq_pray'));
+                if (end && now > end - ahead && now < end + 3 * 60000) return false;
+            }
+            return true;
+        },
         /** bring the screen to its normal state for an event */
         wake: function () {
             Menu.close();
@@ -1641,6 +1676,11 @@
             if (Store.get('tv_min_vol') > 0 && !(Store.get('adhan_tv_vol') > 0)) Store.set('adhan_tv_vol', Store.get('tv_min_vol'));
         }
         UI.placeAll();
+        var upd = Ota.start();
+        if (upd && !upd.manual) st.lastInput = Math.min(Date.now(), upd.idle);   // silent: a dimmed screen stays dimmed
+        if (upd && upd.manual) setTimeout(function () {
+            UI.bubble(upd.ok ? 'تم التحديث إلى الإصدار ' + VERSION : 'لم يعمل الإصدار الجديد، ورجع التطبيق إلى ' + VERSION, 6000);
+        }, 4000);
         Log.info('APP', 'start v' + VERSION + ' on ' + (TV.tizen ? 'Tizen' : 'browser'));
         var cc = Store.cacheGet('conf');
         if (cc && cc.conf && cc.url === Store.get('url')) {
@@ -1652,7 +1692,7 @@
         UI.splash(30);
         loadPage();
         UI.splash(50);
-        handleLaunch();
+        if (!upd) handleLaunch();                       // after an update restart the TV still reports the alarm of before
         window.addEventListener('appcontrol', handleLaunch);
         document.addEventListener('visibilitychange', function () {
             if (document.hidden) { st.hiddenAt = Date.now(); TV.screenSaver(true); return; }
