@@ -1772,6 +1772,14 @@
     };
     root.App = App;
 
+    /** The TV closed the app in the middle of a reading: go on at the same ayah. */
+    function resumeReading() {
+        var r = Player.cutOff(Date.now());
+        if (!r || Player.busy() || Menu.isOpen()) return;
+        Log.info('QURAN', 'going on with the reading that was cut off');
+        Player.quran(r.item, r.test, r);
+    }
+
     // ---------------------------------------------------------------- boot
     function fit() {
         var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
@@ -1847,6 +1855,8 @@
         });
         // never keep the splash longer than 12 s, even offline
         setTimeout(function () { UI.splash(100); }, 12000);
+        setTimeout(resumeReading, 5000);
+        window.addEventListener('pagehide', function () { Player.closing(); });
         Sync.onApplied = afterSync;
         Sync.onCommand = runCommand;
         Sync.start();
