@@ -54,6 +54,9 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "emulator" "platform-tools" "${{ matrix.image }}" > /dev/null
           echo no | avdmanager create avd -n t -k "${{ matrix.image }}" -d ${{ matrix.device }} --force
+          # the emulator takes over the adb key when it boots: without one yet, it could end up "unauthorized"
+          [ -f "$HOME/.android/adbkey" ] || adb keygen "$HOME/.android/adbkey"
+          adb start-server
           nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > emulator.log 2>&1 &
           timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
       - name: Take the pictures
