@@ -6979,6 +6979,9 @@ public class MainActivity extends Activity {
         boolean demo = preDemoStart > 0 && now - preDemoStart < 20_000L;
         boolean ok = (prefs.getBoolean("pre_on", true) || demo) && !adhanRunning && !quranRunning && annView == null
                 && iqView == null;
+        // new look: every place on the launcher is taken and the page itself counts down to the next prayer, so the
+        // badge stays for the other apps, unless the user switched it on himself
+        if (!demo && resumed && pageOk && Look.isNew(prefs) && !prefs.contains("pre_on")) ok = false;
         long best = Long.MAX_VALUE;
         int bi = -1;
         if (ok && demo) {
