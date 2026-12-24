@@ -684,6 +684,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         if (!splashDone) buildSplash();
+        else handler.postDelayed(this::askMosque, 2500L);            // after a full reset
         setContentView(root);
         applySounds(root);
         applyFont(root);
@@ -1052,6 +1053,7 @@ public class MainActivity extends Activity {
         splash = null;
         splashDone = true;
         sp.animate().alpha(0f).setDuration(450).withEndAction(() -> root.removeView(sp)).start();
+        handler.postDelayed(this::askMosque, 1500L);
     }
 
     private void resolveUrl(Intent intent) {
@@ -5681,6 +5683,11 @@ public class MainActivity extends Activity {
 
     /** Dialog with a QR code + address (own line) for a phone/laptop on the same network. */
     private Dlg qrDialog(String title, String msg, String addr, String okLabel, final Runnable onClose) {
+        return qrDialog(title, msg, addr, okLabel, onClose, "إلغاء", onClose);
+    }
+
+    private Dlg qrDialog(String title, String msg, String addr, String okLabel, final Runnable onOk,
+                         String noLabel, final Runnable onNo) {
         ScrollView sv = new ScrollView(this);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -5697,11 +5704,11 @@ public class MainActivity extends Activity {
         DlgBuilder b = dialog(title).setView(sv);
         b.setPositiveButton(okLabel, (d, w) -> {
             phoneSrv.stop();
-            if (onClose != null) onClose.run();
+            if (onOk != null) onOk.run();
         });
-        b.setNegativeButton("إلغاء", (d, w) -> {
+        b.setNegativeButton(noLabel, (d, w) -> {
             phoneSrv.stop();
-            if (onClose != null) onClose.run();
+            if (onNo != null) onNo.run();
         });
         Dlg d = b.create();
         d.show();
@@ -10546,22 +10553,92 @@ public class MainActivity extends Activity {
         menu("🕌 " + title, l, a, this::showPerPrayerAdhan);
     }
 
+    /** Choosing the mosque: on a TV its link comes from the phone (QR code), on a phone it is pasted here. */
     private void promptUrl() {
-        promptText("رابط صفحة المواقيت", "https://mawaqit.net/ar/…", WakeScheduler.mosqueChosen(prefs) ? url : "", v -> {
-            if (!v.startsWith("https://")) {
-                toast("الرابط لازم يبدأ بـ https://");
-                return;
-            }
-            prefs.edit().putString("url_v2", v).apply();
-            url = v;
-            mqFailed = false;
-            timesMissing = true;                                         // being read: not an error yet
-            applyMosqueTimes("—");                                       // the old mosque's alarms go right away
-            webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
-            webView.loadUrl(url);
-            AppLog.info("SETTINGS", "url changed: " + v);
-            toast("تم تغيير الرابط");
+        if (isTvDevice(this) && localIp() != null) {
+            mosqueFromPhone();
+            return;
+        }
+        showInfo("اختر مسجدك", MOSQUE_WHY + "\n\n1. ابحث عن مسجدك في موقع mawaqit.\n2. افتح صفحة المسجد وانسخ رابطها.\n"
+                        + "3. ارجع إلى هنا والصق الرابط.",
+                null, "لصق الرابط", this::typeMosque, "افتح mawaqit.net", () -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://mawaqit.net/")));
+                    } catch (Exception e) {
+                        toast("لا يوجد متصفح على هذا الجهاز");
+                    }
+                }, WakeScheduler.mosqueChosen(prefs) ? "إلغاء" : "لاحقاً", null);
+    }
+
+    private static final String MOSQUE_WHY = "أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.";
+
+    private void typeMosque() {
+        promptText("رابط صفحة المسجد", "https://mawaqit.net/ar/…", WakeScheduler.mosqueChosen(prefs) ? url : "", v -> {
+            String u = MosqueTimes.mosqueUrl(v);
+            if (u.isEmpty()) toast("هذا ليس رابط صفحة مسجد على mawaqit.net");
+            else useMosque(u);
         });
+    }
+
+    private void mosqueFromPhone() {
+        final String token = newToken(), addr = "http://" + localIp() + ":8767/" + token;
+        final Dlg[] dh = new Dlg[1];
+        boolean ok = phoneSrv.start(8767, (m, path, body) -> {
+            if (!path.startsWith("/" + token)) return new PhoneServer.Resp(404, "text/plain", new byte[0]);
+            String err = "";
+            if (m.equals("POST")) {
+                String txt = "";
+                try {
+                    for (String kv : new String(body, "UTF-8").split("&"))
+                        if (kv.startsWith("t=")) txt = urlDecode(kv.substring(2));
+                } catch (Exception ignored) {
+                }
+                final String u = MosqueTimes.mosqueUrl(txt);
+                if (!u.isEmpty()) {
+                    runOnUiThread(() -> {
+                        phoneSrv.stop();
+                        try {
+                            if (dh[0] != null) dh[0].dismiss();
+                        } catch (Exception ignored) {
+                        }
+                        useMosque(u);
+                    });
+                    return PhoneServer.Resp.html("<h2>✓ أُرسل. انظر إلى التلفاز.</h2>");
+                }
+                err = "<p style='color:#b3261e'><b>هذا ليس رابط صفحة مسجد. يبدأ الرابط بـ mawaqit.net وفيه اسم المسجد.</b></p>";
+            }
+            return PhoneServer.Resp.html("<h2>اختر مسجدك</h2>" + err
+                    + "<p>1. <a href='https://mawaqit.net/' target=_blank style='font-size:20px'>افتح mawaqit.net</a> وابحث عن مسجدك.</p>"
+                    + "<p>2. افتح صفحة المسجد وانسخ رابطها.</p><p>3. الصق الرابط هنا:</p><form method=post action='/" + token + "'>"
+                    + "<input name=t dir=ltr inputmode=url autocomplete=off placeholder='https://mawaqit.net/…' "
+                    + "style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'>"
+                    + "<p><button style='font-size:20px;padding:12px 28px'>إرسال إلى التلفاز</button></p></form>");
+        });
+        if (!ok) {
+            typeMosque();
+            return;
+        }
+        handler.postDelayed(phoneSrv::stop, 10L * 60 * 1000);
+        dh[0] = qrDialog("اختر مسجدك", MOSQUE_WHY + "\nامسح الرمز بالجوال (نفس الواي فاي)، ابحث عن مسجدك في موقع mawaqit، "
+                        + "ثم الصق رابط صفحته واضغط «إرسال».", addr, "كتابة الرابط بالريموت", this::typeMosque,
+                WakeScheduler.mosqueChosen(prefs) ? "إلغاء" : "لاحقاً", null);
+    }
+
+    private void useMosque(String v) {
+        prefs.edit().putString("url_v2", v).apply();
+        url = v;
+        mqFailed = false;
+        timesMissing = true;                                         // being read: not an error yet
+        applyMosqueTimes("—");                                       // the old mosque's alarms go right away
+        webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        webView.loadUrl(url);
+        AppLog.info("SETTINGS", "url changed: " + v);
+        toast("تم اختيار المسجد، جارٍ قراءة أوقاته");
+    }
+
+    /** First start and full reset: the question comes by itself, never over another window or the adhan. */
+    private void askMosque() {
+        if (!isFinishing() && inFront && topDlg == null && !WakeScheduler.mosqueChosen(prefs)) promptUrl();
     }
 
     // ---- screen saver

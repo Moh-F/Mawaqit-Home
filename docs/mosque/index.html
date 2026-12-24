@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mawaqit Home</title>
+<style>
+:root{--bg:#10141a;--fg:#eef2f6;--card:#1b222c;--ac:#13805c;--mut:#a3aeba;--bd:#3a4554;--er:#ff9a8f;--ok:#7fd6b2}
+@media(prefers-color-scheme:light){:root{--bg:#f3f5f8;--fg:#14202b;--card:#fff;--mut:#52606e;--bd:#c3ccd6;--er:#b3261e;--ok:#0f6b4c}}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif;padding:20px 16px;max-width:560px;margin-inline:auto}
+h1{font-size:23px;margin:0 0 4px}p{margin:0 0 16px;color:var(--mut)}
+ol{list-style:none;margin:0;padding:0;counter-reset:s}
+li{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:0 0 12px;counter-increment:s}
+li>b{display:block;margin-bottom:8px}li>b::before{content:counter(s) ". "}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
+a.b,button{display:block;width:100%;box-sizing:border-box;text-align:center;padding:13px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+button{margin-top:10px}button:disabled{opacity:.6}
+#st{min-height:1.6em;margin-top:10px;font-weight:600}.er{color:var(--er)}.ok{color:var(--ok)}
+</style></head><body>
+<h1 id="h"></h1><p id="i"></p>
+<ol id="steps">
+<li><b id="s1"></b><a class="b" id="go" href="https://mawaqit.net/" target="_blank" rel="noopener"></a></li>
+<li><b id="s2"></b></li>
+<li><b id="s3"></b><input id="u" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://mawaqit.net/…"><button id="b"></button></li>
+</ol>
+<div id="st" role="status"></div>
+<script>
+const T={
+ ar:{h:'اختر مسجدك',i:'تأتي أوقات الصلاة والأذان على التلفاز من صفحة مسجدك.',s1:'ابحث عن مسجدك في موقع mawaqit',go:'افتح mawaqit.net',s2:'افتح صفحة المسجد وانسخ رابطها',s3:'الصق الرابط هنا',b:'إرسال إلى التلفاز',
+  bad:'هذا ليس رابط صفحة مسجد. يبدأ الرابط بـ mawaqit.net وفيه اسم المسجد.',code:'امسح الرمز من التلفاز أولاً، ثم افتح هذه الصفحة منه.',send:'جارٍ الإرسال…',ok:'✓ أُرسل. انظر إلى التلفاز.',used:'انتهت صلاحية الرمز. اعرض رمزاً جديداً على التلفاز وامسحه.',err:'تعذّر الإرسال. تأكد من الإنترنت وحاول مرة أخرى.'},
+ de:{h:'Moschee wählen',i:'Gebetszeiten und Adhan auf dem Fernseher kommen von der Seite deiner Moschee.',s1:'Moschee auf mawaqit suchen',go:'mawaqit.net öffnen',s2:'Seite der Moschee öffnen und ihren Link kopieren',s3:'Link hier einfügen',b:'An den Fernseher senden',
+  bad:'Das ist kein Link zu einer Moschee. Er beginnt mit mawaqit.net und enthält den Namen der Moschee.',code:'Bitte zuerst den Code auf dem Fernseher scannen.',send:'Wird gesendet…',ok:'✓ Gesendet. Schau auf den Fernseher.',used:'Der Code ist abgelaufen. Zeige auf dem Fernseher einen neuen an.',err:'Senden fehlgeschlagen. Prüfe das Internet und versuche es noch einmal.'},
+ en:{h:'Choose your mosque',i:'Prayer times and the adhan on the TV come from your mosque\'s page.',s1:'Find your mosque on mawaqit',go:'Open mawaqit.net',s2:'Open the mosque\'s page and copy its link',s3:'Paste the link here',b:'Send to the TV',
+  bad:'This is not a link to a mosque. It starts with mawaqit.net and contains the mosque\'s name.',code:'Scan the code on the TV first.',send:'Sending…',ok:'✓ Sent. Look at the TV.',used:'The code has expired. Show a new one on the TV and scan it.',err:'Sending failed. Check the internet and try again.'}};
+const lang=(navigator.languages||[navigator.language]).map(l=>l.slice(0,2)).find(l=>T[l])||'en',t=T[lang],$=id=>document.getElementById(id);
+document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+['h','i','s1','go','s2','s3','b'].forEach(k=>$(k).textContent=t[k]);
+const say=(x,c)=>{$('st').textContent=x;$('st').className=c||''};
+// Same rule as mosqueUrl in tizen/js/core.js
+function mosqueUrl(text){
+  const m=/(?:^|[^\w.\-])(?:www\.)?mawaqit\.net\/(?:([a-z]{2})\/)?(?:[mw]\/)?([a-z0-9][a-z0-9\-]{3,})(?=$|[\s?#\/"'<>,;)])/i.exec(text||'');
+  return !m||/^backoffice$/i.test(m[2])?'':'https://mawaqit.net/'+(m[1]||'ar').toLowerCase()+'/'+m[2].toLowerCase();
+}
+// The TV's QR code opens this page with #m=<relay id>.<key>. The link is encrypted with that key (it never leaves the
+// fragment) and dropped into the relay, where only the TV can read it.
+const RELAY='https://apps-dashboard.moh-online83.workers.dev/v1/relay/';
+const pm=/^#m=([0-9a-f]{32})\.([A-Za-z0-9_-]{43})$/.exec(location.hash);
+const key=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+if(!pm){say(t.code,'er');$('b').disabled=true}
+$('b').onclick=async()=>{
+  const mosque=mosqueUrl($('u').value);
+  if(!mosque){say(t.bad,'er');return}
+  $('b').disabled=true;say(t.send);
+  try{
+   const k=await crypto.subtle.importKey('raw',key(pm[2]),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+   const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify({mosque}))));
+   const all=new Uint8Array(13+c.length);all[0]=1;all.set(iv,1);all.set(c,13);
+   const r=await fetch(RELAY+pm[1],{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({data:btoa(String.fromCharCode(...all))})});
+   if(r.ok){say(t.ok,'ok');$('steps').hidden=true;return}
+   say(r.status===409?t.used:t.err,'er');
+  }catch(e){say(t.err,'er')}
+  $('b').disabled=false;
+};
+</script></body></html>

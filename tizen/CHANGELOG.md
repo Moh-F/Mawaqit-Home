@@ -1,5 +1,11 @@
 # Mawaqit Home for Samsung TV
 
+## 1.14.4
+- Choosing the mosque with the phone: on the first start the TV shows a QR code. The phone page (Arabic, German, English) leads to mawaqit.net, takes the link of the mosque's page and sends it to the TV, encrypted. The link can still be typed with the remote. Same place in the settings: "رابط صفحة المسجد".
+- Links of the mobile page and shared texts that contain the link are understood; a link that is no mosque page is refused.
+- اختيار المسجد من الجوال: عند أول تشغيل يعرض التلفاز رمز QR، وصفحة الجوال تفتح mawaqit.net وتأخذ رابط صفحة المسجد وترسله مشفّراً للتلفاز. الكتابة بالريموت ما زالت ممكنة، ومن الإعدادات: «رابط صفحة المسجد».
+- يُقبل رابط صفحة الجوال أو رسالة فيها الرابط، ويُرفض أي رابط ليس صفحة مسجد.
+
 ## 1.14.3
 - Fix: a long surah (al-Baqarah) stopped after about 50 minutes. Every ayah was decoded whole in the TV's memory, and the two-minute ayah 102 comes right there. Long ayahs are now decoded in pieces of about 15 seconds, joined without a seam, so memory stays low from the first ayah to the last.
 - Fix: when the internet dropped during a reading, the ayahs that did not load were skipped one after the other to the end of the surah. The reading now waits ("لا يوجد اتصال بالإنترنت") and goes on at the same ayah when the connection is back. After 15 minutes without internet it ends.

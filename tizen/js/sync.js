@@ -19,6 +19,7 @@
     var API = 'https://api.github.com/repos/';
     var RELAY = 'https://apps-dashboard.moh-online83.workers.dev/v1/relay/';
     var PANEL = 'https://moh-f.github.io/Mawaqit-Home/remote/';
+    var MOSQUE = 'https://moh-f.github.io/Mawaqit-Home/mosque/';
     var POLL_MS = 60000;
 
     // ---------------------------------------------------------------- which keys travel, and how
@@ -289,11 +290,14 @@
     // ---------------------------------------------------------------- pairing through the phone
     var pair = null;
 
-    /** Starts a pairing session: {url} for the QR code; done({repo}) when the phone answered. */
-    function pairStart(done, onTimeout) {
+    /**
+     * Shows a page to the phone and waits 15 minutes for its answer through the relay. page = its address up to the
+     * code; take(message) returns true when the message was the expected one.
+     */
+    function waitPhone(page, take, onTimeout) {
         pairStop();
         var id = hex(MHCrypto.random(16)), key = MHCrypto.random(32);
-        var p = pair = {id: id, key: key, url: PANEL + '#pair=' + id + '.' + b64url(key), until: Date.now() + 15 * 60000, timer: 0};
+        var p = pair = {id: id, key: key, url: page + id + '.' + b64url(key), until: Date.now() + 15 * 60000, timer: 0};
         var tick = function () {
             if (pair !== p) return;
             if (Date.now() > p.until) { pair = null; if (onTimeout) onTimeout(); return; }
@@ -305,23 +309,40 @@
                         var data = JSON.parse(text).data;
                         msg = JSON.parse(MHCrypto.fromUtf8(MHCrypto.decryptBytes(MHCrypto.fromBase64(data), p.key)));
                     } catch (e) { Log.info('SYNC', 'pairing message unreadable'); }
-                    if (msg && /^[\w.-]+\/[\w.-]+$/.test(msg.repo || '') && msg.tok) {
-                        pair = null;
-                        var c = cfg();
-                        c.repo = msg.repo; c.tok = msg.tok; c.on = true;
-                        c.rev = 0; c.hash = ''; c.cmd = -1;                   // join as a new device: take the shared settings first
-                        saveCfg(c);
-                        Log.info('SYNC', 'paired with ' + msg.repo);
-                        Sync.start();
-                        done({repo: msg.repo});
-                        return;
-                    }
+                    if (msg && take(msg)) return;
                 }
                 p.timer = setTimeout(tick, 3000);
             }, function () { if (pair === p) p.timer = setTimeout(tick, 6000); });
         };
         p.timer = setTimeout(tick, 1500);
         return p;
+    }
+
+    /** Starts a pairing session: {url} for the QR code; done({repo}) when the phone answered. */
+    function pairStart(done, onTimeout) {
+        return waitPhone(PANEL + '#pair=', function (msg) {
+            if (!/^[\w.-]+\/[\w.-]+$/.test(msg.repo || '') || !msg.tok) return false;
+            pair = null;
+            var c = cfg();
+            c.repo = msg.repo; c.tok = msg.tok; c.on = true;
+            c.rev = 0; c.hash = ''; c.cmd = -1;                   // join as a new device: take the shared settings first
+            saveCfg(c);
+            Log.info('SYNC', 'paired with ' + msg.repo);
+            Sync.start();
+            done({repo: msg.repo});
+            return true;
+        }, onTimeout);
+    }
+
+    /** The mosque's page from the phone: done(address). */
+    function mosqueStart(done, onTimeout) {
+        return waitPhone(MOSQUE + '#m=', function (msg) {
+            var u = root.MHCore.mosqueUrl(msg.mosque);
+            if (!u) return false;
+            pair = null;
+            done(u);
+            return true;
+        }, onTimeout);
     }
 
     function pairStop() { if (pair) { clearTimeout(pair.timer); pair = null; } }
@@ -350,6 +371,7 @@
         stop: function () { clearTimeout(S.timer); S.timer = 0; },
         now: function (done) { round(done); },
         pairStart: pairStart,
+        mosqueStart: mosqueStart,
         pairStop: pairStop,
         pairing: function () { return !!pair; },
         pairUrl: function () { return pair ? pair.url : ''; },

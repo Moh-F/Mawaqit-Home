@@ -148,6 +148,20 @@ final class MosqueTimes {
         }
     }
 
+    private static final Pattern PAGE = Pattern.compile("(?:^|[^A-Za-z0-9_.\\-])(?:www\\.)?mawaqit\\.net/(?:([a-z]{2})/)?(?:[mw]/)?"
+            + "([a-z0-9][a-z0-9\\-]{3,})(?=$|[\\s?#/\"'<>,;)])", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The mosque's page in a text the user pasted (a link, or a shared message with one), or "". The mobile (/m/) and
+     * widget (/w/) pages become the full page. Same rule as mosqueUrl in tizen/js/core.js.
+     */
+    static String mosqueUrl(String text) {
+        Matcher m = PAGE.matcher(text == null ? "" : text);
+        if (!m.find() || m.group(2).equalsIgnoreCase("backoffice")) return "";
+        return "https://mawaqit.net/" + (m.group(1) == null ? "ar" : m.group(1)).toLowerCase(java.util.Locale.US)
+                + "/" + m.group(2).toLowerCase(java.util.Locale.US);
+    }
+
     static boolean hasCalendar(JSONObject c) {
         JSONArray cal = c.optJSONArray("calendar");
         return cal != null && cal.length() == 12;
