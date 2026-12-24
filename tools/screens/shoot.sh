@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
 # Opens the debug app on a running emulator at many screen sizes and takes a picture of each.
-#   shoot.sh <kind: phone|tv> <out folder>
+#   shoot.sh <phone-up|phone-wide|tablet|tv> <out folder>
 # Every size starts like a first install (app data cleared); only the place for the weather is fixed.
 set -u
 KIND=$1; OUT=$2; mkdir -p "$OUT"
 PKG=com.moh.mawaqithome
 HERE=$(cd "$(dirname "$0")" && pwd)
-APK=app/build/outputs/apk/debug/app-debug.apk
+APK=app-test.apk
 adb install -r -g "$APK" > /dev/null || exit 1
 adb shell settings put global window_animation_scale 0
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system screen_off_timeout 1800000
-if [ "$KIND" = tv ]; then
-  SIZES="tv-720p:1280x720:213 tv-1080p:1920x1080:320 tv-4k:3840x2160:640"
-else
-  SIZES="phone-small-up:720x1280:320 phone-up:1080x2340:450 phone-wide:2340x1080:450 phone-small-wide:1280x720:320
-         fold-open:1812x2176:420 tablet7-up:800x1280:213 tablet7-wide:1280x800:213
-         tablet-up:1600x2560:320 tablet-wide:2560x1600:320 screen-wide:1920x1080:160 screen-up:1080x1920:160"
-fi
+case $KIND in
+  tv) SIZES="tv-720p:1280x720:213 tv-1080p:1920x1080:320 tv-4k:3840x2160:640" ;;
+  phone-up) SIZES="phone-small-up:720x1280:320 phone-up:1080x2340:450 fold-open:1812x2176:420" ;;
+  phone-wide) SIZES="phone-wide:2340x1080:450 phone-small-wide:1280x720:320 screen-wide:1920x1080:160 screen-up:1080x1920:160" ;;
+  tablet) SIZES="tablet7-up:800x1280:213 tablet7-wide:1280x800:213 tablet-up:1600x2560:320 tablet-wide:2560x1600:320" ;;
+esac
 for s in $SIZES; do
   IFS=: read -r name size dpi <<< "$s"
   adb shell am force-stop $PKG

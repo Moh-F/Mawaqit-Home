@@ -25,7 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: phone, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
+          - { kind: phone-up, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
+          - { kind: phone-wide, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
+          - { kind: tablet, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tv, image: 'system-images;android-34;android-tv;x86', device: tv_1080p }
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +41,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - run: gradle assembleDebug --stacktrace
+      # without the release key the debug build is unsigned: sign it with a throw-away key
+      - run: |
+          gradle assembleDebug --stacktrace
+          keytool -genkeypair -keystore t.jks -storepass testtest -alias t -keyalg RSA -validity 30 -dname CN=test 2> /dev/null
+          $(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner sign --ks t.jks --ks-pass pass:testtest --out app-test.apk app/build/outputs/apk/debug/*.apk
       - name: Start the emulator
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
