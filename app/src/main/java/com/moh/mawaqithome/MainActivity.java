@@ -12296,16 +12296,40 @@ public class MainActivity extends Activity {
         return o;
     }
 
+    /** The full backup: everything except access keys and secret addresses (they stay on this device). */
+    private JSONObject backupJson() throws Exception {
+        return BackupRules.strip(settingsJson(false));
+    }
+
+    /** Older versions wrote the access keys into the backup file: clean a file that is still there. */
+    private void cleanOldBackup() {
+        File f = backupFile();
+        if (!f.exists()) return;
+        try {
+            FileInputStream in = new FileInputStream(f);
+            String s = readAll(in);
+            in.close();
+            String clean = BackupRules.strip(new JSONObject(s)).toString(2);
+            if (clean.equals(s)) return;
+            FileOutputStream out = new FileOutputStream(f);
+            out.write(clean.getBytes("UTF-8"));
+            out.close();
+        } catch (Exception e) {
+            AppLog.error("BACKUP", "cleaning the old backup failed", e);
+        }
+    }
+
     private void backupSettings() {
         try {
             File f = backupFile();
             FileOutputStream out = new FileOutputStream(f);
-            out.write(settingsJson(false).toString(2).getBytes("UTF-8"));
+            out.write(backupJson().toString(2).getBytes("UTF-8"));
             out.close();
             dialog("تم النسخ الاحتياطي").setMessage("المفضلة والتصنيفات والترتيب والإعدادات حُفظت في:\n\n"
                     + f.getAbsolutePath()
                     + "\n\nلنقلها لجهاز آخر:\nadb pull " + f.getAbsolutePath()
-                    + "\n\nأو أرسلها بالبريد من «النسخ الاحتياطي وملفات التعريف».")
+                    + "\n\nأو أرسلها بالبريد من «النسخ الاحتياطي وملفات التعريف»."
+                    + "\n\nللأمان: مفاتيح الوصول وروابط Alexa وHome Assistant لا تُحفظ في النسخة، وتبقى على هذا الجهاز فقط.")
                     .setPositiveButton("حسناً", null).show();
         } catch (Exception e) {
             AppLog.error("BACKUP", "backup failed", e);
@@ -12315,10 +12339,13 @@ public class MainActivity extends Activity {
 
     /** Silent daily backup so the settings can always be restored. */
     private void autoBackup() {
-        if (!prefs.getBoolean("auto_backup", true)) return;
+        if (!prefs.getBoolean("auto_backup", true)) {
+            cleanOldBackup();
+            return;
+        }
         try {
             FileOutputStream out = new FileOutputStream(backupFile());
-            out.write(settingsJson(false).toString(2).getBytes("UTF-8"));
+            out.write(backupJson().toString(2).getBytes("UTF-8"));
             out.close();
         } catch (Exception e) {
             AppLog.error("BACKUP", "auto backup failed", e);
@@ -12327,7 +12354,8 @@ public class MainActivity extends Activity {
 
     private static boolean profileExcluded(String k) {
         return k.equals("profiles") || k.equals("bg_pexels") || k.equals("bg_pixabay") || k.equals("bg_vurl")
-                || k.equals("bg_last") || k.equals("bg_slot") || k.equals("bg_credit") || skipKey(k);
+                || k.equals("bg_last") || k.equals("bg_slot") || k.equals("bg_credit")
+                || BackupRules.secret(k) || skipKey(k);
     }
 
     /** A saved profile is a full snapshot: settings changed since then (absent from it) go back to default. */
@@ -12345,7 +12373,7 @@ public class MainActivity extends Activity {
         Iterator<String> it = o.keys();
         while (it.hasNext()) {
             String k = it.next();
-            if (skipKey(k) || (profile && k.equals("profiles"))) continue;
+            if (skipKey(k) || (profile && (k.equals("profiles") || BackupRules.secret(k)))) continue;
             Object v = o.get(k);
             if (v instanceof String) ed.putString(k, (String) v);
             else if (v instanceof Boolean) ed.putBoolean(k, (Boolean) v);
@@ -12393,7 +12421,7 @@ public class MainActivity extends Activity {
         l.add("📧  إرسال النسخة الاحتياطية بالبريد");
         a.add(() -> {
             try {
-                sendMail(settingsJson(false).toString(2));
+                sendMail(backupJson().toString(2));
             } catch (Exception e) {
                 toast("تعذّر");
             }
@@ -12402,7 +12430,7 @@ public class MainActivity extends Activity {
         a.add(() -> {
             try {
                 ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(
-                        android.content.ClipData.newPlainText("Mawaqit Home backup", settingsJson(false).toString(2)));
+                        android.content.ClipData.newPlainText("Mawaqit Home backup", backupJson().toString(2)));
                 toast("تم النسخ ✓");
             } catch (Exception e) {
                 toast("تعذّر النسخ");
@@ -12477,7 +12505,7 @@ public class MainActivity extends Activity {
             String nm = v.trim();
             if (nm.isEmpty()) return;
             try {
-                sv.put(nm, settingsJson(true));
+                sv.put(nm, BackupRules.strip(settingsJson(true)));
                 prefs.edit().putString("profiles", sv.toString()).apply();
                 toast("تم الحفظ ✓");
             } catch (Exception e) {
