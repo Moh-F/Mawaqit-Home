@@ -578,7 +578,7 @@
     // is Android only, a TV web app cannot tell whether another app was playing.
     var AFTER = {HOME: 0, LAST: 2, APP: 3};
 
-    /** The mode in force: the chosen one, or (-1 = never chosen) what the settings before 1.15.0 did. */
+    /** The mode in force: the chosen one, or (-1 = never chosen) what the settings before 1.16.0 did. */
     function afterMode(ev, chosen, adhanReturn, quranAfter) {
         if (chosen === AFTER.HOME || chosen === AFTER.LAST || chosen === AFTER.APP) return chosen;
         var adhan = ev === 'adhan' || ev === 'iqama';

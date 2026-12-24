@@ -1,12 +1,20 @@
 # Mawaqit Home for Samsung TV
 
-## 1.15.0
+## 1.16.0
 - Choose what happens when an event ends, separately for the adhan, the iqama and prayer, the scheduled Quran, the morning / evening adhkar and the sleep adhkar: stay on the home screen, go back to the last app, or open an app you pick from the TV's own list. Each row is in that event's settings page. Nothing changes until you choose.
 - If a TV does not let the app read its app list, the picker says so and nothing is saved.
 - Fix: after the spoken adhkar that follow the iqama, the TV could stay in the app instead of going back.
 - اختر ماذا يحدث عند الانتهاء، لكل حدث لحاله: بعد الأذان، بعد الإقامة والصلاة، بعد القرآن المجدول، بعد أذكار الصباح والمساء، وبعد أذكار النوم. البقاء في الصفحة الرئيسية، أو العودة لآخر تطبيق، أو فتح تطبيق تختاره من قائمة تطبيقات التلفاز. كل خيار في صفحة إعدادات الحدث نفسه، ولا يتغير شيء حتى تختار.
 - إذا لم يسمح التلفاز بقراءة قائمة تطبيقاته تظهر رسالة بذلك ولا يُحفظ شيء.
 - إصلاح: بعد أذكار الصلاة الصوتية التي تلي الإقامة كان التلفاز قد يبقى في التطبيق بدل العودة.
+
+## 1.15.0
+- Settings: the adhan, the iqama and the Quran each have a tab of their own, and everything about one of them is inside its tab only. The long adhan list is split into short pages: sound and volume, before the adhan, the du'a, opening the app, after the adhan. The scheduled readings have their own page in the Quran tab.
+- The adhkar after the prayer moved from the iqama to the adhkar tab. New tab for the mosque and its times. The position of the weather card is with the weather, that of the countdown card with the countdowns. Rows that appeared in two places now appear once.
+- Every option and its saved value stays as it was.
+- الإعدادات: صار للأذان تبويب، وللإقامة تبويب، وللقرآن تبويب، وكل ما يخص واحداً منها داخل تبويبه فقط. قائمة الأذان الطويلة صارت صفحات قصيرة: الصوت ومستواه، قبل الأذان، الدعاء، فتح التطبيق، بعد الأذان. وللقراءات المجدولة صفحة داخل تبويب القرآن.
+- الأذكار بعد الصلاة انتقلت من الإقامة إلى تبويب الأذكار. تبويب جديد للمسجد والأوقات. موضع بطاقة الطقس مع الطقس، وموضع العدّادات مع العدّادات. وما كان مكرراً في مكانين صار في مكان واحد.
+- كل الخيارات وقيمها المحفوظة بقيت كما هي.
 
 ## 1.14.3
 - Fix: a long surah (al-Baqarah) stopped after about 50 minutes. Every ayah was decoded whole in the TV's memory, and the two-minute ayah 102 comes right there. Long ayahs are now decoded in pieces of about 15 seconds, joined without a seam, so memory stays low from the first ayah to the last.
