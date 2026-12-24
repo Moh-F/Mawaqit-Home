@@ -4,7 +4,7 @@
 
     // Same keys and defaults as the Android app where the feature exists, so the two behave alike.
     var DEFAULTS = {
-        url: 'https://mawaqit.net/ar/byty-saarbrucken-66115-germany',
+        url: '',                    // the user's own mosque page; none chosen = no times and no adhan
         bg_mode: 'own',             // own = built-in prayer board; live = the Mawaqit page (mawaqit.net refuses to be framed)
         adhan_on: true,
         adhan_url: 'Makkah.mp3',

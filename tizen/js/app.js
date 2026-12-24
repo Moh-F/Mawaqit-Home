@@ -76,18 +76,22 @@
     function fetchPrayer(done) {
         var url = Store.get('url');
         function finish() { if (done) done(); }
+        if (!url) { dropTimes(); finish(); return; }           // no mosque chosen yet
         http(url, function (html) {
+            if (url !== Store.get('url')) { finish(); return; }    // the mosque was changed meanwhile
             var conf = C.extractConfData(html, Store.cacheGet('mwkey') || C.MW_KEY);
             if (conf && C.parseConf(conf, new Date())) { gotConf(url, conf); finish(); return; }
             var p = C.screenPayload(html);
             if (!p) { noTimes('no prayer calendar in the page'); finish(); return; }
             findKey(url, html, function (k) {                      // Mawaqit changed the page key: read the new one
+                if (url !== Store.get('url')) { finish(); return; }
                 var c2 = k && C.decodePayload(p, k);
                 if (c2 && C.parseConf(c2, new Date())) { Store.cachePut('mwkey', k); gotConf(url, c2); }
                 else noTimes('page payload could not be read');
                 finish();
             });
         }, function (e) {
+            if (url !== Store.get('url')) { finish(); return; }
             Log.err('PRAYER', e);
             noTimes(String(e && e.message || e));
             finish();
@@ -100,6 +104,16 @@
         st.confFresh = true;
         Store.cachePut('conf', {url: url, at: st.confAt, conf: conf});
         parseToday();
+    }
+
+    /** Another mosque, or none: nothing of the one before stays, neither its times nor its alarms. */
+    function dropTimes() {
+        st.conf = null;
+        st.confFresh = false;
+        st.pd = null;
+        st.source = '—';
+        scheduleAlarms();
+        timesBadge();
     }
 
     function noTimes(why) {
@@ -124,7 +138,7 @@
 
     /** "● أونلاين" (green dot) when the mosque page was read in the last 3 h; red message when there are no times. */
     function timesBadge() {
-        var state = !st.pd ? 'none' : (st.confFresh && navigator.onLine !== false && Date.now() - st.confAt < 3 * 3600000) ? 'online' : 'saved';
+        var state = !Store.get('url') ? 'choose' : !st.pd ? 'none' : (st.confFresh && navigator.onLine !== false && Date.now() - st.confAt < 3 * 3600000) ? 'online' : 'saved';
         UI.timesStat(state);
     }
 
@@ -264,7 +278,7 @@
         var live = Store.get('bg_mode') === 'live';
         UI.show($('page'), live);
         UI.show($('board'), !live);
-        if (live) {
+        if (live && Store.get('url')) {
             $('page').src = Store.get('url');
             st.pageLoadedAt = Date.now();
         } else $('page').src = 'about:blank';
@@ -1168,7 +1182,7 @@
             {label: 'رابط صفحة المسجد (Mawaqit)', go: true, value: function () { return Store.get('url').replace(/^https:\/\/(www\.)?mawaqit\.net\//, ''); },
                 act: function () {
                     Menu.text('رابط صفحة المواقيت', Store.get('url'), function (v) {
-                        if (/^https:\/\//.test(v)) { Store.set('url', v); Store.cachePut('conf', null); st.conf = null; loadPage(); fetchPrayer(); }
+                        if (/^https:\/\//.test(v)) { Store.set('url', v); Store.cachePut('conf', null); loadPage(); fetchPrayer(); }
                         else UI.bubble('الرابط لازم يبدأ بـ https://');
                         back();
                     }, back, 'مثال: https://mawaqit.net/ar/اسم-المسجد');
@@ -1451,11 +1465,17 @@
             }},
             {label: 'استعادة آخر نسخة', dis: !b, act: function () {
                 if (!b) return;
-                Store.apply(b.s); UI.placeAll(); loadPage(); fetchPrayer(); scheduleAlarms(); UI.bubble('تمت الاستعادة'); back();
+                var mosque = Store.get('url');
+                Store.apply(b.s);
+                if (!Store.get('url') && mosque) Store.set('url', mosque);
+                UI.placeAll(); loadPage(); fetchPrayer(); scheduleAlarms(); UI.bubble('تمت الاستعادة'); back();
             }},
             {label: 'إعادة كل الإعدادات للوضع الافتراضي', danger: true, act: function () {
                 Menu.open('تأكيد', [{label: 'نعم، أعد الضبط', act: function () {
-                    Store.reset(); UI.placeAll(); loadPage(); fetchPrayer(); scheduleAlarms(); Menu.close(); UI.bubble('تمت إعادة الضبط');
+                    var mosque = Store.get('url');
+                    Store.reset();
+                    Store.set('url', mosque);                  // the mosque stays, like on Android
+                    UI.placeAll(); loadPage(); fetchPrayer(); scheduleAlarms(); Menu.close(); UI.bubble('تمت إعادة الضبط');
                 }}, {label: 'إلغاء', act: back}], back, 1);
             }},
             {label: 'نسخة تلقائية تُحفظ كل يوم.', info: true}
@@ -1540,7 +1560,7 @@
     function afterSync(ch, from) {
         UI.placeAll();
         scheduleAlarms();
-        if (ch.hasOwnProperty('url')) { st.conf = null; loadPage(); fetchPrayer(); }
+        if (ch.hasOwnProperty('url')) { loadPage(); fetchPrayer(); }
         for (var k in ch) if (ch.hasOwnProperty(k) && /^w_/.test(k)) { fetchWeather(); break; }
         if (Menu.isOpen()) Menu.refresh();
         UI.bubble('⟳ وصلت إعدادات جديدة من «' + from + '»', 5000);
@@ -1767,6 +1787,11 @@
         TV.screenSaver(false);
         document.addEventListener('keydown', onKey);
         document.addEventListener('keyup', onKeyUp);
+        if (!Store.get('mig_url')) {                    // until 1.14 a mosque was built in: a TV in use keeps it, a new one has none
+            if (Store.get('mig_11') && !Store.get('url')) Store.set('url', 'https://mawaqit.net/ar/byty-saarbrucken-66115-germany');
+            Store.set('mig_url', true);
+        }
+        Store.on(function (k) { if (k === 'url') dropTimes(); });
         if (!Store.get('mig_11')) { Store.set('mig_11', true); Store.set('bg_mode', 'own'); }   // mawaqit.net refuses the frame
         if (!Store.get('mig_19')) {                     // 1.9.0: "minimum TV volume for the adhan" -> the adhan TV volume level
             Store.set('mig_19', true);

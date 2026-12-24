@@ -1,85 +1,192 @@
 name: Build APK
-
+# Trial first: a pull request (not a draft) that raises VERSION_NAME (gradle.properties) is built and signed, installed
+# over the published version on an emulator and published as the prerelease trial-vX.Y.Z-bN, which only the owner's test
+# devices are offered (scripts/trial.sh). Merging it approves it: exactly that file becomes the release "latest", which the
+# in-app updater reads. Without a trial of the merged code nothing is published, and a merge with the same
+# VERSION_NAME publishes nothing either. The Samsung TV app is released by tizen-release.yml.
+# The build number (versionCode) is 300 + the run number of this workflow: never rename this file.
 on:
   push:
     branches: [main]
-    # Samsung TV changes are released by tizen-release.yml; they do not need a new Android APK.
-    # CLAUDE.md (project memory for Claude) changes do not need a new APK either.
     paths-ignore: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen*.yml', 'CLAUDE.md']
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   workflow_dispatch:
 
 permissions:
   contents: write
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('trial-{0}', github.event.number) || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    if: >-
+      github.repository == 'Moh-F/Mawaqit-Home' && (github.event_name != 'pull_request' ||
+      (github.event.action != 'closed' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
+    outputs:
+      trial: ${{ steps.ver.outputs.trial }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Version
+        id: ver
+        run: |
+          VER=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          [ -n "$VER" ] || { echo "::error::no VERSION_NAME in gradle.properties"; exit 1; }
+          if gh release view latest --json body --jq .body | tr -d ' \r' | grep -Fxq "versionName=$VER"; then
+            echo "Version $VER is already published - nothing to do"; exit 0
+          fi
+          SOURCE=$(scripts/trial.sh source); TRIAL=""; FROM=""; BUILD=$((300 + GITHUB_RUN_NUMBER))
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            TRIAL="trial-v$VER-b$BUILD"; echo "do=build" >> "$GITHUB_OUTPUT"
+          else
+            if [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error::Versions are published from main only"; exit 1; fi
+            FROM=$(scripts/trial.sh find "$SOURCE" "$VER")
+            if [ -z "$FROM" ]; then
+              echo "::error::Version $VER was not tried in exactly this state, so it is not published. Open a pull request with a new VERSION_NAME."; exit 1
+            fi
+            BUILD=${FROM##*-b}; echo "do=publish" >> "$GITHUB_OUTPUT"
+          fi
+          echo "trial=$TRIAL" >> "$GITHUB_OUTPUT"
+          { echo "VER=$VER"; echo "SOURCE=$SOURCE"; echo "TRIAL=$TRIAL"; echo "FROM=$FROM"; echo "BUILD=$BUILD"; } | tee -a "$GITHUB_ENV"
+
+      # --- a pull request: build and sign the trial
+      - if: steps.ver.outputs.do == 'build'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v4
+      - if: steps.ver.outputs.do == 'build'
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
 
-      - name: Install Pillow
-        run: python3 -m pip install Pillow
-
       # Keep the icon ribbon aligned with the actual APK version.
       - name: Stamp version on icons
+        if: steps.ver.outputs.do == 'build'
         run: |
-          VERSION_CODE=$((300 + ${{ github.run_number }}))
-          python3 tools/stamp_icon.py "v2.1.${VERSION_CODE}"
+          python3 -m pip install Pillow
+          python3 tools/stamp_icon.py "v$VER"
 
       # The signing key lives only in GitHub Secrets (KEYSTORE_B64 + KEYSTORE_PASSWORD)
       - name: Prepare signing key
-        id: key
+        if: steps.ver.outputs.do == 'build'
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
           KS_PW: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KS_B64" ] || [ -z "$KS_PW" ]; then
-            echo "::warning::Signing secrets missing - compile check only, nothing is published"
-            echo "have=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          if [ -z "$KS_B64" ] || [ -z "$KS_PW" ]; then echo "::error::Signing secrets missing (KEYSTORE_B64, KEYSTORE_PASSWORD)"; exit 1; fi
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          echo "KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
-          echo "have=true" >> "$GITHUB_OUTPUT"
 
-      - name: Compile check (no key)
-        if: steps.key.outputs.have != 'true'
-        run: gradle assembleDebug --stacktrace
+      - name: Unit tests, signed release APK
+        if: steps.ver.outputs.do == 'build'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          gradle testReleaseUnitTest assembleRelease --stacktrace
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/MawaqitHome.apk
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$TOOLS/apksigner" verify --print-certs out/MawaqitHome.apk | head -3
+          "$TOOLS/aapt2" dump badging out/MawaqitHome.apk > badging.txt
+          head -1 badging.txt
+          grep -q "versionCode='$BUILD' versionName='$VER'" badging.txt || { echo "::error::The APK has another version than $VER ($BUILD)"; exit 1; }
 
-      - name: Build signed release APK
-        if: steps.key.outputs.have == 'true'
-        run: gradle assembleRelease --stacktrace
+      # --- after the merge: the file that was tried
+      - name: Take the file that was tried
+        if: steps.ver.outputs.do == 'publish'
+        run: |
+          gh release download "$FROM" --dir out
+          [ "$(sha256sum out/MawaqitHome.apk | cut -d' ' -f1)" = "$(jq -r .assets.android.sha256 out/latest.json)" ] || { echo "::error::The file of $FROM is damaged"; exit 1; }
 
-      - uses: actions/upload-artifact@v4
-        if: steps.key.outputs.have == 'true'
+      - name: Create latest.json (version, notes and checksum for the updater)
+        if: steps.ver.outputs.do != ''
+        run: |
+          jq -n --arg v "$VER" --argjson b "$BUILD" --arg sha "$(sha256sum out/MawaqitHome.apk | cut -d' ' -f1)" --argjson size "$(stat -c %s out/MawaqitHome.apk)" \
+            --arg url "https://github.com/$GH_REPO/releases/download/${TRIAL:-latest}/MawaqitHome.apk" \
+            --arg ar "$(cat release_notes/ar.md)" --arg en "$(cat release_notes/en.md)" --arg de "$(cat release_notes/de.md)" \
+            '{version:$v,build:$b,minBuild:1,mandatory:false,notes:{ar:$ar,en:$en,de:$de},assets:{android:{url:$url,sha256:$sha,size:$size}}}' > out/latest.json
+          # source and pr: how trial.sh finds this trial again
+          if [ -n "$TRIAL" ]; then
+            jq --arg s "$SOURCE" --argjson pr "${{ github.event.number || 0 }}" '. + {source:$s, pr:$pr}' out/latest.json > trial.json && mv trial.json out/latest.json
+          fi
+          cat out/latest.json
+
+      - if: steps.ver.outputs.do == 'build'
+        uses: actions/upload-artifact@v4
         with:
-          name: MawaqitHome-apk
+          name: trial
           retention-days: 3
-          path: app/build/outputs/apk/release/app-release.apk
+          path: out/
           if-no-files-found: error
 
       # Stable download link + the info the in-app updater reads.
-      - name: Publish latest APK as a release
-        if: steps.key.outputs.have == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Publish the tried APK as the release "latest"
+        if: steps.ver.outputs.do == 'publish'
         run: |
-          cp app/build/outputs/apk/release/app-release.apk MawaqitHome.apk
-          CODE=$((300 + ${{ github.run_number }}))
-          NAME="2.1.${CODE}"
           gh release delete latest --cleanup-tag -y || true
-          gh release create latest MawaqitHome.apk \
-            --title "Mawaqit Home v${NAME}" \
-            --notes "versionCode=${CODE}
-          versionName=${NAME}
+          gh release create latest out/MawaqitHome.apk out/latest.json \
+            --target "$GITHUB_SHA" --latest \
+            --title "Mawaqit Home v${VER}" \
+            --notes "versionCode=${BUILD}
+          versionName=${VER}
           commit=${{ github.sha }}"
+          scripts/trial.sh clean "$BUILD"
+
+  # The signed trial is installed over the published version and started, then the test devices are offered it.
+  trial:
+    needs: build
+    if: needs.build.outputs.trial != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: trial, path: out }
+      - name: The published version
+        run: gh release download latest --pattern MawaqitHome.apk --output old.apk
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start an emulator
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMG="system-images;android-30;google_apis;x86_64"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "emulator" "platform-tools" "$IMG" > /dev/null
+          echo no | avdmanager create avd -n t -k "$IMG" --force
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+      - name: Update from the published version and start
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" scripts/trial.sh try old.apk out/MawaqitHome.apk
+      - name: Offer it to the test devices
+        env:
+          TRIAL: ${{ needs.build.outputs.trial }}
+        run: |
+          gh release create "$TRIAL" out/* --prerelease --latest=false --title "Trial ${TRIAL#trial-}" \
+            --notes "Trial build of #${{ github.event.number }} for the owner's test devices. Not a release."
+          echo "### Trial $TRIAL is ready" >> "$GITHUB_STEP_SUMMARY"
+
+  # A pull request closed without a merge: its trials go away. The next version has a higher build and replaces them on the devices.
+  rejected:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && !github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/trial.sh drop "${{ github.event.number }}"
