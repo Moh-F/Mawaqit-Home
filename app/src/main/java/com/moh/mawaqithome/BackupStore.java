@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -164,10 +165,11 @@ public final class BackupStore {
 
     private static void delete(Context ctx, Entry e) {
         try {
-            if (e.file != null) e.file.delete();
-            else ctx.getContentResolver().delete(e.uri, null, null);
-        } catch (RuntimeException ignored) {
+            boolean gone = e.file != null ? e.file.delete() : ctx.getContentResolver().delete(e.uri, null, null) > 0;
+            if (!gone) Log.w("BackupStore", "not removed: " + e.name);
+        } catch (RuntimeException x) {
             // a file of another installation: not ours to remove
+            Log.w("BackupStore", "not removed: " + e.name, x);
         }
     }
 
