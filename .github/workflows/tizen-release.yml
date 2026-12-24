@@ -1,21 +1,29 @@
 name: Tizen release
-# Fully automatic, like the Android build: every merge into main whose tizen/config.xml version has no
-# release yet is tested, signed with the owner's Samsung certificates and published as tizen-vX.Y.Z.
-# The release is never marked "latest", so the Android app keeps reading its own "latest" release.
-# Install on the TV from the PC with: tizen/tools/install-tv.ps1 -TvIp <ip> (see tizen/README-AR.md).
+# Every new version is tried first: a pull request (not a draft) that raises the version in tizen/config.xml is tested, signed with
+# the owner's Samsung certificates and published as the prerelease tizen-trial-vX.Y.Z, which only the owner's test devices
+# are offered (scripts/tizen-trial.sh). Merging it approves it: exactly those files become the release tizen-vX.Y.Z. Another change
+# after the trial needs a higher version, because a TV that has the trial does not take the same version again.
+# The release is never marked "latest", so the Android app keeps reading its own release.
+# Install from the PC: tizen/tools/install-tv.ps1 -TvIp <ip> (add -Trial for the newest trial).
 on:
   push:
     branches: [main]
     paths: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen-release.yml']
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+    branches: [main]
+    paths: ['tizen/**', 'tizen-test/**', '.github/workflows/tizen-release.yml', 'scripts/tizen-trial.sh']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: tizen-release
-  cancel-in-progress: false
+  group: tizen-release-${{ github.event.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
 jobs:
   release:
-    if: github.repository == 'Moh-F/Mawaqit-Home'
+    if: >-
+      github.repository == 'Moh-F/Mawaqit-Home' && (github.event_name != 'pull_request' ||
+      (github.event.action != 'closed' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,17 +34,30 @@ jobs:
         id: ver
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           VER=$(node -e "process.stdout.write(/<widget[^>]*\\sversion=\"([\\d.]+)\"/.exec(require('fs').readFileSync('tizen/config.xml','utf8'))[1])")
           [ -n "$VER" ] || { echo "::error::no version in tizen/config.xml"; exit 1; }
           TAG="tizen-v$VER"
           echo "VER=$VER" >> "$GITHUB_ENV"; echo "TAG=$TAG" >> "$GITHUB_ENV"
           if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.wgt$'; then
-            echo "Release $TAG already published - nothing to do"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "Release $TAG already published - nothing to do"; exit 0
           fi
-          echo "skip=false" >> "$GITHUB_OUTPUT"
+          SOURCE=$(scripts/tizen-trial.sh source); STATE=$(scripts/tizen-trial.sh state "$SOURCE" "$VER")
+          echo "SOURCE=$SOURCE" >> "$GITHUB_ENV"; echo "Trial of $VER: $STATE"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            case "$STATE" in
+              same) echo "The TV app has not changed since its trial - that trial stays the one to approve" ;;
+              other) echo "::error::tizen-trial-v$VER was built from another state. Raise the version in tizen/config.xml: a TV that has the trial does not take the same version again."; exit 1 ;;
+              none) echo "do=build" >> "$GITHUB_OUTPUT" ;;
+            esac
+          else
+            if [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error::Versions are published from main only"; exit 1; fi
+            [ "$STATE" = same ] || { echo "::error::Version $VER was not tried in exactly this state, so it is not published. Open a pull request with a new version."; exit 1; }
+            echo "do=publish" >> "$GITHUB_OUTPUT"
+          fi
 
-      - if: steps.ver.outputs.skip != 'true'
+      - if: steps.ver.outputs.do == 'build'
         name: Tests and checks (ES5 for Tizen 3.0, data files, unit tests)
         run: |
           for f in tizen/js/*.js tizen/shell/*.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$f"; done
@@ -47,21 +68,17 @@ jobs:
           node tizen-test/ota.test.js
           node tizen-test/stats.test.js
 
-      - if: steps.ver.outputs.skip != 'true'
+      - if: steps.ver.outputs.do == 'build'
         name: Check signing secrets exist
-        id: secrets
         env:
           A: ${{ secrets.TIZEN_AUTHOR_P12_B64 }}
           D: ${{ secrets.TIZEN_DISTRIBUTOR_P12_B64 }}
         run: |
           if [ -z "$A" ] || [ -z "$D" ]; then
-            echo "::warning::Samsung certificates not added yet (TIZEN_AUTHOR_P12_B64, TIZEN_DISTRIBUTOR_P12_B64 + passwords, see tizen/README-AR.md). Tested, nothing published."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Samsung certificates missing (TIZEN_AUTHOR_P12_B64, TIZEN_DISTRIBUTOR_P12_B64 + passwords)"; exit 1
           fi
 
-      - if: steps.ver.outputs.skip != 'true' && steps.secrets.outputs.ok == 'true'
+      - if: steps.ver.outputs.do == 'build'
         name: Sign
         env:
           NODE_PATH: ${{ github.workspace }}/signer/node_modules
@@ -77,16 +94,45 @@ jobs:
           rm -f "$RUNNER_TEMP"/*.p12
           unzip -l "dist/MawaqitHome-tizen-v$VER.wgt" | grep -E 'author-signature.xml|signature1.xml'
 
-      - if: steps.ver.outputs.skip != 'true' && steps.secrets.outputs.ok == 'true'
-        name: Publish release
+      - if: steps.ver.outputs.do == 'build'
+        name: Offer the trial to the test devices
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          jq -n --arg v "$VER" --arg s "$SOURCE" --argjson pr "${{ github.event.number || 0 }}" '{version:$v,source:$s,pr:$pr}' > dist/trial.json
+          (cd dist && sha256sum *.wgt tizen-ota*.json > SHA256SUMS)
+          gh release create "tizen-trial-v$VER" "dist/MawaqitHome-tizen-v$VER.wgt" dist/tizen-ota-s*.json dist/trial.json dist/SHA256SUMS --prerelease --latest=false \
+            --title "Trial Mawaqit Home for Samsung TV $VER" --notes "Trial build of #${{ github.event.number }} for the owner's test devices. Not a release."
+          echo "### Trial tizen-trial-v$VER is ready" >> "$GITHUB_STEP_SUMMARY"
+
+      # --- after the merge: the files that were tried
+      - if: steps.ver.outputs.do == 'publish'
+        name: Publish the tried files as the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download "tizen-trial-v$VER" --dir dist
+          (cd dist && sha256sum --check --strict SHA256SUMS)
           # notes = this version's section of tizen/CHANGELOG.md
-          awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' tizen/CHANGELOG.md > notes.md 2>/dev/null || true
+          awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' tizen/CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Mawaqit Home for Samsung TV $VER" > notes.md
+          # tizen-ota = update for TVs that already have the app (tizen/js/ota.js)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "dist/MawaqitHome-tizen-v$VER.wgt" dist/tizen-ota-s*.json --clobber
           else
             gh release create "$TAG" "dist/MawaqitHome-tizen-v$VER.wgt" dist/tizen-ota-s*.json --target "$GITHUB_SHA" --title "Mawaqit Home for Samsung TV $VER" --notes-file notes.md --latest=false
           fi
+          gh release delete "tizen-trial-v$VER" --cleanup-tag --yes
+
+  # A pull request closed without a merge: its trial goes away. The next version replaces it on the devices.
+  rejected:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && !github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/tizen-trial.sh drop "${{ github.event.number }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
