@@ -13,9 +13,8 @@ android {
         // Keep every release above the manually tested 2.1.208 build.
         // Use a stable offset so GitHub workflow run numbers cannot create a downgrade.
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
-        val releaseNumber = 300 + run
-        versionCode = releaseNumber
-        versionName = "2.1.$releaseNumber"
+        versionCode = 300 + run
+        versionName = providers.gradleProperty("VERSION_NAME").get()
     }
 
     // One fixed key for every build, so new APKs install OVER the old one and keep all settings.

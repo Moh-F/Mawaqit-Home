@@ -201,7 +201,7 @@ public class SaverDream extends DreamService {
         failed = false;
         hbLast = "";
         hbSame = 0;
-        web.loadUrl(p().getString("url_v2", MainActivity.DEFAULT_URL));
+        if (WakeScheduler.mosqueChosen(p())) web.loadUrl(p().getString("url_v2", ""));      // else only the clock
     }
 
     private final Runnable reload = this::load;
@@ -211,7 +211,7 @@ public class SaverDream extends DreamService {
      * 3 minutes (stuck on the mawaqit.net logo splash) → load it again.
      */
     private void pageWatch() {
-        if (web == null) return;
+        if (web == null || !WakeScheduler.mosqueChosen(p())) return;
         if (!ready) {
             if (!failed && System.currentTimeMillis() - loadAt > 90_000L) {
                 AppLog.info("DREAM", (loadOk ? "page still on its logo" : "page did not finish loading") + " -> reload");
