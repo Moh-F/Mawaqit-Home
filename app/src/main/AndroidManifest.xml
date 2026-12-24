@@ -112,6 +112,12 @@
             android:name=".AdhanReceiver"
             android:exported="false" />
 
+        <!-- "An adhan is on" for the owner's other apps on this device (FA IPTV pauses); read-only, no private data -->
+        <provider
+            android:name=".AdhanLink"
+            android:authorities="com.moh.mawaqithome.adhan"
+            android:exported="true" />
+
         <!-- One minute before: loads the adhan silently and checks that it is ready -->
         <receiver
             android:name=".AdhanPrep$Receiver"
