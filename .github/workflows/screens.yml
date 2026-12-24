@@ -9,8 +9,6 @@ on:
       - 'app/src/main/java/com/moh/mawaqithome/Look*.java'
       - 'tools/screens/**'
       - '.github/workflows/screens.yml'
-  push:
-    branches: ['claude/project-thread-8jc1p8']
   workflow_dispatch:
 permissions:
   contents: read

@@ -3274,7 +3274,7 @@ public class MainActivity extends Activity {
         WideLayout g = wideGeom();
         if (inGrid(weatherCard, "w")) fillWeather(g.rightL, g.top, g.sideW, g.cardH);
         boolean cd = inGrid(cdCard, "cd"), moon = inGrid(moonCard, "moon");
-        int cdH = !cd ? 0 : moon ? Math.round((g.cardH - g.gap) * 0.6f) : g.cardH;
+        int cdH = !cd ? 0 : moon ? Math.round((g.cardH - g.gap) * 0.7f) : g.cardH;
         if (cd) fillCard(cdCard, g.leftL, g.top, g.sideW, cdH, prefs.getInt("cd_size", 100));
         if (moon) fillCard(moonCard, g.leftL, g.top + cdH + (cd ? g.gap : 0), g.sideW, g.cardH - cdH - (cd ? g.gap : 0),
                 prefs.getInt("moon_size", 100));
@@ -3413,6 +3413,7 @@ public class MainActivity extends Activity {
         bubble.setMaxWidth(up ? sizeW - dp(32) : Integer.MAX_VALUE);
         moonUpdate(true);
         cdRefreshNow();
+        if (Look.isNew(prefs)) updateWeatherUi();    // upright shows fewer details in larger text
         preStyle();
         updateTimesBadge();
         if (duaView != null) duaView.setMaxWidth(Math.round(cardSpace() * 0.85f) - 2 * dp(26));
