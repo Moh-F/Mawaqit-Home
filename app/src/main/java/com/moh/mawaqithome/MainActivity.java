@@ -3657,6 +3657,9 @@ public class MainActivity extends Activity {
         timesBadge.setMaxWidth(dp(alert ? 900 : 280));
         placePills(alert);
         if (alert) timesBadge.setAlpha(1f);
+        if (!WakeScheduler.mosqueChosen(prefs) && (portrait() || wideGrid())) {      // in the free place of the mosque's name: large
+            timesBadge.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(sizeW, sizeH) * (portrait() ? 0.042f : 0.03f));
+        }
     }
 
     /** Wide grid: both on one line over the mosque's name; a red message takes the whole line. */
