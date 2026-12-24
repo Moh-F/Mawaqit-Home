@@ -107,26 +107,78 @@
                 return true;
             } catch (e) { Log.err('WA', e); WA.ctx = null; return false; }
         },
-        /** cb(AudioBuffer or null) */
-        load: function (u, cb) {
-            var once = function (b) { if (cb) { var f = cb; cb = null; f(b); } };
+        PART: 15,           // s of sound decoded at a time
+        FADE: 0.008,        // s over which two parts of one ayah overlap
+
+        /** cb(ArrayBuffer or null, HTTP status: 0 = no network) */
+        fetch: function (u, cb) {
             try {
                 var x = new XMLHttpRequest();
                 x.open('GET', u, true);
                 x.responseType = 'arraybuffer';
-                x.timeout = 30000;
+                x.timeout = 60000;
                 x.onload = function () {
                     // files inside the .wgt (and file://) answer with status 0: that is fine when the bytes are there
-                    if ((x.status !== 0 && (x.status < 200 || x.status >= 300)) || !x.response || x.response.byteLength < 1000) { once(null); return; }
-                    // a decode that never answers (low memory on the TV) must not hold the reading forever
-                    setTimeout(function () { if (cb) { Log.info('WA', 'decode timed out ' + u.split('/').slice(-2).join('/')); once(null); } }, 25000);
-                    try {
-                        WA.ctx.decodeAudioData(x.response, function (b) { once(b); }, function () { Log.info('WA', 'cannot decode ' + u.split('/').slice(-2).join('/')); once(null); });
-                    } catch (e) { Log.err('WA', e); once(null); }
+                    var ok = (x.status === 0 || (x.status >= 200 && x.status < 300)) && x.response && x.response.byteLength >= 1000;
+                    cb(ok ? x.response : null, x.status || 200);
                 };
-                x.onerror = x.ontimeout = function () { once(null); };
+                x.onerror = x.ontimeout = function () { cb(null, 0); };
                 x.send();
+            } catch (e) { Log.err('WA', e); cb(null, 0); }
+        },
+        /** cb(AudioBuffer or null) */
+        decode: function (ab, name, cb) {
+            var once = function (b) { if (cb) { var f = cb; cb = null; f(b); } };
+            // a decode that never answers (low memory on the TV) must not hold the reading forever
+            setTimeout(function () { if (cb) { Log.info('WA', 'decode timed out ' + name); once(null); } }, 25000);
+            try {
+                WA.ctx.decodeAudioData(ab, function (b) { once(b); }, function () { Log.info('WA', 'cannot decode ' + name); once(null); });
             } catch (e) { Log.err('WA', e); once(null); }
+        },
+        /** A short sound decoded whole: cb(AudioBuffer or null) */
+        load: function (u, cb) {
+            WA.fetch(u, function (ab) { if (ab) WA.decode(ab, u.split('/').slice(-2).join('/'), cb); else cb(null); });
+        },
+
+        /**
+         * One ayah: cb(clip or null, HTTP status). Decoded sound takes ~0.4 MB per second, whatever the size of the
+         * MP3. Up to 1.14.0 an ayah was decoded whole: al-Baqarah 102 (2 minutes, about 48 minutes into the surah) needs
+         * more than the TV can give. So a long ayah stays an MP3 in memory (2 MB) and is decoded in parts of ~15 s,
+         * each just before it is heard. sec = where the reading starts inside the ayah.
+         * clip: {n parts, k next part to play, full length in s, buf: decoded parts}
+         */
+        clip: function (u, sec, cb) {
+            WA.fetch(u, function (ab, status) {
+                if (!ab) { cb(null, status); return; }
+                var name = u.split('/').slice(-2).join('/'), raw = new Uint8Array(ab), m = C.mp3Map(raw), n = m ? C.mp3Parts(m, WA.PART) : 1;
+                if (n < 2) {
+                    WA.decode(ab, name, function (b) { cb(b && {n: 1, k: 0, at: 0, full: b.duration, buf: {0: {b: b, off: 0, len: b.duration}}}, status); });
+                    return;
+                }
+                var c = {n: n, k: 0, name: name, map: m, raw: raw, buf: {}, full: (m.off.length - 1) * m.spf / m.sr};
+                c.k = Math.max(0, Math.min(n - 1, Math.floor((sec || 0) / c.full * n)));
+                c.at = C.mp3Part(m, n, c.k).at;
+                WA.part(c, c.k, function (ok) { cb(ok ? c : null, status); });
+            });
+        },
+        /** Decode part k of a clip into c.buf[k]; cb(true / false). */
+        part: function (c, k, cb) {
+            var p = C.mp3Part(c.map, c.n, k);
+            WA.decode(C.mp3Slice(c.raw, p).buffer, c.name + ' part ' + (k + 1), function (b) {
+                if (!b || b.duration < p.len + p.tail - 1) { cb(false); return; }
+                // measured from the end of the decoded piece: some decoders leave out the first frames
+                var off = Math.max(0, b.duration - p.len - p.tail), len = b.duration - off - p.tail;
+                var f = Math.round(WA.FADE * b.sampleRate), s = Math.round(off * b.sampleRate), e = Math.round((off + len) * b.sampleRate);
+                for (var ch = 0; ch < b.numberOfChannels; ch++) {          // the same sound fades out here and in there: no seam
+                    var d = b.getChannelData(ch);
+                    for (var i = 0; i < f; i++) {
+                        if (k > 0) d[s + i] *= i / f;
+                        if (k < c.n - 1) d[e + i] *= 1 - i / f;
+                    }
+                }
+                c.buf[k] = {b: b, off: off, len: len};
+                cb(true);
+            });
         }
     };
 
@@ -148,6 +200,14 @@
                 + (i < cur ? ' done' : i === cur ? ' cur' : '') + '">' + UI.esc(ws[i]) + '</span> ';
         }
         el.innerHTML = h + (tail || '');
+    }
+
+    /** Move the highlight from word `was` to word `cur` in a painted text (no rebuilding of the whole ayah for each word). */
+    function stepWords(el, was, cur) {
+        for (var i = Math.max(0, Math.min(was, cur)); i <= Math.max(was, cur) && i < el.children.length; i++) {
+            var w = el.children[i], c = w.className.replace(/ (done|cur)/g, '');
+            w.className = c + (i < cur ? ' done' : i === cur ? ' cur' : '');
+        }
     }
 
     /** ﴿٤﴾ after the ayah (none for the Bismillah / a dhikr). */
@@ -173,7 +233,7 @@
     var P = {
         mode: null,         // null | ann | adhan | dua | iqama | quran | azkar
         idx: -1, test: false, at: 0, ret: false,
-        soundUrl: soundUrl, soundLabel: soundLabel, offlineSound: offlineSound, Snd: Snd,
+        soundUrl: soundUrl, soundLabel: soundLabel, offlineSound: offlineSound, Snd: Snd, WA: WA,
 
         busy: function () { return P.mode !== null; },
         /** Only getting the adhan ready (its banner not shown yet): the screen stays as it is. */
@@ -610,8 +670,11 @@
             el.style.fontSize = lo + 'px';
         },
 
-        /** item: {s, a, b, r, v} surah, from, to (0 = whole), reciter key, TV volume level (0 = leave it) */
-        quran: function (item, test) {
+        /**
+         * item: {s, a, b, r, v} surah, from, to (0 = whole), reciter key, TV volume level (0 = leave it).
+         * from: a reading that was cut off (P.cutOff) goes on at its ayah and second.
+         */
+        quran: function (item, test, from) {
             if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann' || P.mode === 'iqama') return;
             if (P.mode) P.stop(false);
             var s = Math.max(1, Math.min(114, item.s || 1));
@@ -620,6 +683,9 @@
             P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test,
                 wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0, hint: Store.get('q_hint') ? P.HINT() : ''};
+            q.item = {s: s, a: item.a || 0, b: item.b || 0, r: rec, v: item.v || 0};
+            var cut = q.cut = from || null;
+            if (from && from.tries > 1) q.wa = false;                   // cut off twice at the same ayah: the other player
             // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
             var keys = [rec].concat(D.RECITER_ALT[rec] || []).filter(function (k) { return !D.RECITER_GONE[k]; });
             if (keys.indexOf('Alafasy_128kbps') < 0) keys.push('Alafasy_128kbps');
@@ -652,9 +718,38 @@
                 q.total = to - from + 1;
                 q.lets = q.items.map(function (it) { return C.letters(it.text); });
                 q.lens = [];
+                if (cut) {
+                    q.items.forEach(function (it, k) { if (it.n === cut.n) q.i = k; });
+                    q.seek = cut.sec || 0;
+                }
                 P.qPlay();
             });
         },
+
+        /**
+         * The place of the reading, kept on the TV while it plays: if the TV closes the app in the middle (or it
+         * crashes), the next start goes on from there. Every end that is ours (finished, Back, adhan, app closed) clears it.
+         */
+        keepPlace: function (q, sec) {
+            var n = q.items[q.i].n, now = Date.now();
+            if (q.kind !== 'quran' || q.paused || (q.keptN === n && now - q.keptAt < 10000)) return;
+            q.keptN = n; q.keptAt = now;
+            Store.cachePut('reading', {item: q.item, test: !!q.test, n: n, sec: Math.floor(sec), at: now, tries: q.cut && q.cut.n === n ? q.cut.tries : 0});
+        },
+        /** At the start of the app: the reading that was cut off less than 15 minutes ago, or null. Asked once. */
+        cutOff: function (now) {
+            var r = Store.cacheGet('reading');
+            if (!r || !r.item) return null;
+            Store.cachePut('reading', null);
+            var fresh = now >= r.at && now - r.at < 15 * 60000;
+            var msg = 'reading cut off at surah ' + r.item.s + ' ayah ' + r.n + ', ' + r.sec + ' s';
+            if (fresh) Log.fail('QURAN', msg); else Log.info('QURAN', msg + ', long ago');
+            r.tries = (r.tries || 0) + 1;
+            return fresh && r.tries < 4 ? r : null;
+        },
+
+        /** The app is being closed in the normal way (not a crash): nothing to go on with later. */
+        closing: function () { if (P.q && P.q.kind === 'quran') Store.cachePut('reading', null); },
 
         /**
          * o: {z: set key, zt: title, text: true = shown as text only, p: prayer index}. The adhkar after the prayer as
@@ -759,78 +854,99 @@
         },
 
         // ---------------------------------------------------------------- Quran through Web Audio
-        /** Decoded ayah i (downloads it once; tries the other folders like the <audio> path). */
+        /** Clip of ayah i (downloads it once; tries the other folders like the <audio> path). cb(clip or null, true = no network) */
         waLoad: function (q, i, cb) {
             if (!q.items[i] || !q.items[i].file) { cb(null); return; }
             if (q.bufs[i]) { cb(q.bufs[i]); return; }
             if (q.wait[i]) { q.wait[i].push(cb); return; }
-            var mine = q.wait[i] = [cb];
+            var mine = q.wait[i] = [cb], sec = i === q.i ? q.seek || 0 : 0;
             var list = P.qUrls(q, i), k = 0;
-            var done = function (b) {
+            var done = function (c, net) {
                 if (q.wait[i] !== mine) return;              // given up by the watchdog: a new load runs
-                if (b) q.bufs[i] = b;
-                var w = mine;
+                if (c) q.bufs[i] = c;
+                q.netAt = net ? Date.now() : 0;
                 delete q.wait[i];
-                w.forEach(function (f) { f(b); });
+                mine.forEach(function (f) { f(c, net); });
             };
             var next = function () {
                 if (P.q !== q) return;
                 if (k >= list.length) { done(null); return; }
                 var u = list[k++];
-                WA.load(u, function (b) {
+                WA.clip(u, sec, function (c, status) {
                     if (P.q !== q) return;
-                    if (!b) { next(); return; }
+                    if (!c && status === 0 && q.waOn) { done(null, true); return; }      // it played until now: the network, not the file
+                    if (!c) { next(); return; }
                     if (k > 1) {
                         var bi = q.bases.indexOf(u.slice(0, u.length - q.items[i].file.length));
                         if (bi > q.base) { q.base = bi; P.qBase(q); }
                     }
-                    done(b);
+                    done(c);
                 });
             };
             next();
         },
 
-        /** Schedule ayah i on the audio clock at `when` (0 = now), cutting q_join ms of its end. */
+        /** Schedule ayah i on the audio clock at `when` (0 = now); the end of the ayah is cut by q_join ms. */
         waStart: function (q, i, when) {
             q.req[i] = 1;
             var g = q.gen;
-            P.waLoad(q, i, function (b) {
+            P.waLoad(q, i, function (c, net) {
                 if (P.q !== q || !q.wa || q.gen !== g) return;
-                var ctx = WA.ctx, t = Math.max(ctx.currentTime + 0.03, when || 0);
-                if (!b) {
+                var t = Math.max(WA.ctx.currentTime + 0.03, when || 0);
+                if (!c) {
+                    if (net) { q.req[i] = 0; return; }                       // waTick asks again
                     if (!q.waOn) { P.waFallback(q, 'first ayah did not load'); return; }
                     Log.info('QURAN', 'no sound for ayah ' + (q.items[i].n || 0) + ', skipped');
-                    q.sched[i] = {t: t, d: 0.5, full: 0.5};
+                    q.sched[i] = {t: t, d: 0.5, full: 0.5, done: true};
                     if (i + 1 < q.items.length) P.waStart(q, i + 1, t + 0.5); else q.endAt = t + 0.5;
                     return;
                 }
-                var cut = i + 1 < q.items.length ? Math.max(0, Math.min(800, Store.get('q_join'))) / 1000 : 0;
-                var d = Math.max(0.2, b.duration - cut);
-                var src = ctx.createBufferSource();
-                src.buffer = b;
-                src.connect(WA.gain);
-                src.start(t);
-                try { src.stop(t + d + 0.015); } catch (e) { /* older engines */ }
-                src._i = i;
-                q.srcs.push(src);
-                q.sched[i] = {t: t, d: d, full: b.duration};
+                q.sched[i] = {t: t - c.at, d: c.full - c.at, full: c.full, end: t, done: false};
+                P.waPart(q, i);
                 if (!q.waOn) { q.waOn = true; Log.info('QURAN', 'web audio: gapless'); }
-                if (i + 1 >= q.items.length) q.endAt = t + d;
             });
+        },
+
+        /** Put the next part of ayah i (decoded) on the clock, exactly where the sound scheduled so far ends. */
+        waPart: function (q, i) {
+            var c = q.bufs[i], sc = q.sched[i], ctx = WA.ctx, x = c.buf[c.k], last = c.k === c.n - 1;
+            var late = ctx.currentTime + 0.03 - sc.end;
+            if (late > 0) { sc.t += late; sc.end += late; }                  // it came too late: the rest moves on by as much
+            var cut = last && i + 1 < q.items.length ? Math.max(0, Math.min(800, Store.get('q_join'))) / 1000 : 0;
+            var len = Math.max(0.2, x.len - cut), src = ctx.createBufferSource();
+            src.buffer = x.b;
+            src.connect(WA.gain);
+            src.start(sc.end, x.off);
+            src._i = i;
+            src._end = sc.end + len + (last ? 0.015 : WA.FADE);
+            try { src.stop(src._end); } catch (e) { /* older engines */ }
+            q.srcs.push(src);
+            sc.end += len;
+            sc.used = true;
+            delete c.buf[c.k];                                               // from here on only the source holds it
+            c.k++;
+            c.used = true;
+            if (!last) return;
+            sc.done = true;
+            sc.d = sc.end - sc.t;
+            c.raw = null;
+            if (i + 1 >= q.items.length) q.endAt = sc.end;
         },
 
         /** Start (or restart after Next / Back) the reading at q.i through Web Audio. */
         waGo: function (q) {
             P.waStopSrc(q);
-            q.sched = {}; q.req = {}; q.bufs = q.bufs || {}; q.wait = q.wait || {}; q.endAt = 0;
+            q.sched = {}; q.req = {}; q.bufs = q.bufs || {}; q.wait = q.wait || {}; q.pre = {}; q.endAt = 0;
+            for (var j in q.bufs) if (q.bufs[j].used) delete q.bufs[j];      // its parts are gone: load it again
             q.gen = (q.gen || 0) + 1;
+            q.partBusy = 0; q.partBad = 0; q.netFrom = 0;
             WA.gain.gain.value = 1;
             if (WA.ctx.resume && WA.ctx.state === 'suspended' && !q.paused) WA.ctx.resume();
             // The first ayah waits (up to 6 s) for the next one, so a short Bismillah is not followed by a pause
             var g = q.gen, first = q.i, go = false;
             var begin = function () { if (go || P.q !== q || q.gen !== g) return; go = true; P.waStart(q, first, 0); };
-            P.waLoad(q, first, function (b) {
-                if (!b || first + 1 >= q.items.length) begin();
+            P.waLoad(q, first, function (c) {
+                if (!c || c.n > 1 || first + 1 >= q.items.length) begin();
                 else P.waLoad(q, first + 1, begin);
             });
             later(begin, 6000);
@@ -839,28 +955,35 @@
             later(function () { if (P.q === q && q.wa && !q.waOn && q.i === cur) P.waFallback(q, 'no sound after 20 s'); }, 20000);
         },
 
-        /** Clock tick: which ayah is sounding, its words and the bar; asks for the next ayah in time. */
+        /** Clock tick: which ayah is sounding, its words and the bar; asks for the next part / ayah in time. */
         waTick: function (q) {
             if (P.q !== q || !q.wa) { clearInterval(q.waTimer); return; }
-            var now = WA.ctx.currentTime, c = q.i;
+            var now = WA.ctx.currentTime, c = q.i, net = q.netAt && Date.now() - q.netAt < 4000;
             while (q.sched[c + 1] && now >= q.sched[c + 1].t) c++;
-            if (c !== q.i) { q.i = c; P.qPlay(); }
+            if (c !== q.i) { q.i = c; q.seek = 0; P.qPlay(); }
             var sc = q.sched[q.i];
             if (!sc) {                                               // waiting for this ayah: not forever
                 if (q.paused || !q.waOn) { q.wNoSc = 0; return; }
+                if (!q.req[q.i] && !net) P.waStart(q, q.i, 0);        // the network failed on it: once more
+                if (P.netWait(q, !!q.netAt)) return;
                 if (!q.wNoSc) q.wNoSc = Date.now();
                 else if (Date.now() - q.wNoSc > 15000) { q.wNoSc = 0; P.waFallback(q, 'ayah ' + ((q.items[q.i] || {}).n || 0) + ' not ready after 15 s'); }
                 return;
             }
             q.wNoSc = 0;
-            if (q.i + 1 < q.items.length && !q.req[q.i + 1]) P.waStart(q, q.i + 1, sc.t + sc.d);   // next one, on the second
-            if (q.i + 2 < q.items.length && now > sc.t) P.waLoad(q, q.i + 2, function () { /* ready in memory */ });
-            for (var j in q.bufs) if (q.bufs.hasOwnProperty(j) && +j < q.i - 1) delete q.bufs[j];
-            // 1.9.6 kept every played source (and so every decoded ayah, ~20 MB a minute) until the end: after ~11 min
-            // of al-Baqarah the TV ran out of memory and the reading froze. Played ones are let go now.
+            if (!sc.done) P.waMore(q, q.i, now);                     // next part of this ayah
+            else if (q.i + 1 < q.items.length && !q.req[q.i + 1] && !net) P.waStart(q, q.i + 1, sc.t + sc.d);   // next ayah, on the second
+            for (var a = 1; a < 3; a++) {                            // the next two wait in memory (each only its first part decoded)
+                if (q.i + a >= q.items.length || q.bufs[q.i + a] || q.pre[q.i + a] || net || now < sc.t) continue;
+                q.pre[q.i + a] = 1;
+                P.waPre(q, q.i + a);
+            }
+            for (var j in q.bufs) if (q.bufs.hasOwnProperty(j) && +j < q.i) delete q.bufs[j];
+            // every played piece is let go at once (1.9.6 kept them all and the TV ran out of memory)
             q.srcs = q.srcs.filter(function (x) {
-                if (x._i >= q.i) return true;
-                if (x._i < q.i - 1) try { x.disconnect(); } catch (e) { /* ignore */ }   // the last one may still be ending
+                if (now < x._end + 0.3) return true;
+                try { x.disconnect(); } catch (e) { /* ignore */ }
+                try { x.buffer = null; } catch (e) { /* older engines keep it until the source is collected */ }
                 return false;
             });
             if (P.waWatch(q, now, sc)) return;
@@ -868,35 +991,78 @@
             if (q.endAt && now >= q.endAt) { clearInterval(q.waTimer); q.waTimer = 0; q.i = q.items.length; P.qPlay(); }
         },
 
+        /** Ayah i in memory ahead of its turn; after a network failure waTick asks again. */
+        waPre: function (q, i) { P.waLoad(q, i, function (c, net) { if (net) q.pre[i] = 0; }); },
+
+        /** Decode the next part of the ayah that is sounding, while the part before it plays. */
+        waMore: function (q, i, now) {
+            var c = q.bufs[i], sc = q.sched[i], g = q.gen;
+            if (!c || q.partBusy || now < sc.end - WA.PART) return;
+            q.partBusy = 1;
+            WA.part(c, c.k, function (ok) {
+                if (P.q !== q || !q.wa || q.gen !== g) return;
+                q.partBusy = 0;
+                if (ok) { q.partBad = 0; P.waPart(q, i); return; }
+                if (++q.partBad < 3) return;                         // the next tick tries again
+                q.seek = sc.end - sc.t;
+                P.waFallback(q, 'part ' + (c.k + 1) + ' of ayah ' + (q.items[i].n || 0) + ' cannot be decoded');
+            });
+        },
+
         /**
-         * The reading must move on. Clock frozen (TV took the audio output) or the next ayah never ready (download /
+         * The reading must move on. Clock frozen (TV took the audio output) or the next ayah / part never ready (download /
          * decode hung) -> start again from where it is; a second time on the same ayah -> the <audio> player.
          * true = handled, stop this tick.
          */
         waWatch: function (q, now, sc) {
-            var wall = Date.now();
+            var wall = Date.now(), over = now - sc.end;              // s of silence since the last scheduled sound
             if (q.paused) { q.wClock = now; q.wAt = wall; return false; }
+            if (P.netWait(q, !!q.netAt && sc.done && over > 1)) return true;
             if (q.wClock !== now) { q.wClock = now; q.wAt = wall; }
-            var why = '';
+            var why = '', at = q.i, sec = Math.max(0, Math.min(now, sc.end) - sc.t);
             if (wall - q.wAt > 8000) {
                 why = 'audio clock stopped at ' + now.toFixed(1) + ' (' + WA.ctx.state + ')';
                 if (WA.ctx.resume && !q.wResumed) { q.wResumed = true; q.wAt = wall; WA.ctx.resume(); Log.info('QURAN', why + ' -> resume'); return false; }
-            } else if (q.i + 1 < q.items.length && !q.sched[q.i + 1] && now > sc.t + sc.d + 6) {
-                why = 'ayah ' + (q.items[q.i + 1].n || 0) + ' not ready ' + Math.round(now - sc.t - sc.d) + ' s after the previous one ended';
+            } else if (!sc.done && over > 6) {
+                why = 'part ' + (q.bufs[q.i] ? q.bufs[q.i].k + 1 : 0) + ' of ayah ' + (q.items[q.i].n || 0) + ' not ready ' + Math.round(over) + ' s after the previous one ended';
+            } else if (sc.done && q.i + 1 < q.items.length && !q.sched[q.i + 1] && over > 6) {
+                why = 'ayah ' + (q.items[q.i + 1].n || 0) + ' not ready ' + Math.round(over) + ' s after the previous one ended';
             }
             if (!why) return false;
-            var at = q.i + (now > sc.t + sc.d ? 1 : 0);
+            if (sc.done && over > 0) { at = Math.min(q.i + 1, q.items.length - 1); sec = 0; }
             q.wResumed = false;
             q.wAt = wall;
             q.stalls = q.stallAt === at ? (q.stalls || 0) + 1 : 1;
             q.stallAt = at;
-            if (q.stalls >= 2) { q.i = Math.min(at, q.items.length - 1); P.waFallback(q, why + ', again'); return true; }
+            q.seek = sec;
+            if (q.stalls >= 2) { q.i = at; P.waFallback(q, why + ', again'); return true; }
             Log.info('QURAN', why + ' -> again from ayah ' + ((q.items[at] || {}).n || 0));
             delete q.wait[at];
             delete q.bufs[at];
-            q.i = Math.min(at, q.items.length - 1);
+            q.i = at;
             q.sched = null;
             P.qPlay();
+            return true;
+        },
+
+        /**
+         * No network and nothing left to play: say so and wait, the reading goes on by itself at the same ayah. (Until
+         * 1.14.0 every ayah that did not load was skipped, so a short drop could run through the rest of the surah.)
+         * After 15 minutes it ends, not as a finished reading. true = waiting.
+         */
+        netWait: function (q, down) {
+            if (!down) { q.netFrom = 0; return false; }
+            if (!q.netFrom) { q.netFrom = Date.now(); Log.info('QURAN', 'no network, waiting at ayah ' + ((q.items[q.i] || {}).n || 0)); }
+            q.wAt = Date.now();
+            if (Date.now() - q.netFrom > 15 * 60000) {
+                Log.info('QURAN', 'no network for 15 min, reading ended');
+                P.stop(false);
+                App.afterEvent(false);
+                UI.bubble('توقفت القراءة: لا يوجد اتصال بالإنترنت', 8000);
+                return true;
+            }
+            $('plInfo')._n = null;
+            $('plInfo').textContent = 'لا يوجد اتصال بالإنترنت — تكمل القراءة من نفس الآية حين يعود';
             return true;
         },
 
@@ -905,12 +1071,12 @@
             q.srcs = [];
         },
 
-        /** Web Audio failed here: the same reading goes on with the <audio> player. */
+        /** Web Audio failed here: the same reading goes on with the <audio> player (at q.seek seconds of the ayah). */
         waFallback: function (q, why) {
             Log.info('QURAN', 'web audio off (' + why + ') -> audio element');
             P.waStopSrc(q);
             clearInterval(q.waTimer); q.waTimer = 0;
-            q.wa = false; q.sched = null;
+            q.wa = false; q.sched = null; q.bufs = {}; q.wait = {}; q.netFrom = 0;
             P.qPlay();
         },
 
@@ -982,7 +1148,8 @@
             if (old && old !== el) stopAudio(old);
             q.el = el;
             el.volume = 1;
-            var moved = Date.now(), lastT = -1;
+            var moved = Date.now(), lastT = -1, sec = q.seek || 0;         // sec: the ayah goes on from there
+            q.seek = 0;
             el.ontimeupdate = function () {
                 if (P.q !== q || q.el !== el) return;
                 if (el.currentTime !== lastT) { lastT = el.currentTime; moved = Date.now(); }
@@ -994,9 +1161,9 @@
                 if (q.paused || lastT < 0 || el.ended) { moved = Date.now(); return; }
                 if (Date.now() - moved > 25000) {
                     clearInterval(guard);
-                    Log.info('QURAN', 'audio stopped at ' + Math.round(lastT) + ' s of ayah ' + ((q.items[q.i] || {}).n || 0) + ' -> next');
+                    Log.info('QURAN', 'audio stopped at ' + Math.round(lastT) + ' s of ayah ' + ((q.items[q.i] || {}).n || 0));
                     el.onended = null;
-                    P.qNext();
+                    P.netCheck(q, my, lastT, P.qNext);
                 }
             }, 2000);
             timers.push(guard);
@@ -1010,11 +1177,17 @@
             el.onplaying = function () {
                 if (started) return;
                 started = true;
-                if (P.q === q && q.seq === my) P.qPrep(q);
+                if (P.q !== q || q.seq !== my) return;
+                if (sec > 1) try { el.currentTime = sec; } catch (e) { /* from the start of the ayah then */ }
+                q.netFrom = 0;
+                P.qPrep(q);
             };
             el.onerror = function () {
                 if (P.q !== q || q.el !== el || q.seq !== my) return;
                 el.onerror = null;
+                P.netCheck(q, my, Math.max(sec, lastT), failed);
+            };
+            var failed = function () {
                 var it = q.items[q.i];
                 if (q.kind === 'quran' && q.base < q.bases.length - 1 && src.indexOf(q.bases[q.base]) === 0) {
                     q.base++;
@@ -1033,6 +1206,22 @@
             if (!q.paused) { var pr = el.play(); if (pr && pr.catch) pr.catch(function (e) { if (!e || e.name !== 'AbortError') Log.err('PLAY', e); }); }
         },
 
+        /** <audio> failed in the Quran: is it the file (-> go) or the network (-> wait, then the same ayah again from sec)? */
+        netCheck: function (q, my, sec, go) {
+            if (q.kind !== 'quran') { go(); return; }
+            WA.fetch('https://everyayah.com/data/Alafasy_128kbps/001001.mp3?' + Date.now(), function (ab, status) {
+                if (P.q !== q || q.seq !== my || q.paused) { if (P.q === q && q.seq === my) later(function () { P.netCheck(q, my, sec, go); }, 5000); return; }
+                if (status !== 0) {
+                    if (!q.netFrom) { go(); return; }
+                    q.netFrom = 0;
+                    q.seek = sec;
+                    P.qPlay();                                        // back: the same ayah again
+                    return;
+                }
+                if (P.netWait(q, true) && P.q === q) later(function () { P.netCheck(q, my, sec, go); }, 5000);
+            });
+        },
+
         /**
          * Ayahs joined into one recitation: the next ayah starts q_join ms before this file ends, cutting the
          * silence at its end (each ayah is its own file with a little silence after the voice).
@@ -1048,8 +1237,8 @@
             }, Math.max(0, left - cut));
         },
 
-        qNext: function () { var q = P.q; if (!q) return; q.i++; if (q.wa) q.sched = null; P.qPlay(); },
-        qPrev: function () { var q = P.q; if (!q) return; q.i = Math.max(0, q.i - 1); if (q.wa) q.sched = null; P.qPlay(); },
+        qNext: function () { var q = P.q; if (!q) return; q.i++; q.seek = 0; if (q.wa) q.sched = null; P.qPlay(); },
+        qPrev: function () { var q = P.q; if (!q) return; q.i = Math.max(0, q.i - 1); q.seek = 0; if (q.wa) q.sched = null; P.qPlay(); },
 
         qProgress: function (wDur, wPos) {
             var q = P.q;
@@ -1062,7 +1251,7 @@
             // reading time: lengths heard so far, the rest estimated from their letters (no time per ayah on the screen)
             if (!q.lens) q.lens = [];
             if (!q.lets) q.lets = q.items.map(function (x) { return C.letters(x.text); });
-            if (dur) q.lens[q.i] = dur * q.reps;
+            if (dur) { q.lens[q.i] = dur * q.reps; P.keepPlace(q, pos); }
             var e = C.readEst(q.lens, q.lets, q.i, (q.rep - 1) * dur + pos), ap = e.exact ? '' : '≈ ';
             var frac = e.total ? Math.min(1, e.done / e.total) : 0;
             if (q.kind === 'azkar') {
@@ -1088,7 +1277,7 @@
             else if (q.pauseHint) { q.pauseHint = false; $('plHint').textContent = q.hint || ''; }
             if (!it.file) return;
             var cur = f <= 0.02 ? -1 : C.wordAt(q.words, Math.min(1, f / 0.97));
-            if (cur !== q.wordShown) { q.wordShown = cur; paintWords($('plText'), q.words, cur, ayahMark(it)); }
+            if (cur !== q.wordShown) { stepWords($('plText'), q.wordShown, cur); q.wordShown = cur; }
         },
 
         /** The dhikr counter: how many times are left (Western digits, fixed width), with a short pulse on each change. */
@@ -1135,6 +1324,7 @@
             P.txtStop(P.q);
             if (WA.ctx && WA.ctx.suspend && WA.ctx.state === 'running') WA.ctx.suspend();      // idle: free the TV's audio output
             ['ann', 'dua', 'iq', 'player'].forEach(function (id) { UI.show($(id), false); });
+            if (P.q && P.q.kind === 'quran') Store.cachePut('reading', null);
             P.mode = null;
             P.q = null;
             TV.volumeRestore();
