@@ -120,8 +120,43 @@ server.listen(0, async function () {
         return {cls: document.body.className, w: Math.round(m.width), right: Math.round(window.innerWidth - m.right), tr: b.transform || b.webkitTransform};
     });
     check(/mside/.test(sd.cls) && /mopen/.test(sd.cls) && sd.w <= 700 && /matrix\(0\.66/.test(sd.tr), 'settings: tall column on the right, home screen shrinks to its left (' + JSON.stringify(sd) + ')');
+    var selText = function () { return page.evaluate(function () { var e = document.querySelector('#menuList .mi.sel .ml'); return e ? e.textContent : ''; }); };
+    var goRow = async function (t) {
+        for (var g = 0; g < 40; g++) { if ((await selText()) === t) return true; await key(40); }
+        return false;
+    };
+    // one tab per subject: walk every settings page and collect its rows
+    var pages = await page.evaluate(function () {
+        var out = {}, open = Menu.open, info = Menu.info, cur = {t: Menu.token().title, items: Menu.token().items}, skip = /^(استمع الآن|تجربة أذان صلاة…)$/;
+        var text = function (v) { return typeof v === 'function' ? v() : v; };
+        Menu.open = function (t, items) { cur = {t: t, items: items}; };
+        Menu.info = function (t) { cur = {t: t, items: []}; };
+        var walk = function (depth) {
+            var c = cur;
+            if (out[c.t]) return;
+            out[c.t] = c.items.filter(function (i) { return i.label !== undefined && !i.info; }).map(function (i) { return text(i.label); });
+            if (depth < 3) c.items.forEach(function (i) { if (i.go && !skip.test(text(i.label))) { cur = null; i.act(); if (cur) walk(depth + 1); } });
+        };
+        walk(0);
+        Menu.open = open; Menu.info = info;
+        return out;
+    });
+    var tabs = pages['الإعدادات'];
+    check(['الأذان', 'الإقامة', 'المسجد والأوقات', 'القرآن الكريم', 'الأذكار'].every(function (t, i) { return tabs[i] === t; }), 'settings: adhan, iqama, mosque, Quran, adhkar are tabs of their own');
+    check(pages['الأذان'].length <= 9 && !pages['الأذان'].some(function (r) { return /إقامة|القرآن|أذكار/.test(r); }), 'adhan tab: short, only the adhan (' + pages['الأذان'].length + ' rows)');
+    check(!pages['الإقامة'].some(function (r) { return /أذكار|المعوّذتان/.test(r); }) && pages['الأذكار'].indexOf('الأذكار بعد الصلاة بالصوت') >= 0, 'the adhkar after the prayer are in the adhkar tab');
+    var where = {}, twice = [];
+    Object.keys(pages).forEach(function (p) {
+        if (/^(الإعدادات|الموقع|اسم المدينة)$/.test(p)) return;
+        pages[p].forEach(function (r) { if (/^(حفظ|إلغاء|رجوع|تم|الافتراضي|بدون)$/.test(r)) return; (where[r] = where[r] || []).push(p); });
+    });
+    ['صوت التلفاز وقت الأذان', 'الثواني في الفقاعة', 'بطاقة الطقس', 'بطاقة العدّادات', 'رابط صفحة المسجد (Mawaqit)', 'الرجوع لما كان يُعرض بعد الأذان', 'الرجوع لما كان يُعرض بعد الانتهاء', 'صلوات الأذكار المكتوبة', 'حالة أوقات الصلاة بأعلى الشاشة (● أونلاين)']
+        .forEach(function (r) { if ((where[r] || []).length !== 1) twice.push(r + ' = ' + (where[r] || []).join(' + ')); });
+    check(!twice.length, 'every option is in one place only ' + twice.join(', '));
     await key(13);                                              // adhan settings
     await shot('04-adhan-settings');
+    await goRow('صوت الأذان ومستواه'); await key(13);
+    await shot('04-adhan-voice');
     // a grey line too long for its row scrolls on the selected row
     for (var g0 = 0; g0 < 12; g0++) { if (await page.evaluate(function () { var e = document.querySelector('#menuList .mi.sel .ml'); return e && /صوت التلفاز وقت الأذان/.test(e.textContent); })) break; await key(40); }
     await page.waitForTimeout(3500);
@@ -131,18 +166,16 @@ server.listen(0, async function () {
     });
     check(mq.on && /translateX\(\d+/.test(mq.tr), 'long setting line scrolls on the selected row (' + JSON.stringify(mq) + ')');
     await shot('04a-marquee');
+    await key(10009);
+    check((await selText()) === 'صوت الأذان ومستواه', 'Back returns to the adhan tab, on the same row');
     await key(10009); await key(10009);
 
     // scheduled Quran reading at a fixed hour: the time can be changed and is saved
-    var selText = function () { return page.evaluate(function () { var e = document.querySelector('#menuList .mi.sel .ml'); return e ? e.textContent : ''; }); };
-    var goRow = async function (t) {
-        for (var g = 0; g < 40; g++) { if ((await selText()) === t) return true; await key(40); }
-        return false;
-    };
     await page.evaluate(function () { Store.set('quran_items', []); });
     await key(403);
     await goRow('القرآن الكريم'); await key(13);
     await shot('04b-quran-settings');
+    await goRow('القراءات المجدولة'); await key(13);
     await goRow('+ إضافة قراءة مجدولة'); await key(13);
     await goRow('نوع التوقيت'); await key(13);
     await goRow('ساعة محددة'); await key(13);
