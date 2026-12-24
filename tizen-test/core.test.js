@@ -330,4 +330,16 @@ t('ayah 1 loses the Bismillah the text source puts before it (BOM, Uthmani marks
     assert.strictEqual(C.dropBasmala('الٓمٓ'), 'الٓمٓ');
 });
 
+t('times are taken only from the configured mosque page', function () {
+    var own = 'https://mawaqit.net/ar/my-mosque';
+    assert.strictEqual(C.samePage(own, 'https://mawaqit.net/ar/m/my-mosque'), true);
+    assert.strictEqual(C.samePage(own, 'https://www.mawaqit.net/en/my-mosque/?x=1'), true);
+    assert.strictEqual(C.samePage(own, 'https://mawaqit.net/ar/other-mosque'), false);
+    assert.strictEqual(C.samePage(own, 'https://example.org/ar/my-mosque'), false);
+    assert.strictEqual(C.samePage(own, 'http://mawaqit.net/ar/my-mosque'), false);
+    assert.strictEqual(C.samePage(own, 'https://mawaqit.net/ar/'), false);
+    assert.strictEqual(C.samePage(own, ''), false);
+    assert.strictEqual(C.samePage('https://mawaqit.net/', 'https://mawaqit.net/'), false);
+});
+
 console.log(n + ' tests passed');
