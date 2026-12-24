@@ -92,10 +92,10 @@
 
     /** What to show for an answer of the dashboard, or null. A message is shown once (its id is kept in stats_seen). */
     function notice(o) {
-        if (o.blocked) return {title: 'Mawaqit Home', text: 'تم حظر هذا الجهاز من قبل المطوّر.\nID ' + String(Store.get('stats_id')).substring(0, 8)};
+        if (o.blocked) return {title: 'Mawaqit Home', text: T('تم حظر هذا الجهاز من قبل المطوّر.\nID {0}', String(Store.get('stats_id')).substring(0, 8))};
         var m = o.message, text = m && m.id && m.id !== Store.get('stats_seen') && (m.ar || m.en || m.de);
-        if (text) return {id: m.id, title: 'رسالة من المطوّر', text: text};
-        if (o.minBuild > build(version)) return {title: 'تحديث مطلوب', text: 'هذه النسخة قديمة. ثبّت الإصدار الأحدث من Mawaqit Home على التلفاز.'};
+        if (text) return {id: m.id, title: T('رسالة من المطوّر'), text: text};
+        if (o.minBuild > build(version)) return {title: T('تحديث مطلوب'), text: T('هذه النسخة قديمة. ثبّت الإصدار الأحدث من Mawaqit Home على التلفاز.')};
         return null;
     }
 

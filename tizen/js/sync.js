@@ -192,7 +192,7 @@
             body ? JSON.stringify(body) : null,
             {'Authorization': 'Bearer ' + c.tok, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
             function (code, text) {
-                if (code === 401 || code === 403) { fail(new Error('المفتاح مرفوض (' + code + ')')); return; }
+                if (code === 401 || code === 403) { fail(new Error(T('المفتاح مرفوض ({0})', code))); return; }
                 var o = null;
                 try { o = text ? JSON.parse(text) : null; } catch (e) { /* not JSON */ }
                 ok(code, o);
@@ -206,7 +206,7 @@
 
     function round(done) {
         done = done || function () {};
-        if (!configured()) { S.status = cfg().repo ? 'متوقفة' : 'غير مربوطة'; done(); return; }
+        if (!configured()) { S.status = cfg().repo ? T('متوقفة') : T('غير مربوطة'); done(); return; }
         if (S.busy) { done(); return; }
         S.busy = true;
         var fail = function (e) { S.busy = false; S.status = '✗ ' + T(e && e.message || e); Log.info('SYNC', 'round failed: ' + S.status); done(); };
@@ -338,12 +338,12 @@
             if (k === 'repo' || k === 'tok') { c.rev = 0; c.hash = ''; c.cmd = -1; S.sha = null; }
             saveCfg(c);
         },
-        forget: function () { saveCfg({id: cfg().id}); S.status = 'غير مربوطة'; Sync.stop(); },
+        forget: function () { saveCfg({id: cfg().id}); S.status = T('غير مربوطة'); Sync.stop(); },
         deviceId: deviceId,
         deviceName: deviceName,
         start: function () {
             Sync.stop();
-            if (!configured()) { S.status = cfg().repo ? 'متوقفة' : 'غير مربوطة'; return; }
+            if (!configured()) { S.status = cfg().repo ? T('متوقفة') : T('غير مربوطة'); return; }
             var loop = function () { round(function () { S.timer = setTimeout(loop, POLL_MS); }); };
             S.timer = setTimeout(loop, 4000);
         },

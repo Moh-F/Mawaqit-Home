@@ -259,8 +259,8 @@
         var ms = target - t.getTime();
         var days = Math.floor(ms / DAY), hrs = Math.floor(ms / 3600000) % 24, mins = Math.floor(ms / 60000) % 60,
             secs = Math.floor(ms / 1000) % 60;
-        if (!full) return pad2(days * 24 + hrs) + ' ساعة  ' + pad2(mins) + ' دقيقة';
-        return (months > 0 ? months + ' شهر  ' : '') + days + ' يوم\n' + pad2(hrs) + ' ساعة  ' + pad2(mins) + ' دقيقة  ' + pad2(secs) + ' ثانية';
+        if (!full) return T('{0} ساعة  {1} دقيقة', pad2(days * 24 + hrs), pad2(mins));
+        return T('{0}{1} يوم\n{2} ساعة  {3} دقيقة  {4} ثانية', months > 0 ? T('{0} شهر  ', months) : '', days, pad2(hrs), pad2(mins), pad2(secs));
     }
 
     function mmss(ms) {
@@ -278,7 +278,7 @@
     /** "20 ث", "2 د", "2 د 30 ث" */
     function secsLabel(secs) {
         var s = Math.max(0, Math.round(+secs) || 0);
-        return s < 60 ? s + ' ث' : Math.floor(s / 60) + ' د' + (s % 60 ? ' ' + s % 60 + ' ث' : '');
+        return s < 60 ? T('{0} ث', s) : T('{0} د{1}', Math.floor(s / 60), s % 60 ? T(' {0} ث', s % 60) : '');
     }
 
     /** Quiet window around adhan; each adjacent day must resolve its own Mawaqit row. */
@@ -369,14 +369,14 @@
     }
 
     function moonPhaseName(age) {
-        if (age < 1.0 || age >= 28.5) return 'محاق';
-        if (age < 6.4) return 'هلال متزايد';
-        if (age < 8.4) return 'تربيع أول';
-        if (age < 13.8) return 'أحدب متزايد';
-        if (age < 15.8) return 'بدر';
-        if (age < 21.1) return 'أحدب متناقص';
-        if (age < 23.1) return 'تربيع ثانٍ';
-        return 'هلال متناقص';
+        if (age < 1.0 || age >= 28.5) return T('محاق');
+        if (age < 6.4) return T('هلال متزايد');
+        if (age < 8.4) return T('تربيع أول');
+        if (age < 13.8) return T('أحدب متزايد');
+        if (age < 15.8) return T('بدر');
+        if (age < 21.1) return T('أحدب متناقص');
+        if (age < 23.1) return T('تربيع ثانٍ');
+        return T('هلال متناقص');
     }
 
     /** Lit fraction 0..1 */

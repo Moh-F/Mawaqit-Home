@@ -185,7 +185,7 @@
     function isOnline() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
 
     function soundLabel(name) {
-        if (!name) return 'بدون';
+        if (!name) return T('بدون');
         var all = D.ADHAN_CATALOG.concat(D.DUA_CATALOG);
         for (var i = 0; i < all.length; i++) if (all[i][0] === name) return all[i][1];
         return name.split('/').pop();
@@ -345,7 +345,7 @@
         /** "The last self-check said…" for the status page (kept on this TV only). */
         readyNote: function (idx, at, test, s) {
             var d = new Date(at);
-            Store.cachePut('ready', (test ? '(تجربة) ' : '') + UI.prayerName(idx, at) + ' ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()) + '  ' + s);
+            Store.cachePut('ready', (test ? T('(تجربة) ') : '') + UI.prayerName(idx, at) + ' ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()) + '  ' + s);
         },
 
         DUAL: false,        // preload the next ayah in the second <audio> (only where the player allows two at once)
@@ -369,7 +369,7 @@
                 if (P.mode !== 'ann') return;
                 P.annShown = true;
                 App.wake(true);
-                el.textContent = 'سيُرفع الآن أذان ' + UI.prayerName(idx, at);
+                el.textContent = T('سيُرفع الآن أذان {0}', UI.prayerName(idx, at));
                 UI.show(el, true);
                 TV.volumeTo(P.tvLevel(idx), 'adhan');
                 // the spoken line (or the chime) only when there is time for it before the adhan
@@ -389,7 +389,7 @@
                     p.ready = true;
                     var left = Math.max(0, at - Date.now());
                     Log.info('ADHAN', 'ready ' + left + ' ms before the adhan' + (src === local ? ' (built-in)' : ''));
-                    P.readyNote(idx, at, test, '✓ جاهز قبل الأذان بـ ' + Math.round(left / 1000) + ' ث' + (src === local ? ' (الأذان المدمج)' : ''));
+                    P.readyNote(idx, at, test, T('✓ جاهز قبل الأذان بـ {0} ث{1}', Math.round(left / 1000), src === local ? T(' (الأذان المدمج)') : ''));
                 };
                 aMain.onerror = function () { if (P.prep === p) spare('player error'); };
                 aMain.src = src;
@@ -399,7 +399,7 @@
                 if (P.mode !== 'ann') return;
                 if (P.prep && P.prep.src === local) {
                     Log.info('ADHAN', 'built-in sound not ready: ' + why);
-                    P.readyNote(idx, at, test, '✗ لم يجهز الصوت');
+                    P.readyNote(idx, at, test, T('✗ لم يجهز الصوت'));
                     return;
                 }
                 Log.info('ADHAN', 'chosen sound not ready (' + why + ') -> built-in ' + local);
@@ -427,7 +427,7 @@
                 P.announce(idx, Date.now() + Math.max(1500, lead + 500), true);
             };
             if (Snd.local(u) || Snd.ready(u) || !isOnline()) { go(); return; }
-            UI.bubble('جاري تجهيز صوت الأذان…', 0);
+            UI.bubble(T('جاري تجهيز صوت الأذان…'), 0);
             Snd.get(u, go, true);
             setTimeout(go, 15000);                       // very slow network: go on, the adhan falls back to the built-in sound
         },
@@ -455,8 +455,7 @@
                 aMain.onplaying = function () {
                     started = true;
                     var d = new Date(P.at);      // match record: the sound vs the mosque's time for this prayer
-                    if (!P.test) Store.cachePut('adhanAt', UI.prayerName(idx, P.at) + ' ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes())
-                        + '  (بعد ' + ((Date.now() - P.at) / 1000).toFixed(2) + ' ث)');
+                    if (!P.test) Store.cachePut('adhanAt', T('{0} {1}:{2}  (بعد {3} ث)', UI.prayerName(idx, P.at), C.pad2(d.getHours()), C.pad2(d.getMinutes()), ((Date.now() - P.at) / 1000).toFixed(2)));
                     Log.info('ADHAN', 'sound after ' + (Date.now() - P.at) + ' ms of the mosque time ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()));
                 };
                 aMain.ontimeupdate = function () { if (bar) bar(aMain.currentTime, aMain.duration); };
@@ -464,7 +463,7 @@
                 aMain.onerror = function () {
                     Log.info('ADHAN', 'audio error ' + src);
                     if (canFallBack && P.mode === 'adhan') { play(local, false); return; }
-                    UI.bubble('تعذّر تشغيل صوت الأذان — اختر صوتاً آخر', 6000);
+                    UI.bubble(T('تعذّر تشغيل صوت الأذان — اختر صوتاً آخر'), 6000);
                     P.afterAdhan();
                 };
                 if (!ready) aMain.src = src;
@@ -483,7 +482,7 @@
             App.wake(true);
             TV.volumeTo(P.tvLevel(idx), 'adhan');
             UI.show($('ann'), true);
-            $('ann').textContent = 'أذان ' + UI.prayerName(idx);
+            $('ann').textContent = T('أذان {0}', UI.prayerName(idx));
             if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">' + T('حان وقت الإفطار • تقبّل الله صيامكم') + '</div>';
             bar = eventBar($('ann'));
         },
@@ -593,17 +592,17 @@
             var now = Date.now(), nm = D.PRAYERS[P.idx];
             var t = $('iqTime');
             if (now < P.iqAt) {
-                $('iqTitle').textContent = 'الإقامة لصلاة ' + nm + ' بعد';
+                $('iqTitle').textContent = T('الإقامة لصلاة {0} بعد', nm);
                 t.className = '';
                 UI.setNum(t, C.mmss(P.iqAt - now));
-                UI.setRuns($('iqSub'), 'رجوع: إلغاء العدّاد');
+                UI.setRuns($('iqSub'), T('رجوع: إلغاء العدّاد'));
             } else if (now < P.iqEnd) {
                 if (!P.iqStarted) { P.iqStarted = true; Log.info('IQAMA', 'prayer'); App.chime(); }
-                $('iqTitle').textContent = 'أُقيمت الصلاة';
+                $('iqTitle').textContent = T('أُقيمت الصلاة');
                 t.className = 'txt';
-                t.textContent = 'صلاة ' + nm;
+                t.textContent = T('صلاة {0}', nm);
                 t._n = null;
-                UI.setRuns($('iqSub'), 'استووا واعتدلوا|تعود الشاشة بعد ' + C.mmss(P.iqEnd - now));
+                UI.setRuns($('iqSub'), T('استووا واعتدلوا|تعود الشاشة بعد {0}', C.mmss(P.iqEnd - now)));
             } else { P.endIqama(true); return; }
             P.iqTimer = setTimeout(P.iqTick, 500);
         },
@@ -617,7 +616,7 @@
             var txt = natural && App.afterAzkar(P.idx, P.at);
             if (natural && (txt || Store.get('iq_azk'))) {
                 var r = P.ret;
-                P.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: txt, p: P.idx}, true);
+                P.azkar({z: 'after', zt: T('الأذكار بعد السلام من الصلاة'), text: txt, p: P.idx}, true);
                 P.ret = r;
                 return;
             }
@@ -627,7 +626,7 @@
         // ---------------------------------------------------------------- Quran / adhkar shared view
         q: null,
 
-        HINT: function () { return 'OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة'; },
+        HINT: function () { return T('OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة'); },
 
         openView: function (t, meta) {
             App.wake(true);
@@ -637,7 +636,7 @@
             $('plMeta').textContent = meta || '';
             $('plText').innerHTML = '';
             $('plText').className = '';
-            $('plInfo').textContent = 'جاري التحميل…';
+            $('plInfo').textContent = T('جاري التحميل…');
             $('plInfo')._n = null;
             $('plHint').textContent = (P.q && P.q.hint) || '';
             $('plFill').style.width = '0%';
@@ -651,9 +650,9 @@
         /** Surah line under the title, like the Android player: reciter • Meccan/Medinan • ayahs • from–to. */
         quranMeta: function (q) {
             var s = q.s, all = D.AYAHS ? D.AYAHS[s - 1] : 0;
-            var r = '🎙 ' + q.rname + '   •   ' + (D.MEDINAN && D.MEDINAN.indexOf(s) >= 0 ? 'مدنية' : 'مكية');
-            if (all) r += '   •   ' + I18N.digits(all) + ' آية';
-            if (q.from > 1 || (q.to && q.to < all)) r += '   •   من ' + I18N.digits(q.from) + ' إلى ' + I18N.digits(q.to || all);
+            var r = '🎙 ' + q.rname + '   •   ' + (D.MEDINAN && D.MEDINAN.indexOf(s) >= 0 ? T('مدنية') : T('مكية'));
+            if (all) r += T('   •   {0} آية', I18N.digits(all));
+            if (q.from > 1 || (q.to && q.to < all)) r += T('   •   من {0} إلى {1}', I18N.digits(q.from), I18N.digits(q.to || all));
             return r;
         },
 
@@ -692,15 +691,15 @@
             // some recordings have the Bismillah at the start of ayah 1: then it is not read a second time on its own
             var bi = D.BASMALA_IN[keys[0]], baked = s !== 1 && s !== 9 && (bi === 'all' || (bi || []).indexOf(s) >= 0);
             q.bases = keys.map(function (k) { return 'https://everyayah.com/data/' + k + '/'; });
-            var rname = (D.RECITERS.filter(function (r) { return r[0] === rec; })[0] || [0, 'قارئ مخصص'])[1];
+            var rname = (D.RECITERS.filter(function (r) { return r[0] === rec; })[0] || [0, T('قارئ مخصص')])[1];
             q.rname = q.rname0 = rname;
             q.rec = rec;
-            P.openView('سورة ' + D.SURAHS[s - 1], P.quranMeta(q));
+            P.openView(T('سورة {0}', D.SURAHS[s - 1]), P.quranMeta(q));
             if (item.v > 0) TV.volumeTo(item.v, 'quran');
             Log.info('QURAN', 'surah ' + s + ' ' + rec + (item.v > 0 ? ' at TV volume ' + item.v : ''));
             App.quranText(s, function (ayahs) {
                 if (P.q !== q) return;
-                if (!ayahs) { $('plInfo').textContent = 'تعذّر تحميل نص السورة — تحقق من الإنترنت'; later(function () { if (P.q === q) P.stop(true); }, 6000); return; }
+                if (!ayahs) { $('plInfo').textContent = T('تعذّر تحميل نص السورة — تحقق من الإنترنت'); later(function () { if (P.q === q) P.stop(true); }, 6000); return; }
                 var from = q.from, to = item.b ? Math.min(item.b, ayahs.length) : ayahs.length;
                 q.to = to;
                 q.all = ayahs.length;
@@ -760,11 +759,11 @@
             if (P.mode && P.mode !== 'iqama') P.stop(false);
             var textAfter = o.text && (o.z || 'ms') === 'after' && D.AFTER_AZKAR;
             var go = function (set) {
-                if (!set) { UI.bubble('تعذّر تحميل نصوص الأذكار'); if (o.text) P.finish(P.ret); return; }
+                if (!set) { UI.bubble(T('تعذّر تحميل نصوص الأذكار')); if (o.text) P.finish(P.ret); return; }
                 if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann') return;
                 P.mode = 'azkar';
                 P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
-                var hint = !Store.get('q_hint') ? '' : o.text ? 'OK: إيقاف مؤقت / متابعة   •   يمين/يسار: السابق/التالي   •   رجوع: إنهاء' : P.HINT();
+                var hint = !Store.get('q_hint') ? '' : o.text ? T('OK: إيقاف مؤقت / متابعة   •   يمين/يسار: السابق/التالي   •   رجوع: إنهاء') : P.HINT();
                 var q = P.q = {kind: 'azkar', items: [], i: 0, paused: false, test: test, textOnly: !!o.text, hint: hint};
                 set.items.forEach(function (it) {
                     var t = String(it.t).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
@@ -777,12 +776,12 @@
                 q.lets = q.items.map(function (x) { return C.letters(x.text) * (o.text ? 1 : Math.min(x.c, reps)); });
                 q.lens = o.text ? q.items.map(function (x) { return x.secs; }) : [];
                 var pn = o.p >= 0 && o.p <= 4 ? UI.prayerName(o.p) : '';
-                P.openView(o.zt || set.title, o.text ? (pn ? ['بعد صلاة ' + pn] : []).concat(q.total + ' ذكراً، كل ذكر في صفحة').join('   •   ') : '');
+                P.openView(o.zt || set.title, o.text ? (pn ? [T('بعد صلاة {0}', pn)] : []).concat(T('{0} ذكراً، كل ذكر في صفحة', q.total)).join('   •   ') : '');
                 Log.info('AZKAR', 'start ' + (o.zt || set.title) + (o.text ? ' (text)' : ''));
                 P.qPlay();
             };
             if (textAfter) {
-                go({title: 'الأذكار بعد السلام من الصلاة', items: D.AFTER_AZKAR.filter(function (x) { return !x.p || !(o.p >= 0) || x.p.indexOf(o.p) >= 0; })});
+                go({title: T('الأذكار بعد السلام من الصلاة'), items: D.AFTER_AZKAR.filter(function (x) { return !x.p || !(o.p >= 0) || x.p.indexOf(o.p) >= 0; })});
                 return;
             }
             App.azkarSet(o.z || 'ms', go);
@@ -796,7 +795,7 @@
                 $('plFill').style.width = '100%';
                 $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = '100%';
                 UI.setNum($('plT0'), '-00:00');
-                UI.setRuns($('plInfo'), q.kind === 'azkar' ? 'تقبّل الله' : 'صدق الله العظيم');
+                UI.setRuns($('plInfo'), q.kind === 'azkar' ? T('تقبّل الله') : T('صدق الله العظيم'));
                 later(function () { if (P.q === q) P.stop(true); }, 3000);
                 return;
             }
@@ -806,7 +805,7 @@
             q.rep = 1;
             q.reps = q.kind === 'azkar' && !q.textOnly ? Math.max(1, Math.min(it.c, Math.max(1, Store.get('azk_rep')))) : 1;
             $('plText').className = it.file ? '' : 'plain';
-            $('plCount').textContent = q.textOnly && it.c > 1 ? (it.c <= 10 ? 'يُكرَّر ' + it.c + ' مرات' : 'يُكرَّر ' + it.c + ' مرة') : q.textOnly ? 'مرة واحدة' : '';
+            $('plCount').textContent = q.textOnly && it.c > 1 ? (it.c <= 10 ? T('يُكرَّر {0} مرات', it.c) : T('يُكرَّر {0} مرة', it.c)) : q.textOnly ? T('مرة واحدة') : '';
             q.ctr = -1;
             $('plCtr').className = q.textOnly && it.c > 1 ? '' : 'off';    // counter: c, c-1 .. 1 over the page
             if (q.textOnly && it.c > 1) P.ctrShow(it.c);
@@ -1058,11 +1057,11 @@
                 Log.info('QURAN', 'no network for 15 min, reading ended');
                 P.stop(false);
                 App.afterEvent(false);
-                UI.bubble('توقفت القراءة: لا يوجد اتصال بالإنترنت', 8000);
+                UI.bubble(T('توقفت القراءة: لا يوجد اتصال بالإنترنت'), 8000);
                 return true;
             }
             $('plInfo')._n = null;
-            $('plInfo').textContent = 'لا يوجد اتصال بالإنترنت — تكمل القراءة من نفس الآية حين يعود';
+            $('plInfo').textContent = T('لا يوجد اتصال بالإنترنت — تكمل القراءة من نفس الآية حين يعود');
             return true;
         },
 
@@ -1114,9 +1113,9 @@
         qBase: function (q) {
             Log.info('QURAN', 'using folder ' + q.bases[q.base]);
             if (q.base === q.bases.length - 1 && q.rec !== 'Alafasy_128kbps' && /Alafasy_128kbps/.test(q.bases[q.base])) {
-                q.rname = 'مشاري العفاسي (تعذّر صوت ' + q.rname0 + ')';
+                q.rname = T('مشاري العفاسي (تعذّر صوت {0})', q.rname0);
                 $('plMeta').textContent = P.quranMeta(q);
-                UI.bubble('تعذّر تحميل صوت ' + q.rname0 + ' — تكمل القراءة بصوت مشاري العفاسي', 6000);
+                UI.bubble(T('تعذّر تحميل صوت {0} — تكمل القراءة بصوت مشاري العفاسي', q.rname0), 6000);
             }
         },
 
@@ -1256,15 +1255,15 @@
             var frac = e.total ? Math.min(1, e.done / e.total) : 0;
             if (q.kind === 'azkar') {
                 var c = it.c;
-                info = 'الذكر ' + (q.i + 1) + ' من ' + n;
+                info = T('الذكر {0} من {1}', q.i + 1, n);
                 if (c > 1 && !q.textOnly) {
-                    info = [info, 'التكرار ' + q.rep + ' من ' + q.reps].join(sp);
-                    if (c > q.reps) info = info.concat('  ', '(يُقال ' + c + ' مرة)');
+                    info = [info, T('التكرار {0} من {1}', q.rep, q.reps)].join(sp);
+                    if (c > q.reps) info = info.concat('  ', T('(يُقال {0} مرة)', c));
                 }
             } else {
                 var part = q.from > 1 || q.to < q.all, len = ap + C.hms(e.total);
-                info = [it.n ? 'الآية ' + it.n + ' من ' + (q.all || q.total) : 'البسملة', 'مضى ' + C.hms(e.done),
-                    'بقي ' + ap + C.hms(e.total - e.done), part ? 'زمن القراءة ' + len : 'زمن السورة ' + len].join(sp);
+                info = [it.n ? T('الآية {0} من {1}', it.n, q.all || q.total) : T('البسملة'), T('مضى {0}', C.hms(e.done)),
+                    T('بقي {0}{1}', ap, C.hms(e.total - e.done)), part ? T('زمن القراءة {0}', len) : T('زمن السورة {0}', len)].join(sp);
             }
             $('plFill').style.width = (frac * 100).toFixed(1) + '%';
             $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = (frac * 100).toFixed(2) + '%';
@@ -1273,7 +1272,7 @@
             UI.setNum($('plT1'), C.hms(e.done));                          // end of the bar: time elapsed, counting up
             UI.setRuns($('plInfo'), info);
             if (q.textOnly && it.c > 1 && dur) P.ctrShow(Math.max(1, it.c - Math.floor(pos * it.c / dur)));
-            if (q.paused) { q.pauseHint = true; $('plHint').textContent = 'متوقف مؤقتاً — OK للمتابعة'; }
+            if (q.paused) { q.pauseHint = true; $('plHint').textContent = T('متوقف مؤقتاً — OK للمتابعة'); }
             else if (q.pauseHint) { q.pauseHint = false; $('plHint').textContent = q.hint || ''; }
             if (!it.file) return;
             var cur = f <= 0.02 ? -1 : C.wordAt(q.words, Math.min(1, f / 0.97));
