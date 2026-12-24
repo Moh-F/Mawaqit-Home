@@ -61,7 +61,7 @@ turned() {       # name, size: turns the running app without a restart
 sed 's#</map>#    <int name="last_code" value="1" />\n</map>#' "$HERE/first.xml" > old.xml
 for s in $SIZES; do
   IFS=: read -r name size dpi <<< "$s"
-  if [ "$size" != - ]; then a shell wm size "$size"; a shell wm density "$dpi"; sleep 4; fi
+  if [ "$size" != - ]; then a shell am force-stop $PKG; a shell wm density "$dpi"; sleep 3; a shell wm size "$size"; sleep 8; alive "resize to $name"; fi
   picture "$name" "$HERE/first.xml"
   [ "${OLD:-0}" = 1 ] && picture "old-$name" old.xml
   case $name in
