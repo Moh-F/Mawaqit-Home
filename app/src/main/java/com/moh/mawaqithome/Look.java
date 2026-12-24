@@ -70,6 +70,7 @@ final class Look {
         // upright the weather lies under the prayers, wide and low: fewer lines, larger text
         TALL.put("w_hum", false);
         TALL.put("w_age", false);
+        TALL.put("moon_label_pct", 190);        // the moon stands in a small box
         LARGE.putAll(TALL);
         LARGE.put("po_tile", 76);
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opens the test app on a running emulator at several screen sizes and takes a picture of each.
-#   shoot.sh <phone-up|phone-wide|tablet|tv|tv-4k> <out folder>
+#   shoot.sh <phone-up|phone-wide|tablet7|tablet|tv|tv-4k> <out folder>
 # <name>.png = first install (new look). OLD=1 adds old-<name>.png = an installation from before the new look.
 set -u
 KIND=$1; OUT=$2; mkdir -p "$OUT"
@@ -17,7 +17,8 @@ case $KIND in
   tv-4k) SIZES="tv-4k:-:-" ;;
   phone-up) SIZES="phone-small-up:720x1280:320 phone-up:1080x2340:450 fold-open:1812x2176:420" ;;
   phone-wide) SIZES="phone-wide:2340x1080:450 phone-small-wide:1280x720:320 screen-wide:1920x1080:160 screen-up:1080x1920:160" ;;
-  tablet) SIZES="tablet7-up:800x1280:213 tablet7-wide:1280x800:213 tablet-up:1600x2560:320 tablet-wide:2560x1600:320" ;;
+  tablet7) SIZES="tablet7-up:800x1280:213 tablet7-wide:1280x800:213" ;;
+  tablet) SIZES="tablet-up:1600x2560:320 tablet-wide:2560x1600:320" ;;
 esac
 picture() {      # name, settings file
   a shell am force-stop $PKG
@@ -34,11 +35,11 @@ picture() {      # name, settings file
   timeout 20 node "$HERE/rects.js" > "$OUT/$1.json" || true
   a logcat -d | grep -aE "MawaqitHome: (LAYOUT|WEATHER|PAGE|PRAYER|MATCH)|AndroidRuntime: |MawaqitHome.*(xception|rror)" | tail -8 | cut -c1-220
 }
-# the same screen turned, with the countdown card, and with the page's adhan / iqama / hadith views
+# the same screen turned, with the countdown card, and with the page's adhan / iqama views
 states() {
   sed 's#</map>#    <boolean name="cd_show" value="true" />\n</map>#' "$HERE/first.xml" > cd.xml
   picture "$1-countdown" cd.xml
-  for v in adhan iqama hadith; do
+  for v in adhan iqama; do
     timeout 20 node "$HERE/rects.js" $v
     sleep 2
     a exec-out screencap -p > "$OUT/$1-$v.png"

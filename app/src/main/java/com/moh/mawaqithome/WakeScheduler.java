@@ -38,7 +38,7 @@ public final class WakeScheduler {
     public static int[] loadFor(SharedPreferences p, int dayOffset) {
         Calendar day = Calendar.getInstance();
         day.add(Calendar.DAY_OF_YEAR, dayOffset);
-        String url = p.getString("url_v2", "");
+        String url = p.getString("url_v2", MainActivity.DEFAULT_URL);      // nothing entered yet: the mosque that the launcher shows
         // Never accept an unbound calendar or the legacy per-day copy: it may belong to another mosque.
         if (url.isEmpty() || !MosqueTimes.hasFor(p, url)) return null;
         return MosqueTimes.forDate(p, day);

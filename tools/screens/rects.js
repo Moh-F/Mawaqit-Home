@@ -1,8 +1,8 @@
 // Where the parts of the mosque page are on screen (share of the page, 0-1), read from the app's WebView.
 const parts = { head: '.header', clock: '.center-time', next: '.next-prayer-bloc', sunrise: '.chourouk', jumua: '.joumouaa',
   prayers: '.prayers', p1: '.prayers > div:nth-child(1)', p5: '.prayers > div:nth-child(5)', logo: '.logo' };
-// With an argument (adhan, iqama, hadith) it shows that view of the page instead, as the page does at that time.
-const views = { adhan: '.adhan-flash', iqama: '.main-iqama-countdown', hadith: '.random-hadith' };
+// With an argument (adhan, iqama) it shows that view of the page instead, as the page does at that time.
+const views = { adhan: '.adhan-flash', iqama: '.main-iqama-countdown' };
 const view = views[process.argv[2]];
 (async () => {
   const tabs = await (await fetch('http://127.0.0.1:9222/json')).json();
