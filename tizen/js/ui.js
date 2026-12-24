@@ -107,7 +107,7 @@
                 + '<div class="c-h">' + esc(hijriText(App.hijriAdj())) + '</div>';
         },
 
-        /** Prayer-times status: 'online' (green dot); 'saved' (page not read, saved mosque calendar) and 'none' (no times): red, always shown. */
+        /** Prayer-times status: 'choose' (no mosque entered yet), 'online' (green dot); 'saved' (page not read, saved mosque calendar) and 'none' (no times): red, always shown. */
         timesStat: function (state) {
             var el = $('tstat');
             if (!el) return;
@@ -116,6 +116,7 @@
             if (!on) { el.className = 'off'; return; }
             el.className = 'ts-' + state;
             el.innerHTML = state === 'online' ? '<b>●</b> أونلاين'
+                : state === 'choose' ? 'اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← الشاشة والبطاقات ← رابط صفحة المسجد'
                 : state === 'saved' ? '⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم'
                 : '⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ';
         },
@@ -444,7 +445,7 @@
             if (!t) {
                 $('bNN').textContent = '…';
                 $('bNW').style.display = 'none';
-                $('bNT').textContent = 'بانتظار أوقات الصلاة';
+                $('bNT').textContent = Store.get('url') ? 'بانتظار أوقات الصلاة' : 'اختر مسجدك أولاً';
                 $('bNT')._n = null;
                 return;
             }

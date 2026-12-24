@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="url_v2">https://mawaqit.net/ar/byty-saarbrucken-66115-germany</string>
+    <string name="loc_mode">manual</string>
+    <string name="lat">49.2402</string>
+    <string name="lon">6.9969</string>
+    <string name="city">Saarbrücken</string>
+    <boolean name="stats" value="false" />
+    <boolean name="adb_blocked" value="true" />
+</map>
