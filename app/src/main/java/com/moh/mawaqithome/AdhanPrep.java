@@ -108,6 +108,8 @@ final class AdhanPrep {
             int idx = intent.getIntExtra("idx", -1);
             long target = intent.getLongExtra("target", 0L);
             if (idx < 0 || target < System.currentTimeMillis()) return;
+            if (!intent.getBooleanExtra("test", false)
+                    && !WakeScheduler.isPrayerTime(WakeScheduler.prefs(ctx), idx, target)) return;   // the mosque was changed
             KeepAlive.sync(ctx);                                       // the process stays until the adhan
             arm(ctx, idx, target, intent.getBooleanExtra("test", false));
         }
