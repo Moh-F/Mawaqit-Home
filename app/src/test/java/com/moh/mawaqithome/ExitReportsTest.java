@@ -40,6 +40,8 @@ public class ExitReportsTest {
     @Test public void freezeAndNativeCrash() {
         assertEquals("error freeze", kind(6, 0, CACHED, true));
         assertEquals("fatal native-crash", kind(5, 11, SCREEN, true));
+        assertEquals("Crash in native code: signal 11", ExitReports.classify(5, 11, SCREEN, "crash", true).message);
+        assertEquals("Crash in native code: signal not named by the system", ExitReports.classify(5, 0, SCREEN, "crash", true).message);
         assertEquals("App froze on screen: no answer to touch or remote control",
                 ExitReports.classify(6, 0, SCREEN, "Input dispatching timed out (a1b2c3 x/.MainActivity (server) is not responding. Waited 5001ms)", true).message);
     }

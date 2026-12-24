@@ -204,7 +204,9 @@ public final class ExitReports {
             case ANR:
                 return new Ending("error", "freeze", "App froze " + where + ": " + frozenBy(description));
             case CRASH_NATIVE:
-                return new Ending("fatal", "native-crash", "Crash in native code: signal " + status);
+                // Android 11 sometimes stores 0 instead of the signal
+                return new Ending("fatal", "native-crash", "Crash in native code: "
+                        + (status > 0 ? "signal " + status : "signal not named by the system"));
             case INIT_FAILURE:
                 return new Ending("error", "start", "The app could not start");
             case EXCESSIVE:
