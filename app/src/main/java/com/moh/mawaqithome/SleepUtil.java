@@ -3,7 +3,6 @@ package com.moh.mawaqithome;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -16,10 +15,9 @@ final class SleepUtil {
     private SleepUtil() {}
 
     static String route(Context c) {
-        SharedPreferences p = WakeScheduler.prefs(c);
         if (admin(c)) return "admin";
         if (!AdbShell.blocked(c)) return "adb";
-        if (p.getString("alexa_sleep_url", "").startsWith("http")) return "alexa";
+        if (alexaUrl(c).startsWith("http")) return "alexa";
         return "none";
     }
 
@@ -30,6 +28,25 @@ final class SleepUtil {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static String alexaUrl(Context c) {
+        return WakeScheduler.prefs(c).getString("alexa_sleep_url", "");
+    }
+
+    private static void alexa(Context c) {
+        final String url = alexaUrl(c);
+        new Thread(() -> {
+            try {
+                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                h.setConnectTimeout(8000);
+                h.setReadTimeout(10000);
+                AppLog.info("SLEEP", "Alexa sleep routine -> HTTP " + h.getResponseCode());
+                h.disconnect();
+            } catch (Exception e) {
+                AppLog.error("SLEEP", "Alexa sleep failed", e);
+            }
+        }).start();
     }
 
     /** Returns false when no route exists (the caller then keeps a black screen). */
@@ -51,22 +68,13 @@ final class SleepUtil {
                 }
             case "adb":
                 AdbShell.run(c, "input keyevent 223", (ok, out) -> {
-                    if (!ok) AppLog.info("SLEEP", "adb failed: " + out);
+                    if (ok) return;
+                    AppLog.info("SLEEP", "adb failed: " + out);
+                    if (alexaUrl(c).startsWith("http")) alexa(c);          // e.g. the bridge's helper is off
                 });
                 return true;
             case "alexa":
-                final String url = WakeScheduler.prefs(c).getString("alexa_sleep_url", "");
-                new Thread(() -> {
-                    try {
-                        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-                        h.setConnectTimeout(8000);
-                        h.setReadTimeout(10000);
-                        AppLog.info("SLEEP", "Alexa sleep routine -> HTTP " + h.getResponseCode());
-                        h.disconnect();
-                    } catch (Exception e) {
-                        AppLog.error("SLEEP", "Alexa sleep failed", e);
-                    }
-                }).start();
+                alexa(c);
                 return true;
             default:
                 AppLog.info("SLEEP", "no route to sleep on this device; staying black");
