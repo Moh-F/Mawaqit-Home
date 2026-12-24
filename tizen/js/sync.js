@@ -29,7 +29,7 @@
         w_city: 1,           // Android: boolean; TV: city name
         cd_events: 1,        // Android stores a JSON string in another shape
         quran_items: 1,      // idem
-        ui_size: 1, reload_h: 1, fav_apps: 1, sounds_click: 1, back_stay: 1, ota_auto: 1,
+        ui_size: 1, reload_h: 1, fav_apps: 1, sounds_click: 1, back_stay: 1, ota_auto: 1, lang: 1,
         stats: 1,
         adhan_tv_vol: 1, adhan_tv_vol_fajr: 1, ann_snd: 1,    // TV volume levels: this TV's own scale (Android uses adhan_vol %)
         azk_after_on: 1, azk_after_mask: 1, pre_shape: 1, pre_size: 1, q_bg: 1,
@@ -181,8 +181,8 @@
             done = true;
             ok(x.status, x.responseText);
         };
-        x.ontimeout = function () { if (!done) { done = true; fail(new Error('انتهت المهلة')); } };
-        x.onerror = function () { if (!done) { done = true; fail(new Error('لا اتصال')); } };
+        x.ontimeout = function () { if (!done) { done = true; fail(new Error(I18N.key('انتهت المهلة'))); } };
+        x.onerror = function () { if (!done) { done = true; fail(new Error(I18N.key('لا اتصال'))); } };
         try { x.send(body || null); } catch (e) { done = true; fail(e); }
     }
 
@@ -209,7 +209,7 @@
         if (!configured()) { S.status = cfg().repo ? 'متوقفة' : 'غير مربوطة'; done(); return; }
         if (S.busy) { done(); return; }
         S.busy = true;
-        var fail = function (e) { S.busy = false; S.status = '✗ ' + (e && e.message || e); Log.info('SYNC', 'round failed: ' + S.status); done(); };
+        var fail = function (e) { S.busy = false; S.status = '✗ ' + T(e && e.message || e); Log.info('SYNC', 'round failed: ' + S.status); done(); };
         pullSettings(function () {
             pullCmds(function () {
                 pushIfChanged(function () {

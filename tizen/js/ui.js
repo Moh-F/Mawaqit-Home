@@ -60,7 +60,7 @@
 
     function gregText() {
         var d = new Date();
-        return D.DAY_NAMES[d.getDay()] + '  ' + d.getDate() + ' ' + D.MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+        return T('{0}  {1} {2} {3}', D.DAY_NAMES[d.getDay()], d.getDate(), D.MONTHS[d.getMonth()], d.getFullYear());
     }
 
     // ---------------------------------------------------------------- weather icons (SVG: the TV may lack colour emoji)
@@ -115,7 +115,7 @@
             document.body.classList[on ? 'add' : 'remove']('tstat');
             if (!on) { el.className = 'off'; return; }
             el.className = 'ts-' + state;
-            el.innerHTML = state === 'online' ? '<b>●</b> أونلاين'
+            el.innerHTML = state === 'online' ? '<b>●</b> ' + T('أونلاين')
                 : state === 'choose' ? 'اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← الشاشة والبطاقات ← رابط صفحة المسجد'
                 : state === 'saved' ? '⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم'
                 : '⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ';
@@ -143,14 +143,14 @@
             var upd = '';
             if (Store.get('w_age') && w.at) {
                 var a = new Date(w.at), age = Math.round((Date.now() - w.at) / 60000);
-                upd = '<div class="w-age' + (age >= 30 ? ' old' : '') + '">آخر تحديث: '
+                upd = '<div class="w-age' + (age >= 30 ? ' old' : '') + '">' + T('آخر تحديث:') + ' '
                     + (a.toDateString() === new Date().toDateString() ? '' : '<span class="num">' + C.pad2(a.getDate()) + '.' + C.pad2(a.getMonth() + 1) + '.</span> ')
                     + '<span class="num">' + C.pad2(a.getHours()) + ':' + C.pad2(a.getMinutes()) + '</span></div>';
             }
             el.innerHTML = '<div class="w-city">' + esc(w.city || '') + '</div>'
                 + '<div class="w-now">' + wIcon(w.code, w.isDay) + '<span class="tmp" style="color:' + heat(w.temp) + '">' + w.temp + '°</span></div>'
-                + '<div class="w-sub">' + (w.feels !== null ? '<span>المحسوسة ' + w.feels + '°</span> ' : '') + '<span>رطوبة ' + w.hum + '%</span>'
-                + (w.wind !== null ? ' <span>رياح ' + w.wind + ' كم/س</span>' : '') + '</div>'
+                + '<div class="w-sub">' + (w.feels !== null ? '<span>' + T('المحسوسة {0}°', w.feels) + '</span> ' : '') + '<span>' + T('رطوبة {0}%', w.hum) + '</span>'
+                + (w.wind !== null ? ' <span>' + T('رياح {0} كم/س', w.wind) + '</span>' : '') + '</div>'
                 + '<div class="w-days">' + days + '</div>'
                 + upd;
         },
@@ -287,7 +287,7 @@
                 el.className = el.className.replace(/\b(circle|pill)\b/g, '').replace(/\s+$/, '') + (circ ? ' circle' : ' pill');
                 el.style.width = el.style.height = circ ? d + 'px' : '';
                 el.style.fontSize = circ ? Math.round(d * 0.2) + 'px' : Math.round(38 * d / 230) + 'px';
-                el.innerHTML = '<span class="n"></span><span class="a">بعد</span><span class="t num"></span>';
+                el.innerHTML = '<span class="n"></span><span class="a">' + T('بعد') + '</span><span class="t num"></span>';
                 el._n = el._t = null;
             }
             var nm = prayerName(u.idx, u.at);
@@ -323,8 +323,8 @@
                 + '<circle class="rt" cx="80" cy="80" r="' + UI.RING_R + '"/><circle class="rf" id="bRingF" cx="80" cy="80" r="' + UI.RING_R
                 + '" transform="rotate(-90 80 80)" stroke-dasharray="' + UI.ringLen() + '"/></svg>'
                 + '<div class="b-rc"><div class="b-rn num" id="bRN"></div><div class="b-ru" id="bRU"></div></div></div>'
-                + '<div class="b-ntx"><div class="b-nl">الصلاة القادمة</div><div class="b-nn" id="bNN"></div>'
-                + '<div class="b-nt"><span class="w" id="bNW">بعد</span> <span class="v num" id="bNT"></span></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div></div>'
+                + '<div class="b-ntx"><div class="b-nl">' + T('الصلاة القادمة') + '</div><div class="b-nn" id="bNN"></div>'
+                + '<div class="b-nt"><span class="w" id="bNW">' + T('بعد') + '</span> <span class="v num" id="bNT"></span></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div></div>'
                 + '<div class="b-ticker" id="bTick"></div>'
                 + '<div class="b-row" id="bRow">' + cards + '</div><div id="phCredit"></div>';
             UI.b = {phase: '', sky: 0, ph: 0, tick: 0, tickAt: 0, moonKey: '', day: -1};
@@ -387,8 +387,8 @@
             b.classList.add('fd-' + (UI.FONTS_D[fd] ? fd : 'tajawal'));
             b.classList[Store.get('anim_on') ? 'add' : 'remove']('anim');
         },
-        FONTS_N: {messiri: 'المسيري (أنيق)', reemkufi: 'ريم كوفي (كوفي)', cairo: 'القاهرة (حديث)', amiri: 'أميري (نسخ)', tajawal: 'تجوّل (الأصلي)'},
-        FONTS_D: {cairo: 'القاهرة', messiri: 'المسيري', reemkufi: 'ريم كوفي', tajawal: 'تجوّل (الأصلي)'},
+        FONTS_N: I18N.table({messiri: 'المسيري (أنيق)', reemkufi: 'ريم كوفي (كوفي)', cairo: 'القاهرة (حديث)', amiri: 'أميري (نسخ)', tajawal: 'تجوّل (الأصلي)'}, 'font'),
+        FONTS_D: I18N.table({cairo: 'القاهرة', messiri: 'المسيري', reemkufi: 'ريم كوفي', tajawal: 'تجوّل (الأصلي)'}, 'font'),
 
         setSky: function (ph) {
             var B = UI.b;
@@ -526,6 +526,13 @@
             }
         },
 
+        /** After a change of language: every text is built again. */
+        redraw: function () {
+            UI.b = null;
+            $('pre')._k = '';
+            UI.clock();
+        },
+
         bubbleTimer: 0,
         bubble: function (text, ms) {
             var el = $('bubble');
@@ -543,8 +550,8 @@
         },
 
         /** Widget corner positions (settings). */
-        POS: [['w-tl', 'أعلى اليسار'], ['w-tr', 'أعلى اليمين'], ['w-ml', 'وسط اليسار'], ['w-mr', 'وسط اليمين'],
-            ['w-bl', 'أسفل اليسار'], ['w-br', 'أسفل اليمين'], ['w-tc', 'أعلى الوسط'], ['w-bc', 'أسفل الوسط']],
+        POS: I18N.table([['w-tl', 'أعلى اليسار'], ['w-tr', 'أعلى اليمين'], ['w-ml', 'وسط اليسار'], ['w-mr', 'وسط اليمين'],
+            ['w-bl', 'أسفل اليسار'], ['w-br', 'أسفل اليمين'], ['w-tc', 'أعلى الوسط'], ['w-bc', 'أسفل الوسط']]),
         placeAll: function () {
             var def = {clock: 'w-tl', weather: 'w-tr', cd: 'w-ml', moon: 'w-bl', pre: Store.get('bg_mode') !== 'live' ? 'w-mr' : 'w-br'};
             Object.keys(def).forEach(function (id) {

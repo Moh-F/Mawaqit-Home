@@ -206,8 +206,8 @@
     }
 
     // ---------------------------------------------------------------- photo background on the board (no API keys)
-    var PHOTO_SRC = [['nature', 'طبيعة ومناظر (Wikimedia)'], ['islamic', 'مساجد وعمارة إسلامية (Wikimedia)'],
-        ['bing', 'صورة Bing اليومية'], ['links', 'روابط صوري الخاصة']];
+    var PHOTO_SRC = I18N.table([['nature', 'طبيعة ومناظر (Wikimedia)'], ['islamic', 'مساجد وعمارة إسلامية (Wikimedia)'],
+        ['bing', 'صورة Bing اليومية'], ['links', 'روابط صوري الخاصة']]);
     var ph = {at: 0, busy: false, fails: 0};
 
     function wikiPhoto(q, ok, fail) {
@@ -584,7 +584,7 @@
         var side = Store.get('strip_side');
         if (side && code === K.LEFT) { hideStrip(); return true; }    // column on the right: left = away from it
         if (side ? code === K.UP || code === K.DOWN : code === K.LEFT || code === K.RIGHT) {
-            var dir = code === K.LEFT || code === K.DOWN ? 1 : -1;   // RTL row: left moves forward; column: down
+            var dir = code === (I18N.rtl() ? K.LEFT : K.RIGHT) || code === K.DOWN ? 1 : -1;   // row: forward in the reading direction; column: down
             if (st.moving >= 0) {
                 var favs = Store.get('fav_apps').slice(), i = st.moving - favStart, j = i + dir;
                 if (j >= 0 && j < favs.length) {
@@ -697,6 +697,42 @@
     function volKey(label, k, zeroText, back, sub) {
         return volRow(label, function () { return +Store.get(k) || 0; }, function (v) { Store.set(k, v); }, zeroText, back, sub);
     }
+    /** The language of the interface: 'auto' follows the TV. Everything on the screen is drawn again. */
+    function useLang() {
+        var tv = '';
+        try { tv = navigator.language || navigator.userLanguage || ''; } catch (e) { /* unknown: English */ }
+        I18N.use(I18N.resolve(Store.get('lang'), tv));
+        var h = document.documentElement, rtl = I18N.rtl();
+        h.lang = I18N.lang();
+        h.dir = rtl ? 'rtl' : 'ltr';
+        document.body.classList[rtl ? 'remove' : 'add']('ltr');
+        $('plCtrL').textContent = T('المتبقي');
+        $('qrTxt').textContent = T('امسح الرمز بكاميرا الجوال');
+    }
+
+    /** Findable for everyone, whatever language is on. */
+    function langLabel() { return I18N.lang() === 'en' ? 'Language' : T('اللغة') + ' / Language'; }
+
+    function pickLang(back) {
+        var ks = ['auto'].concat(I18N.NAMES.map(function (x) { return x[0]; }));
+        Menu.choice(langLabel(), [T('لغة التلفاز (تلقائي)')].concat(I18N.NAMES.map(function (x) { return x[1]; })), ks.indexOf(Store.get('lang')), function (i) {
+            Store.set('lang', ks[i]);
+            Menu.close();
+            useLang();
+            UI.redraw();
+            ph.on = undefined;                             // the photo comes back on the new board
+            parseToday(); timesBadge(); scheduleAlarms();
+            UI.weather(st.weather);
+            UI.moon(true);
+            tick();
+            back();
+        }, back);
+    }
+    function langName() {
+        var k = Store.get('lang'), n = I18N.NAMES.filter(function (x) { return x[0] === I18N.lang(); })[0][1];
+        return k === 'auto' ? T('تلقائي: {0}', n) : n;
+    }
+
     function go(icon, label, sub, fn) { return {icon: icon, label: label, sub: sub, go: true, act: fn}; }
 
     function showSettings() {
@@ -968,7 +1004,7 @@
 
     function whenLabel(o) {
         if (o.t === 'fix') return 'الساعة ' + C.hm(o.h);
-        return (o.t === 'pre' ? 'قبل ' : 'بعد ') + D.PRAYERS[o.p] + ' بـ ' + o.h + ' د';
+        return o.t === 'pre' ? 'قبل ' + D.PRAYERS[o.p] + ' بـ ' + o.h + ' د' : 'بعد ' + D.PRAYERS[o.p] + ' بـ ' + o.h + ' د';
     }
 
     function daysLabel(m) {
@@ -1163,7 +1199,7 @@
         }, back, 'مثال: https://example.com/1.jpg https://example.com/2.jpg');
     }
 
-    var THEMES = [['auto', 'تلقائي حسب وقت الصلاة'], ['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['maghrib', 'المغرب'], ['night', 'الليل'], ['off', 'كلاسيكي (ذهبي)']];
+    var THEMES = I18N.table([['auto', 'تلقائي حسب وقت الصلاة'], ['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['maghrib', 'المغرب'], ['night', 'الليل'], ['off', 'كلاسيكي (ذهبي)']], 'theme');
     function themeName(k) { return (THEMES.filter(function (x) { return x[0] === k; })[0] || THEMES[0])[1]; }
 
     /** Look of the prayer board: colour theme, countdown ring, fonts, transitions. */
@@ -1178,6 +1214,8 @@
             }};
         };
         Menu.open('المظهر والخطوط', [
+            sec(langLabel()),
+            {label: langLabel(), go: true, sub: 'لغة القوائم والأوقات. القرآن والأذكار تبقى بالعربية', value: langName, act: function () { pickLang(showLook); }},
             sec('الألوان'),
             {label: 'ألوان اللوحة', go: true, value: function () { return themeName(Store.get('theme_mode')); },
                 sub: 'تلقائي: فجر وردي، ظهر مشمس، مغرب برتقالي، ليل فضي', act: function () {
@@ -1232,7 +1270,7 @@
             tog('صفوف المناسبات الهجرية', 'occ_rows'),
             num('تظهر المناسبة قبلها بـ', 'occ_win', 1, 60, 1, ' يوم', back)
         ];
-        D.OCC.forEach(function (o) { items.push(tog(o[1].replace('باقي على ', ''), 'occ_' + o[0])); });
+        D.OCC.forEach(function (o) { items.push(tog(o[5], 'occ_' + o[0])); });
         items.push(tog('الأيام البيض', 'occ_white'));
         items.push(sec('التذكير'));
         items.push(tog('تذكير مساء اليوم السابق', 'occ_rem', null, 'بعد المغرب'));
@@ -1298,7 +1336,7 @@
             }, act: function () {
                 Menu.text('اسم المدينة', Store.get('w_city') || '', function (name) {
                     if (!name) { back(); return; }
-                    json('https://geocoding-api.open-meteo.com/v1/search?count=8&language=ar&name=' + encodeURIComponent(name), function (o) {
+                    json('https://geocoding-api.open-meteo.com/v1/search?count=8&language=' + I18N.lang() + '&name=' + encodeURIComponent(name), function (o) {
                         var r = (o && o.results) || [];
                         if (!r.length) { UI.bubble('لم يتم العثور على المدينة'); back(); return; }
                         Menu.choice('اختر المدينة', r.map(function (x) { return x.name + '، ' + (x.admin1 || '') + ' ' + (x.country || ''); }), -1, function (i) {
@@ -1376,9 +1414,10 @@
             }},
             {label: 'إعادة كل الإعدادات للوضع الافتراضي', danger: true, act: function () {
                 Menu.open('تأكيد', [{label: 'نعم، أعد الضبط', act: function () {
-                    var mosque = Store.get('url');
+                    var mosque = Store.get('url'), lang = Store.get('lang');
                     Store.reset();
                     Store.set('url', mosque);                  // the mosque stays, like on Android
+                    Store.set('lang', lang);                   // and so does the language
                     UI.placeAll(); loadPage(); fetchPrayer(); scheduleAlarms(); Menu.close(); UI.bubble('تمت إعادة الضبط');
                 }}, {label: 'إلغاء', act: back}], back, 1);
             }},
@@ -1690,6 +1729,7 @@
         TV.screenSaver(false);
         document.addEventListener('keydown', onKey);
         document.addEventListener('keyup', onKeyUp);
+        var used = Store.get('mig_11');                 // set at the first start of every version
         if (!Store.get('mig_url')) {                    // until 1.14 a mosque was built in: a TV in use keeps it, a new one has none
             if (Store.get('mig_11') && !Store.get('url')) Store.set('url', 'https://mawaqit.net/ar/byty-saarbrucken-66115-germany');
             Store.set('mig_url', true);
@@ -1700,6 +1740,11 @@
             Store.set('mig_19', true);
             if (Store.get('tv_min_vol') > 0 && !(Store.get('adhan_tv_vol') > 0)) Store.set('adhan_tv_vol', Store.get('tv_min_vol'));
         }
+        if (!Store.get('mig_lang')) {                   // the app was Arabic only: a TV in use stays Arabic, a new one follows the TV
+            Store.set('mig_lang', true);
+            if (used && Store.get('lang') === 'auto') Store.set('lang', 'ar');
+        }
+        useLang();
         UI.placeAll();
         var upd = Ota.start();
         if (upd && !upd.manual) st.lastInput = Math.min(Date.now(), upd.idle);   // silent: a dimmed screen stays dimmed

@@ -6,6 +6,7 @@
 (function (root) {
     'use strict';
 
+    var T = typeof module !== 'undefined' && module.exports ? require('./i18n.js').T : root.T;
     var DAY = 86400000;
 
     function pad2(v) { return v < 10 ? '0' + v : String(v); }

@@ -88,7 +88,7 @@
     function render() {
         if (!cur) return;
         title.textContent = cur.title;
-        crumb.textContent = trail.length ? trail.join('  ‹  ') : 'Mawaqit Home';
+        crumb.textContent = trail.length ? trail.join(I18N.rtl() ? '  ‹  ' : '  ›  ') : 'Mawaqit Home';
         mem[cur.title] = cur.sel;
         var inp = document.getElementById('menuInput');
         if (inp && cur.items[0] && cur.items[0].input !== undefined) cur.items[0].input = inp.value;    // keep what was typed
@@ -132,7 +132,7 @@
                 runs.forEach(function (r) {
                     var tr = 'transform ' + (secs * r.over / longest).toFixed(2) + 's linear';
                     r.m.style.webkitTransition = '-webkit-' + tr; r.m.style.transition = tr;
-                    r.m.style.transform = r.m.style.webkitTransform = 'translateX(' + r.over + 'px)';   // RTL: the hidden end is on the left
+                    r.m.style.transform = r.m.style.webkitTransform = 'translateX(' + (I18N.rtl() ? r.over : -r.over) + 'px)';   // the hidden end is on the left in RTL
                 });
                 mqT = setTimeout(step, secs * 1000 + 2200);
             }, 1500);
@@ -237,7 +237,7 @@
             var save = function () { onOk(m); };
             Menu.open(t, [
                 {label: 'الوقت', value: function () { return MHCore.hm(m); }, act: save},
-                {label: 'الساعة', value: function () { return pad(hh()); }, act: save,
+                {label: I18N.ctx('hour', 'الساعة'), value: function () { return pad(hh()); }, act: save,
                     lr: function (d) { m = ((hh() + d + 24) % 24) * 60 + mm(); typed = ''; render(); }},
                 {label: 'الدقيقة', value: function () { return pad(mm()); }, act: save,
                     lr: function (d) { m = hh() * 60 + (mm() + d + 60) % 60; typed = ''; render(); }},

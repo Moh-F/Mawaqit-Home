@@ -424,7 +424,7 @@
             TV.volumeTo(P.tvLevel(idx), 'adhan');
             UI.show($('ann'), true);
             $('ann').textContent = 'أذان ' + UI.prayerName(idx);
-            if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">حان وقت الإفطار • تقبّل الله صيامكم</div>';
+            if (idx === 3 && !test && App.ramadan()) $('ann').innerHTML += '<div class="ann-sub">' + T('حان وقت الإفطار • تقبّل الله صيامكم') + '</div>';
             bar = eventBar($('ann'));
         },
 
@@ -567,7 +567,7 @@
         // ---------------------------------------------------------------- Quran / adhkar shared view
         q: null,
 
-        HINT: 'OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة',
+        HINT: function () { return 'OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة'; },
 
         openView: function (t, meta) {
             App.wake(true);
@@ -581,7 +581,7 @@
             $('plInfo')._n = null;
             $('plHint').textContent = (P.q && P.q.hint) || '';
             $('plFill').style.width = '0%';
-            $('plKnob').style.right = '0%';
+            $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = '0%';
             ['plT0', 'plT1', 'plKT'].forEach(function (id) { $(id).textContent = ''; $(id)._n = null; });
             $('plCount').textContent = $('plNote').textContent = '';
             $('plCtr').className = 'off';
@@ -592,8 +592,8 @@
         quranMeta: function (q) {
             var s = q.s, all = D.AYAHS ? D.AYAHS[s - 1] : 0;
             var r = '🎙 ' + q.rname + '   •   ' + (D.MEDINAN && D.MEDINAN.indexOf(s) >= 0 ? 'مدنية' : 'مكية');
-            if (all) r += '   •   ' + C.arDigits(all) + ' آية';
-            if (q.from > 1 || (q.to && q.to < all)) r += '   •   من ' + C.arDigits(q.from) + ' إلى ' + C.arDigits(q.to || all);
+            if (all) r += '   •   ' + I18N.digits(all) + ' آية';
+            if (q.from > 1 || (q.to && q.to < all)) r += '   •   من ' + I18N.digits(q.from) + ' إلى ' + I18N.digits(q.to || all);
             return r;
         },
 
@@ -619,7 +619,7 @@
             P.mode = 'quran';
             P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test,
-                wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0, hint: Store.get('q_hint') ? P.HINT : ''};
+                wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0, hint: Store.get('q_hint') ? P.HINT() : ''};
             // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
             var keys = [rec].concat(D.RECITER_ALT[rec] || []).filter(function (k) { return !D.RECITER_GONE[k]; });
             if (keys.indexOf('Alafasy_128kbps') < 0) keys.push('Alafasy_128kbps');
@@ -669,12 +669,12 @@
                 if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann') return;
                 P.mode = 'azkar';
                 P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
-                var hint = !Store.get('q_hint') ? '' : o.text ? 'OK: إيقاف مؤقت / متابعة   •   يمين/يسار: السابق/التالي   •   رجوع: إنهاء' : P.HINT;
+                var hint = !Store.get('q_hint') ? '' : o.text ? 'OK: إيقاف مؤقت / متابعة   •   يمين/يسار: السابق/التالي   •   رجوع: إنهاء' : P.HINT();
                 var q = P.q = {kind: 'azkar', items: [], i: 0, paused: false, test: test, textOnly: !!o.text, hint: hint};
                 set.items.forEach(function (it) {
                     var t = String(it.t).replace(/\(\(|\)\)/g, '').replace(/\s+/g, ' ').trim();
                     var c = it.q3 ? (Store.get('azk_after_qul3') || o.p === 0 || o.p === 3 ? 3 : 1) : it.c || 1;
-                    q.items.push({text: t, file: it.f && !o.text ? D.REPO_RAW + 'azkar/' + it.f : '', c: c, w: it.w || '',
+                    q.items.push({text: t, file: it.f && !o.text ? D.REPO_RAW + 'azkar/' + it.f : '', c: c, w: it.w ? T(it.w) : '',
                         secs: o.text ? C.dhikrSecs(t, c) : 0});
                 });
                 q.total = q.items.length;
@@ -682,7 +682,7 @@
                 q.lets = q.items.map(function (x) { return C.letters(x.text) * (o.text ? 1 : Math.min(x.c, reps)); });
                 q.lens = o.text ? q.items.map(function (x) { return x.secs; }) : [];
                 var pn = o.p >= 0 && o.p <= 4 ? UI.prayerName(o.p) : '';
-                P.openView(o.zt || set.title, o.text ? (pn ? 'بعد صلاة ' + pn + '   •   ' : '') + q.total + ' ذكراً، كل ذكر في صفحة' : '');
+                P.openView(o.zt || set.title, o.text ? (pn ? ['بعد صلاة ' + pn] : []).concat(q.total + ' ذكراً، كل ذكر في صفحة').join('   •   ') : '');
                 Log.info('AZKAR', 'start ' + (o.zt || set.title) + (o.text ? ' (text)' : ''));
                 P.qPlay();
             };
@@ -699,7 +699,7 @@
             P.txtStop(q);
             if (q.i >= q.items.length) {
                 $('plFill').style.width = '100%';
-                $('plKnob').style.right = '100%';
+                $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = '100%';
                 UI.setNum($('plT0'), '-00:00');
                 UI.setRuns($('plInfo'), q.kind === 'azkar' ? 'تقبّل الله' : 'صدق الله العظيم');
                 later(function () { if (P.q === q) P.stop(true); }, 3000);
@@ -711,7 +711,7 @@
             q.rep = 1;
             q.reps = q.kind === 'azkar' && !q.textOnly ? Math.max(1, Math.min(it.c, Math.max(1, Store.get('azk_rep')))) : 1;
             $('plText').className = it.file ? '' : 'plain';
-            $('plCount').textContent = q.textOnly && it.c > 1 ? 'يُكرَّر ' + it.c + (it.c <= 10 ? ' مرات' : ' مرة') : q.textOnly ? 'مرة واحدة' : '';
+            $('plCount').textContent = q.textOnly && it.c > 1 ? (it.c <= 10 ? 'يُكرَّر ' + it.c + ' مرات' : 'يُكرَّر ' + it.c + ' مرة') : q.textOnly ? 'مرة واحدة' : '';
             q.ctr = -1;
             $('plCtr').className = q.textOnly && it.c > 1 ? '' : 'off';    // counter: c, c-1 .. 1 over the page
             if (q.textOnly && it.c > 1) P.ctrShow(it.c);
@@ -1068,20 +1068,24 @@
             if (q.kind === 'azkar') {
                 var c = it.c;
                 info = 'الذكر ' + (q.i + 1) + ' من ' + n;
-                if (c > 1 && !q.textOnly) info += sp + 'التكرار ' + q.rep + ' من ' + q.reps + (c > q.reps ? '  (يُقال ' + c + ' مرة)' : '');
+                if (c > 1 && !q.textOnly) {
+                    info = [info, 'التكرار ' + q.rep + ' من ' + q.reps].join(sp);
+                    if (c > q.reps) info = info.concat('  ', '(يُقال ' + c + ' مرة)');
+                }
             } else {
-                info = (it.n ? 'الآية ' + it.n + ' من ' + (q.all || q.total) : 'البسملة')
-                    + sp + 'مضى ' + C.hms(e.done) + sp + 'بقي ' + ap + C.hms(e.total - e.done) + sp + 'زمن ' + (q.from > 1 || q.to < q.all ? 'القراءة ' : 'السورة ') + ap + C.hms(e.total);
+                var part = q.from > 1 || q.to < q.all, len = ap + C.hms(e.total);
+                info = [it.n ? 'الآية ' + it.n + ' من ' + (q.all || q.total) : 'البسملة', 'مضى ' + C.hms(e.done),
+                    'بقي ' + ap + C.hms(e.total - e.done), part ? 'زمن القراءة ' + len : 'زمن السورة ' + len].join(sp);
             }
             $('plFill').style.width = (frac * 100).toFixed(1) + '%';
-            $('plKnob').style.right = (frac * 100).toFixed(2) + '%';
+            $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = (frac * 100).toFixed(2) + '%';
             UI.setNum($('plT0'), '-' + C.hms(e.total - e.done));          // start of the bar: time left, counting down
             UI.setNum($('plKT'), C.hms(e.done));                          // on the marker: time reached
             UI.setNum($('plT1'), C.hms(e.done));                          // end of the bar: time elapsed, counting up
             UI.setRuns($('plInfo'), info);
             if (q.textOnly && it.c > 1 && dur) P.ctrShow(Math.max(1, it.c - Math.floor(pos * it.c / dur)));
-            if (q.paused) $('plHint').textContent = 'متوقف مؤقتاً — OK للمتابعة';
-            else if ($('plHint').textContent.indexOf('متوقف مؤقتاً') === 0) $('plHint').textContent = q.hint || '';
+            if (q.paused) { q.pauseHint = true; $('plHint').textContent = 'متوقف مؤقتاً — OK للمتابعة'; }
+            else if (q.pauseHint) { q.pauseHint = false; $('plHint').textContent = q.hint || ''; }
             if (!it.file) return;
             var cur = f <= 0.02 ? -1 : C.wordAt(q.words, Math.min(1, f / 0.97));
             if (cur !== q.wordShown) { q.wordShown = cur; paintWords($('plText'), q.words, cur, ayahMark(it)); }
@@ -1143,8 +1147,8 @@
             if (!P.mode || P.quietPrep()) return false;
             if (P.mode === 'quran' || P.mode === 'azkar') {
                 if (code === K.OK || code === 10252 || code === 415 || code === 19) { P.togglePause(); return true; }
-                if (code === K.LEFT) { P.qNext(); return true; }                 // RTL: left = forward
-                if (code === K.RIGHT) { P.qPrev(); return true; }
+                if (code === (I18N.rtl() ? K.LEFT : K.RIGHT)) { P.qNext(); return true; }     // forward = the reading direction
+                if (code === K.LEFT || code === K.RIGHT) { P.qPrev(); return true; }
                 if (code === K.BACK || code === 413 || code === K.ESC) { P.stop(false); App.afterEvent(false); return true; }
                 return true;
             }

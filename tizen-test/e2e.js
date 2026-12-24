@@ -74,7 +74,7 @@ server.listen(0, async function () {
     var mode = function () { return page.evaluate(function () { return Player.mode; }); };
     var check = function (c, msg) { if (!c) { errors.push('FAIL: ' + msg); console.log('FAIL: ' + msg); } else console.log('ok - ' + msg); };
 
-    await page.addInitScript(function () { if (!localStorage.getItem('mh.url')) localStorage.setItem('mh.url', '"https://mawaqit.net/ar/test-mosque"'); });
+    await page.addInitScript(function () { if (!localStorage.getItem('mh.url')) localStorage.setItem('mh.url', '"https://mawaqit.net/ar/test-mosque"'); if (!localStorage.getItem('mh.lang')) localStorage.setItem('mh.lang', '"ar"'); });
     await page.goto(base + 'index.html');
     await page.waitForFunction(function () { return document.getElementById('splash').classList.contains('gone'); }, null, {timeout: 15000});
     await page.waitForTimeout(800);
