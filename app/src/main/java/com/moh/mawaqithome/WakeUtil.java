@@ -13,6 +13,8 @@ import android.provider.Settings;
 /** Turns the screen on from an alarm, and makes sure the launcher can come to the front even from the background. */
 final class WakeUtil {
     private static PowerManager.WakeLock lock;
+    /** When an alarm of ours last woke the sleeping box (elapsed ms); 0 once it went off again. */
+    static volatile long wokeAt;
 
     private WakeUtil() { }
 
@@ -23,6 +25,7 @@ final class WakeUtil {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             if (pm == null) return;
             boolean was = pm.isInteractive();
+            if (!was) wokeAt = android.os.SystemClock.elapsedRealtime();
             if (lock != null && lock.isHeld()) lock.release();
             lock = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP
                     | PowerManager.ON_AFTER_RELEASE, "mawaqithome:adhan");

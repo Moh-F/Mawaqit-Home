@@ -504,8 +504,30 @@ public class MainActivity extends Activity {
         }
     };
 
+    private boolean idlePaused;
+
+    /** False while the person is in another app: the launcher's timers stand still (see {@link IdleRule}). */
+    private boolean idleCounts(boolean interactive) {
+        long now = SystemClock.elapsedRealtime();
+        if (!interactive && now - WakeUtil.wokeAt > 30_000L) WakeUtil.wokeAt = 0L;      // off again: that wake is over
+        boolean counts = IdleRule.counts(resumed, interactive, WakeUtil.wokeAt,
+                HomeWatch.connected && isTvDevice(this), HomeWatch.lastKeyAt);
+        if (counts == idlePaused) {
+            idlePaused = !counts;
+            AppLog.info("IDLE", counts ? "sleep timer runs again" : "another app in front ("
+                    + (HomeWatch.connected ? HomeWatch.lastForeign : "?") + ") -> sleep timer stands still");
+        }
+        return counts;
+    }
+
     private final Runnable idleTask = new Runnable() {
         @Override public void run() {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            boolean interactive = pm == null || pm.isInteractive();
+            if (!idleCounts(interactive)) {               // no saver, no sleep, no update install over another app
+                handler.postDelayed(this, 10_000L);
+                return;
+            }
             if (openDialogs > 0) lastInput = SystemClock.elapsedRealtime();   // a menu is in use
             long idleMs = SystemClock.elapsedRealtime() - lastInput;
             int t1 = stageMinutes(0), t2 = stageMinutes(1), t3 = stageMinutes(2), t4 = stageMinutes(3);
@@ -523,7 +545,7 @@ public class MainActivity extends Activity {
             if (readyApk != null && stage >= 1 && !prayerNow && !updBusy) installUpdate(true);
 
             // never put the device to sleep in the middle of a Quran reading / athkar (it cut the sound after ~35 min)
-            if (t4 > 0 && idleMs >= t4 * 60_000L && !prayerNow && !sleepTried && !quranRunning && !adhanRunning)
+            if (interactive && t4 > 0 && idleMs >= t4 * 60_000L && !prayerNow && !sleepTried && !quranRunning && !adhanRunning)
                 sleepDevice();
             handler.postDelayed(this, 10_000L);
         }
@@ -10449,6 +10471,8 @@ public class MainActivity extends Activity {
                         showSaverSettings();
                     }, this::showSaverSettings));
         }
+        l.add("ℹ  هذه الأوقات تُحسب فقط وMawaqit Home ظاهر، وتتوقف حين تفتح تطبيقاً آخر");
+        a.add(this::showSaverSettings);
         l.add("🫧  شفافية كل العناصر أثناء شاشة التوقف:  " + prefs.getInt("sv_clear", 0) + "%  (لتظهر الخلفية أكثر)");
         a.add(() -> numberDialog("شفافية الصفحة والبطاقة أثناء شاشة التوقف", "sv_clear", 0, 0, 90, "%", null,
                 null, this::showSaverSettings, this::showSaverSettings));

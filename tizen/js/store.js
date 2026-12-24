@@ -63,8 +63,10 @@
         ui_size: 100,
         reload_h: 3,
         watchdog: true,
+        stats: true,                // anonymous statistics + error reports to the dashboard (js/stats.js, same key as Android)
         fav_apps: [],
         sounds_click: false,
+        ota_auto: true,             // download and start new versions silently (js/ota.js); off: only "تحديث الآن"
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,
         q_bg: 88,                   // how dark the Quran / adhkar screen is over the home screen behind it (%)
@@ -146,11 +148,17 @@
         }
     };
 
-    // ---------------------------------------------------------------- log (ring buffer, nothing leaves the TV)
+    // ---------------------------------------------------------------- log (ring buffer; js/stats.js reports errors, cleaned)
     var lines = [];
     var Log = {
         info: function (tag, msg) { Log.add('I', tag, msg); },
-        err: function (tag, e) { Log.add('E', tag, e && e.message ? e.message : String(e)); },
+        err: function (tag, e) { Log.fail(tag, e && e.message ? e.message : String(e), e && e.stack); },
+        fail: function (tag, msg, stack) {
+            var before = lines.slice(-30);
+            Log.add('E', tag, msg);
+            try { if (Log.onError) Log.onError(tag, msg, stack, before); } catch (x) { /* a report must never cause an error */ }
+        },
+        onError: null,
         add: function (lv, tag, msg) {
             var d = new Date();
             var line = MHCore.pad2(d.getHours()) + ':' + MHCore.pad2(d.getMinutes()) + ':' + MHCore.pad2(d.getSeconds())
@@ -161,7 +169,7 @@
         },
         lines: function () { return lines.slice(); }
     };
-    root.onerror = function (m, src, ln) { Log.add('E', 'JS', m + ' @' + (src || '').split('/').pop() + ':' + ln); };
+    root.onerror = function (m, src, ln, col, e) { Log.fail('JS', m + ' @' + (src || '').split('/').pop() + ':' + ln, e && e.stack); };
 
     // ---------------------------------------------------------------- Tizen / Samsung helpers (no-ops in a browser)
     var hasTizen = typeof root.tizen !== 'undefined';
