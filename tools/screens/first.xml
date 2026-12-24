@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="loc_mode">manual</string>
+    <string name="lat">49.2402</string>
+    <string name="lon">6.9969</string>
+    <string name="city">Saarbrücken</string>
+    <boolean name="stats_on" value="false" />
+</map>
