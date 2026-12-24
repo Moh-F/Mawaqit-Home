@@ -1,9 +1,9 @@
 # Mawaqit Home for Samsung TV
 
 ## 1.14.4
-- Choosing the mosque with the phone: on the first start the TV shows a QR code. The phone page (Arabic, German, English) leads to mawaqit.net, takes the link of the mosque's page and sends it to the TV, encrypted. The link can still be typed with the remote. Same place in the settings: "رابط صفحة المسجد".
+- Choosing the mosque with the phone: on the first start the TV shows a QR code. The phone page (Arabic, German, English) finds the mosque's page by city or name, takes the link of the mosque's page and sends it to the TV, encrypted. The link can still be typed with the remote. Same place in the settings: "رابط صفحة المسجد".
 - Links of the mobile page and shared texts that contain the link are understood; a link that is no mosque page is refused.
-- اختيار المسجد من الجوال: عند أول تشغيل يعرض التلفاز رمز QR، وصفحة الجوال تفتح mawaqit.net وتأخذ رابط صفحة المسجد وترسله مشفّراً للتلفاز. الكتابة بالريموت ما زالت ممكنة، ومن الإعدادات: «رابط صفحة المسجد».
+- اختيار المسجد من الجوال: عند أول تشغيل يعرض التلفاز رمز QR، وصفحة الجوال تبحث عن المسجد باسمه أو مدينته، وتأخذ رابط صفحته وترسله مشفّراً للتلفاز. الكتابة بالريموت ما زالت ممكنة، ومن الإعدادات: «رابط صفحة المسجد».
 - يُقبل رابط صفحة الجوال أو رسالة فيها الرابط، ويُرفض أي رابط ليس صفحة مسجد.
 
 ## 1.14.3

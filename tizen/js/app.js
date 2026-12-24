@@ -1452,7 +1452,7 @@
         Menu.open(title, [
             {label: 'أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.', info: true},
             {label: '1. امسح الرمز بكاميرا الجوال.', info: true},
-            {label: '2. ابحث عن مسجدك في موقع mawaqit وانسخ رابط صفحته.', info: true},
+            {label: '2. ابحث باسم مدينتك أو مسجدك، وافتح صفحته وانسخ رابطها.', info: true},
             {label: '3. الصق الرابط واضغط «إرسال إلى التلفاز».', info: true},
             {label: 'كتابة الرابط بالريموت', go: true, act: function () {
                 leave();

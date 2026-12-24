@@ -28,7 +28,7 @@ public class MosqueTimesTest {
     public void mosqueLinkFromPastedText() {
         String a = "https://mawaqit.net/ar/grande-mosquee-de-paris";
         String[] good = {a, a + "?x=1", a + "/", "mawaqit.net/ar/grande-mosquee-de-paris", "http://www.mawaqit.net/ar/m/grande-mosquee-de-paris#t",
-                "https://mawaqit.net/ar/w/grande-mosquee-de-paris", "https://mawaqit.net/grande-mosquee-de-paris",
+                "https://mawaqit.net/ar/w/grande-mosquee-de-paris", "https://mawaqit.net/grande-mosquee-de-paris", "https://admin.mawaqit.net/ar/grande-mosquee-de-paris",
                 "مسجدنا: https://mawaqit.net/AR/Grande-Mosquee-de-Paris  شكراً"};
         for (String s : good) org.junit.Assert.assertEquals(s, a, MosqueTimes.mosqueUrl(s));
         org.junit.Assert.assertEquals("https://mawaqit.net/fr/m-b", "https://mawaqit.net/fr/mosque-b", MosqueTimes.mosqueUrl("https://mawaqit.net/fr/mosque-b"));

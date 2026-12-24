@@ -10559,17 +10559,19 @@ public class MainActivity extends Activity {
             mosqueFromPhone();
             return;
         }
-        showInfo("اختر مسجدك", MOSQUE_WHY + "\n\n1. ابحث عن مسجدك في موقع mawaqit.\n2. افتح صفحة المسجد وانسخ رابطها.\n"
+        showInfo("اختر مسجدك", MOSQUE_WHY + "\n\n1. ابحث باسم مدينتك أو مسجدك.\n2. افتح صفحة مسجدك من النتائج وانسخ رابطها.\n"
                         + "3. ارجع إلى هنا والصق الرابط.",
-                null, "لصق الرابط", this::typeMosque, "افتح mawaqit.net", () -> {
+                null, "لصق الرابط", this::typeMosque, "بحث", () -> promptText("المدينة أو اسم المسجد", "", "", v -> {
+                    if (v.isEmpty()) return;
                     try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://mawaqit.net/")));
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(MOSQUE_FIND + Uri.encode(v))));
                     } catch (Exception e) {
                         toast("لا يوجد متصفح على هذا الجهاز");
                     }
-                }, WakeScheduler.mosqueChosen(prefs) ? "إلغاء" : "لاحقاً", null);
+                }), WakeScheduler.mosqueChosen(prefs) ? "إلغاء" : "لاحقاً", null);
     }
 
+    private static final String MOSQUE_FIND = "https://www.google.com/search?q=site%3Amawaqit.net+";  // mawaqit.net has no mosque search
     private static final String MOSQUE_WHY = "أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.";
 
     private void typeMosque() {
@@ -10608,8 +10610,10 @@ public class MainActivity extends Activity {
                 err = "<p style='color:#b3261e'><b>هذا ليس رابط صفحة مسجد. يبدأ الرابط بـ mawaqit.net وفيه اسم المسجد.</b></p>";
             }
             return PhoneServer.Resp.html("<h2>اختر مسجدك</h2>" + err
-                    + "<p>1. <a href='https://mawaqit.net/' target=_blank style='font-size:20px'>افتح mawaqit.net</a> وابحث عن مسجدك.</p>"
-                    + "<p>2. افتح صفحة المسجد وانسخ رابطها.</p><p>3. الصق الرابط هنا:</p><form method=post action='/" + token + "'>"
+                    + "<p>1. ابحث عن مسجدك:</p><form onsubmit=\"window.open('" + MOSQUE_FIND + "'+encodeURIComponent(this.q.value));return false\">"
+                    + "<input name=q placeholder='المدينة أو اسم المسجد' style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'>"
+                    + "<p><button style='font-size:20px;padding:12px 28px'>بحث</button></p></form>"
+                    + "<p>2. افتح صفحة مسجدك من النتائج وانسخ رابطها.</p><p>3. الصق الرابط هنا:</p><form method=post action='/" + token + "'>"
                     + "<input name=t dir=ltr inputmode=url autocomplete=off placeholder='https://mawaqit.net/…' "
                     + "style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'>"
                     + "<p><button style='font-size:20px;padding:12px 28px'>إرسال إلى التلفاز</button></p></form>");
@@ -10619,7 +10623,7 @@ public class MainActivity extends Activity {
             return;
         }
         handler.postDelayed(phoneSrv::stop, 10L * 60 * 1000);
-        dh[0] = qrDialog("اختر مسجدك", MOSQUE_WHY + "\nامسح الرمز بالجوال (نفس الواي فاي)، ابحث عن مسجدك في موقع mawaqit، "
+        dh[0] = qrDialog("اختر مسجدك", MOSQUE_WHY + "\nامسح الرمز بالجوال (نفس الواي فاي)، ابحث عن مسجدك، "
                         + "ثم الصق رابط صفحته واضغط «إرسال».", addr, "كتابة الرابط بالريموت", this::typeMosque,
                 WakeScheduler.mosqueChosen(prefs) ? "إلغاء" : "لاحقاً", null);
     }

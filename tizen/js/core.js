@@ -130,7 +130,7 @@
      * widget (/w/) pages become the full page. Same rule as MosqueTimes.mosqueUrl (Android) and docs/mosque.
      */
     function mosqueUrl(text) {
-        var m = /(?:^|[^\w.\-])(?:www\.)?mawaqit\.net\/(?:([a-z]{2})\/)?(?:[mw]\/)?([a-z0-9][a-z0-9\-]{3,})(?=$|[\s?#\/"'<>,;)])/i.exec(String(text || ''));
+        var m = /(?:^|[^\w.\-])(?:(?:www|admin)\.)?mawaqit\.net\/(?:([a-z]{2})\/)?(?:[mw]\/)?([a-z0-9][a-z0-9\-]{2,})(?=$|[\s?#\/"'<>,;)])/i.exec(String(text || ''));
         if (!m || /^backoffice$/i.test(m[2])) return '';
         return 'https://mawaqit.net/' + (m[1] || 'ar').toLowerCase() + '/' + m[2].toLowerCase();
     }

@@ -148,8 +148,8 @@ final class MosqueTimes {
         }
     }
 
-    private static final Pattern PAGE = Pattern.compile("(?:^|[^A-Za-z0-9_.\\-])(?:www\\.)?mawaqit\\.net/(?:([a-z]{2})/)?(?:[mw]/)?"
-            + "([a-z0-9][a-z0-9\\-]{3,})(?=$|[\\s?#/\"'<>,;)])", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PAGE = Pattern.compile("(?:^|[^A-Za-z0-9_.\\-])(?:(?:www|admin)\\.)?mawaqit\\.net/(?:([a-z]{2})/)?(?:[mw]/)?"
+            + "([a-z0-9][a-z0-9\\-]{2,})(?=$|[\\s?#/\"'<>,;)])", Pattern.CASE_INSENSITIVE);
 
     /**
      * The mosque's page in a text the user pasted (a link, or a shared message with one), or "". The mobile (/m/) and

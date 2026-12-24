@@ -94,6 +94,8 @@ server.listen(0, async function () {
         return r.fulfill({contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../docs/mosque/index.html'))});
     });
     await ph.goto(s.url);
+    check(await ph.evaluate(function () { var u; window.open = function (x) { u = x; }; document.getElementById('q').value = 'Köln'; document.getElementById('go').click(); return u; })
+        === 'https://www.google.com/search?q=site%3Amawaqit.net%20K%C3%B6ln', 'phone page: the search is limited to mawaqit.net');
     await ph.fill('#u', 'https://example.com/ar/mosque-b');
     await ph.click('#b');
     check(/ليس رابط/.test(await ph.textContent('#st')) && !Object.keys(relay).length, 'phone page: another site is refused');
