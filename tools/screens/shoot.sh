@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opens the test app on a running emulator at several screen sizes and takes a picture of each.
-#   shoot.sh <phone-up|phone-wide|tablet7|tablet|tv|tv-4k> <out folder>
+#   shoot.sh <phone-up|phone-wide|screen|tablet7|tablet|tv|tv-4k> <out folder>
 # <name>.png = first install (new look). OLD=1 adds old-<name>.png = an installation from before the new look.
 set -u
 KIND=$1; OUT=$2; mkdir -p "$OUT"
@@ -16,11 +16,14 @@ case $KIND in
   tv) SIZES="tv-1080p:-:- tv-720p:1280x720:213" ;;
   tv-4k) SIZES="tv-4k:-:-" ;;
   phone-up) SIZES="phone-small-up:720x1280:320 phone-up:1080x2340:450 fold-open:1812x2176:420" ;;
-  phone-wide) SIZES="phone-wide:2340x1080:450 phone-small-wide:1280x720:320 screen-wide:1920x1080:160 screen-up:1080x1920:160" ;;
+  phone-wide) SIZES="phone-wide:2340x1080:450 phone-small-wide:1280x720:320" ;;
+  screen) SIZES="screen-wide:1920x1080:160 screen-up:1080x1920:160" ;;
   tablet7) SIZES="tablet7-up:800x1280:213 tablet7-wide:1280x800:213" ;;
   tablet) SIZES="tablet-up:1600x2560:320 tablet-wide:2560x1600:320" ;;
 esac
+alive() { timeout 30 adb shell true || { echo "EMULATOR-HUNG at $1"; exit 1; }; }     # it sometimes freezes on a new size
 picture() {      # name, settings file
+  alive "$1"
   a shell am force-stop $PKG
   a shell pm clear $PKG > /dev/null
   for p in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS; do a shell pm grant $PKG android.permission.$p 2>/dev/null; done
@@ -34,7 +37,7 @@ picture() {      # name, settings file
     a logcat -d | grep -aE "mawaqithome|MawaqitHome|AndroidRuntime" | tail -40 | cut -c1-260
     a shell am start -W -n $PKG/.MainActivity
   fi
-  for _ in $(seq 25); do sleep 3; a logcat -d | grep -qa "MawaqitHome: PRAYER: .*:.* | next" && break; done     # the mosque page is there
+  for _ in $(seq 25); do sleep 3; alive "$1"; a logcat -d | grep -qa "MawaqitHome: PRAYER: .*:.* | next" && break; done     # the mosque page is there
   sleep 12
   a exec-out screencap -p > "$OUT/$1.png"
   a forward tcp:9222 "localabstract:webview_devtools_remote_$(a shell pidof $PKG | tr -d '\r')" > /dev/null

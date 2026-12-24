@@ -25,6 +25,7 @@ jobs:
         include:
           - { kind: phone-up, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: phone-wide, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
+          - { kind: screen, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tablet7, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tablet, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tv, image: 'system-images;android-34;android-tv;x86', device: tv_1080p }
