@@ -24,7 +24,7 @@
         adhan_dua_secs: 20,
         adhan_dua_lead: 4,
         adhan_wait: 3,
-        adhan_return: true,         // after adhan/iqama go back to whatever was on the TV
+        adhan_return: true,         // before 1.15.0; still decides for an event whose after_* is -1
         adhan_autoopen: true,       // bring the app to the front for the adhan (Tizen alarm)
         autoopen_secs: 10,          // seconds before the adhan the alarm brings the app to the front (Moh: 10)
         q_open_secs: 20,            // seconds before a scheduled Quran / adhkar item the app comes to the front (Moh: 1 s .. 10 min)
@@ -58,7 +58,10 @@
         quran_on: true, quran_items: [], q_reciter: 'Alafasy_128kbps', q_size: 100,
         q_wa: true,                 // Quran through Web Audio: ayahs scheduled back to back on the audio clock (no gap)
                 q_join: 200,                // ms cut from the end of each ayah file so the ayahs run on as one recitation
-        quran_after: 0,             // 0 stay in the app, 1 return to previous app
+        quran_after: 0,             // before 1.15.0 (0 stay in the app, 1 previous app); the same fallback
+        // what happens when an event ends (MHCore.AFTER): -1 not chosen yet, 0 home screen, 2 last app, 3 the app {id, name}
+        after_adhan: -1, after_iqama: -1, after_quran: -1, after_azkar: -1, after_sleep: -1,
+        after_adhan_app: null, after_iqama_app: null, after_quran_app: null, after_azkar_app: null, after_sleep_app: null,
         ret_notice: true,           // "جارٍ العودة لآخر تطبيق مفتوح…" at the end of an adhan / scheduled reading
         ui_size: 100,
         reload_h: 3,
@@ -236,8 +239,9 @@
                 }, function (e) { Log.err('APPS', e); ok([]); });
             } catch (e) { Log.err('APPS', e); ok([]); }
         },
-        launch: function (id) {
-            try { tizen.application.launch(id, null, function (e) { Log.err('APPS', e); }); } catch (e) { Log.err('APPS', e); }
+        launch: function (id, onFail) {
+            var fail = function (e) { Log.err('APPS', e); if (onFail) onFail(); };
+            try { tizen.application.launch(id, null, fail); } catch (e) { fail(e); }
         },
         /** TV speaker volume 0-100 (tizen.tvaudiocontrol); null where not available. */
         volume: function () {

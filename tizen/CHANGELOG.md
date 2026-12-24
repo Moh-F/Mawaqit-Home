@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.15.0
+- Choose what happens when an event ends, separately for the adhan, the iqama and prayer, the scheduled Quran, the morning / evening adhkar and the sleep adhkar: stay on the home screen, go back to the last app, or open an app you pick from the TV's own list. Each row is in that event's settings page. Nothing changes until you choose.
+- If a TV does not let the app read its app list, the picker says so and nothing is saved.
+- Fix: after the spoken adhkar that follow the iqama, the TV could stay in the app instead of going back.
+- اختر ماذا يحدث عند الانتهاء، لكل حدث لحاله: بعد الأذان، بعد الإقامة والصلاة، بعد القرآن المجدول، بعد أذكار الصباح والمساء، وبعد أذكار النوم. البقاء في الصفحة الرئيسية، أو العودة لآخر تطبيق، أو فتح تطبيق تختاره من قائمة تطبيقات التلفاز. كل خيار في صفحة إعدادات الحدث نفسه، ولا يتغير شيء حتى تختار.
+- إذا لم يسمح التلفاز بقراءة قائمة تطبيقاته تظهر رسالة بذلك ولا يُحفظ شيء.
+- إصلاح: بعد أذكار الصلاة الصوتية التي تلي الإقامة كان التلفاز قد يبقى في التطبيق بدل العودة.
+
 ## 1.14.0
 - Updates without a computer. The TV looks for a new version on GitHub every 30 minutes, downloads it silently and starts it when nobody uses the app and no adhan or reading is near. Or at once with one press: Settings → "تحديث التطبيق" → "تحديث الآن", or the update tile at the top of the strip. Settings and saved prayer times stay.
 - A half download is never used, and a version that does not run is replaced by the installed one automatically. Starting never needs the internet.

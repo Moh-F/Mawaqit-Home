@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.14.0';
+    var VERSION = '1.15.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -388,10 +388,10 @@
     }
 
     /** "جارٍ العودة لآخر تطبيق مفتوح…" at the natural end of an adhan / reading. */
-    function returnNotice(toApp) {
+    function returnNotice(to, app) {
         if (!Store.get('ret_notice')) return false;
         retNoteUntil = Date.now() + 2500;
-        notice(UI.esc(toApp ? 'جارٍ العودة لآخر تطبيق مفتوح…' : 'جارٍ العودة للشاشة الرئيسية…'));
+        notice(UI.esc(to === C.AFTER.APP ? 'جارٍ فتح «' + app.name + '»…' : to === C.AFTER.LAST ? 'جارٍ العودة لآخر تطبيق مفتوح…' : 'جارٍ العودة للشاشة الرئيسية…'));
         return true;
     }
 
@@ -683,6 +683,47 @@
     function volKey(label, k, zeroText, back, sub) {
         return volRow(label, function () { return +Store.get(k) || 0; }, function (v) { Store.set(k, v); }, zeroText, back, sub);
     }
+    // ---- what happens when an event ends (one row per event, in that event's own page)
+    function afterMode(ev) { return C.afterMode(ev, Store.get('after_' + ev), Store.get('adhan_return'), Store.get('quran_after')); }
+
+    function afterRow(label, ev, back, sub) {
+        return {label: label, sub: sub, go: true, value: function () {
+            var m = afterMode(ev), app = Store.get('after_' + ev + '_app');
+            return m === C.AFTER.APP && app ? 'فتح ' + app.name : m === C.AFTER.LAST ? 'آخر تطبيق مفتوح' : 'الصفحة الرئيسية';
+        }, act: function () { pickAfter(label, ev, back); }};
+    }
+
+    function pickAfter(label, ev, back) {
+        var modes = [C.AFTER.HOME, C.AFTER.LAST, C.AFTER.APP];
+        Menu.choice(label, ['الصفحة الرئيسية للتطبيق', 'آخر تطبيق أو قناة كانت مفتوحة', 'تطبيق معيّن…'], modes.indexOf(afterMode(ev)), function (i) {
+            if (modes[i] === C.AFTER.APP) { pickAfterApp(label, ev, back); return; }
+            Store.set('after_' + ev, modes[i]);
+            back();
+        }, back);
+    }
+
+    /** The app list comes from the TV itself; saved only once an app is picked, so the option never points nowhere. */
+    function pickAfterApp(label, ev, back) {
+        var up = function () { pickAfter(label, ev, back); };
+        Menu.open(label, [{label: 'جاري قراءة تطبيقات التلفاز…', info: true}, {label: 'رجوع', act: up}], up);
+        var mine = Menu.token();
+        TV.apps(function (list) {
+            if (!Menu.isOpen() || Menu.token() !== mine) return;
+            list = list.filter(function (a) { return a.id && a.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+            if (!list.length) {
+                Menu.open(label, [{label: TV.tizen ? 'لم يسمح التلفاز بقراءة قائمة تطبيقاته، فلا يمكن اختيار تطبيق معيّن على هذا التلفاز.'
+                    : 'قائمة التطبيقات متاحة على التلفاز فقط.', info: true}, {label: 'رجوع', act: up}], up);
+                return;
+            }
+            var cur = Store.get('after_' + ev + '_app') || {};
+            Menu.choice(label, list.map(function (a) { return a.name; }), list.map(function (a) { return a.id; }).indexOf(cur.id), function (i) {
+                Store.set('after_' + ev + '_app', {id: list[i].id, name: list[i].name});
+                Store.set('after_' + ev, C.AFTER.APP);
+                back();
+            }, up);
+        });
+    }
+
     function go(icon, label, sub, fn) { return {icon: icon, label: label, sub: sub, go: true, act: fn}; }
 
     function showSettings() {
@@ -835,7 +876,8 @@
         items.push(sec('فتح التطبيق والرجوع'));
         items.push(tog('فتح التطبيق تلقائياً وقت الأذان', 'adhan_autoopen', scheduleAlarms, 'إذا كان التلفاز يعمل على قناة أو تطبيق آخر'));
         items.push(num('يظهر التطبيق قبل الأذان بـ', 'autoopen_secs', 5, 120, 5, 'ث', back, scheduleAlarms, 'ما يُشاهَد يتوقف من هذه اللحظة فقط'));
-        items.push(tog('الرجوع لما كان يُعرض بعد الأذان', 'adhan_return', null, 'يكمل الفيديو أو القناة من حيث توقّف'));
+        items.push(afterRow('بعد الأذان', 'adhan', back, 'إذا كان عدّاد الإقامة مفعّلاً يُطبَّق خيار «وضع الإقامة» بدلاً منه'));
+        items.push(tog('رسالة «جارٍ العودة لآخر تطبيق»', 'ret_notice', null, 'تظهر لحظات عند انتهاء الأذان أو القرآن أو الأذكار'));
         items.push(sec('تجربة'));
         items.push({label: 'تجربة الفتح التلقائي', sub: 'يُخفى التطبيق، وبعد دقيقتين يجب أن يظهر وحده بأذان تجريبي', act: alarmTest});
         items.push({label: 'تجربة أذان صلاة…', go: true, act: function () {
@@ -903,7 +945,8 @@
             {label: 'صلوات الأذكار المكتوبة', go: true, value: function () { return maskNames(Store.get('azk_after_mask')); },
                 act: function () { pickMask('صلوات الأذكار المكتوبة', 'azk_after_mask', back); }},
             tog('الإخلاص والمعوّذتان 3 مرات بعد كل صلاة', 'azk_after_qul3', null, 'عند الإيقاف: 3 مرات بعد الفجر والمغرب، ومرة بعد غيرهما'),
-            tog('الأذكار بعد الصلاة بالصوت', 'iq_azk', null, 'بعد عدّاد الإقامة، بدل الكتابة فقط')
+            tog('الأذكار بعد الصلاة بالصوت', 'iq_azk', null, 'بعد عدّاد الإقامة، بدل الكتابة فقط'),
+            afterRow('بعد الصلاة وأذكارها', 'iqama', back)
         ];
         Menu.open('وضع الإقامة', items, showSettings);
     }
@@ -921,9 +964,9 @@
             sec('القراءة'),
             num('أقصى تكرار للذكر الواحد', 'azk_rep', 1, 100, 1, '', back),
             num('سكوت بين ذكر وآخر', 'azk_gap', 0, 30, 1, ' ث', back),
-            {label: 'الرجوع لما كان يُعرض بعد الانتهاء', sub: 'للأذكار والقرآن المجدول',
-                sw: function () { return Store.get('quran_after') === 1; },
-                act: function () { Store.set('quran_after', Store.get('quran_after') === 1 ? 0 : 1); }},
+            sec('بعد الانتهاء'),
+            afterRow('بعد أذكار الصباح والمساء', 'azkar', back),
+            afterRow('بعد أذكار النوم', 'sleep', back),
             sec('استمع الآن'),
             {label: 'استمع الآن: أذكار الصباح والمساء', act: function () { Menu.close(); Player.azkar({z: 'ms', zt: 'أذكار الصباح والمساء'}, true); }},
             {label: 'استمع الآن: الأذكار بعد الصلاة', act: function () { Menu.close(); Player.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة'}, true); }},
@@ -990,7 +1033,7 @@
                     Store.set('q_open_secs', Math.max(1, Math.min(600, v + d * st))); scheduleAlarms(); Menu.refresh();
                 },
                 act: function () { Menu.number('يظهر التطبيق قبل القراءة المجدولة بـ (ثوانٍ)', 'q_open_secs', 1, 600, 1, ' ث', back, scheduleAlarms); }},
-            tog('رسالة «جارٍ العودة لآخر تطبيق» بعد الأذان والقرآن', 'ret_notice', null, 'تظهر لحظات عند انتهاء الأذان أو القراءة المجدولة'),
+            afterRow('بعد القراءة المجدولة', 'quran', back),
             {label: '+ إضافة قراءة مجدولة', act: function () {
                 editItem({id: Date.now(), s: 18, a: 0, b: 0, r: '', t: 'pre', p: 1, h: 30, d: 32, on: true, v: 0}, true);
             }}
@@ -1637,20 +1680,25 @@
             $('night').style.opacity = 0;
             st.nightLiftUntil = Date.now() + 60000;
         },
-        /** Go back to what was on the TV only if an alarm brought us forward. */
-        shouldReturn: function () {
-            return Store.get('adhan_return') && st.alarmAt > 0 && Date.now() - st.alarmAt < 30 * 60000;
-        },
-        afterEvent: function (ret, natural) {
+        /** Something else was on the TV: an alarm of ours brought the app forward. */
+        byAlarm: function () { return st.alarmAt > 0 && Date.now() - st.alarmAt < 30 * 60000; },
+        /** ret = App.byAlarm() when the event started; natural = it ran to its end; ev / test: see MHCore.afterTarget. */
+        afterEvent: function (ret, natural, ev, test) {
             applyStage(0);
             st.lastInput = Date.now();
-            var shown = natural && returnNotice(ret);
-            if (ret) {
-                st.alarmAt = 0;
-                Log.info('RETURN', 'back to the previous app');
-                // the notice gets a moment on screen first; nothing is hidden if a new adhan / reading started meanwhile
-                setTimeout(function () { if (!Player.busy()) TV.hide(); }, shown ? 2200 : 800);
-            }
+            if (!natural) return;
+            var app = Store.get('after_' + ev + '_app'), to = C.afterTarget(afterMode(ev), ret, !!app, test);
+            var shown = returnNotice(to, app);
+            Log.info('RETURN', 'after ' + ev + ': ' + (to === C.AFTER.APP ? 'open ' + app.id : to === C.AFTER.LAST ? 'back to the previous app' : 'home screen'));
+            if (to === C.AFTER.HOME) return;
+            st.alarmAt = 0;
+            // the notice gets a moment on screen first; nothing is hidden if a new adhan / reading started meanwhile
+            setTimeout(function () {
+                if (Player.busy()) return;
+                if (to === C.AFTER.LAST) { TV.hide(); return; }
+                if (document.hidden || Menu.isOpen()) return;        // the viewer went elsewhere: do not pull them away
+                TV.launch(app.id, function () { UI.bubble('تعذّر فتح «' + app.name + '»', 6000); });
+            }, shown ? 2200 : 800);
         }
     };
     root.App = App;

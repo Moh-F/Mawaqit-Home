@@ -380,7 +380,7 @@
             clearTimers();
             P.mode = 'adhan';
             P.idx = idx; P.test = !!test; P.at = at || Date.now();
-            P.ret = App.shouldReturn();
+            P.ret = App.byAlarm(); P.ev = 'adhan'; P.evTest = !!test;
             var name = P.adhanName(idx, P.at);
             var u = soundUrl(name), local = offlineSound(name, idx, false);
             if (!Snd.local(u) && Snd.ready(u)) u = Snd.ready(u);              // already downloaded: plays at once
@@ -522,6 +522,7 @@
             P.iqEnd = P.iqAt + Math.max(1, Store.get('iq_pray')) * 60000;
             P.iqStarted = false;
             P.mode = 'iqama';
+            P.ev = 'iqama';
             UI.show($('iq'), true);
             Log.info('IQAMA', 'countdown to ' + new Date(P.iqAt).toTimeString().slice(0, 5));
             P.iqTick();
@@ -556,9 +557,7 @@
             Log.info('IQAMA', natural ? 'finished' : 'cancelled');
             var txt = natural && App.afterAzkar(P.idx, P.at);
             if (natural && (txt || Store.get('iq_azk'))) {
-                var r = P.ret;
-                P.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: txt, p: P.idx}, true);
-                P.ret = r;
+                P.azkar({z: 'after', zt: 'الأذكار بعد السلام من الصلاة', text: txt, p: P.idx, ret: P.ret}, true);
                 return;
             }
             P.finish(P.ret);
@@ -617,7 +616,7 @@
             var s = Math.max(1, Math.min(114, item.s || 1));
             var rec = D.reciter(item.r || Store.get('q_reciter'));
             P.mode = 'quran';
-            P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
+            P.ret = !test && App.byAlarm(); P.ev = 'quran'; P.evTest = !!test;
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test,
                 wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0, hint: Store.get('q_hint') ? P.HINT : ''};
             // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
@@ -657,7 +656,7 @@
         },
 
         /**
-         * o: {z: set key, zt: title, text: true = shown as text only, p: prayer index}. The adhkar after the prayer as
+         * o: {z: set key, zt: title, text: true = shown as text only, p: prayer index, ret: return state of the iqama before it}. The adhkar after the prayer as
          * text come one per page (MHData.AFTER_AZKAR): the dhikr, how many times to say it, and when / its source.
          */
         azkar: function (o, test) {
@@ -665,10 +664,12 @@
             if (P.mode && P.mode !== 'iqama') P.stop(false);
             var textAfter = o.text && (o.z || 'ms') === 'after' && D.AFTER_AZKAR;
             var go = function (set) {
-                if (!set) { UI.bubble('تعذّر تحميل نصوص الأذكار'); if (o.text) P.finish(P.ret); return; }
+                if (!set) { UI.bubble('تعذّر تحميل نصوص الأذكار'); if (o.text || o.ret !== undefined) P.finish(P.ret); return; }
                 if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann') return;
                 P.mode = 'azkar';
-                P.ret = !test && Store.get('quran_after') === 1 && App.shouldReturn();
+                var auto = o.ret !== undefined;             // goes on from the iqama: its return, not a try by hand
+                P.ret = auto ? o.ret : !test && App.byAlarm();
+                P.ev = C.afterAzkarEvent(o.z || 'ms'); P.evTest = !!test && !auto;
                 var hint = !Store.get('q_hint') ? '' : o.text ? 'OK: إيقاف مؤقت / متابعة   •   يمين/يسار: السابق/التالي   •   رجوع: إنهاء' : P.HINT;
                 var q = P.q = {kind: 'azkar', items: [], i: 0, paused: false, test: test, textOnly: !!o.text, hint: hint};
                 set.items.forEach(function (it) {
@@ -1117,7 +1118,7 @@
 
         // ---------------------------------------------------------------- end / stop
         finish: function (ret) {
-            App.afterEvent(ret, true);
+            App.afterEvent(ret, true, P.ev, P.evTest);
         },
 
         /** Stop whatever runs. userBack = the viewer pressed Back. */
