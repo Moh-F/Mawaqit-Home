@@ -48,7 +48,7 @@ public class ExitReportsTest {
         assertEquals("service .core.Agent", ExitReports.frozenBy("executing service com.x.y/.core.Agent"));
         assertEquals("broadcast android.intent.action.BOOT_COMPLETED",
                 ExitReports.frozenBy("Broadcast of Intent { act=android.intent.action.BOOT_COMPLETED dat=http://a.b/c?user=x flg=0x10 cmp=x/.R }"));
-        assertEquals("other", ExitReports.frozenBy(null));
+        assertEquals("cause not named by the system", ExitReports.frozenBy(null));
         assertFalse(ExitReports.describe("Broadcast of Intent { act=VIEW dat=http://a.b/c?user=x flg=0x1 }").contains("user"));
     }
 

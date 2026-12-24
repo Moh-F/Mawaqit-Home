@@ -235,7 +235,7 @@ public final class ExitReports {
             Matcher a = ACTION.matcher(d);
             return "broadcast" + (a.find() ? " " + a.group(1) : "");
         }
-        return "other";
+        return "cause not named by the system";
     }
 
     /** The system's own words, without the data an intent can carry. */
