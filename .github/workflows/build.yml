@@ -44,6 +44,8 @@ jobs:
           fi
           SOURCE=$(scripts/trial.sh source); TRIAL=""; FROM=""; BUILD=$((300 + GITHUB_RUN_NUMBER))
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            DONE=$(scripts/trial.sh find "$SOURCE" "$VER")
+            if [ -n "$DONE" ]; then echo "The app has not changed since $DONE - that trial stays the one to approve"; exit 0; fi
             TRIAL="trial-v$VER-b$BUILD"; echo "do=build" >> "$GITHUB_OUTPUT"
           else
             if [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error::Versions are published from main only"; exit 1; fi
