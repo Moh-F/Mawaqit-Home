@@ -45,7 +45,7 @@ t('incoming takes only usable values that differ', function () {
 });
 
 t('outgoing keeps Android keys and never changes their JSON type', function () {
-    var vals = {adhan_vol: 70, adhan_on: false, adhan_url: 'Makkah.mp3', ui_size: 150, bg_mode: 'live', st_0: 5, w_lat: 49.24};
+    var vals = {url: '', adhan_vol: 70, adhan_on: false, adhan_url: 'Makkah.mp3', ui_size: 150, bg_mode: 'live', st_0: 5, w_lat: 49.24};
     var get = function (k) { return vals.hasOwnProperty(k) ? vals[k] : D[k]; };
     var remote = {bg_mode: 2, bg_src: 9, adhan_vol: 80, adhan_on: true, nd_level: '40'};
     var out = X.outgoing(remote, D, get);
