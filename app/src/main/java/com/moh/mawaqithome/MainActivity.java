@@ -10131,6 +10131,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 7712 && res == RESULT_OK && data != null && data.getData() != null) {
+            String s = null;
+            try {
+                s = BackupStore.read(this, data.getData());
+            } catch (Exception e) {
+                AppLog.error("BACKUP", "read failed", e);
+            }
+            restoreText(s);
+            return;
+        }
         if (req != 7711 || audioPicked == null) return;
         final TextCb cb = audioPicked;
         audioPicked = null;
@@ -12494,22 +12504,60 @@ public class MainActivity extends Activity {
         }
     }
 
+    private Runnable afterStorage;                          // what waits for the storage permission
+
+    /** Runs [then] with the storage permission; the backup folder is outside the app so that it stays after uninstalling. */
+    private void withStorage(Runnable then) {
+        if (!BackupStore.needsPermission(this)) {
+            then.run();
+            return;
+        }
+        afterStorage = then;
+        requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 7713);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req != 7713) return;
+        final Runnable then = afterStorage;
+        afterStorage = null;
+        if (then == null) return;
+        if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) then.run();
+        else dialog("إذن التخزين مطلوب").setMessage("تُحفظ النسخة في مجلد التنزيلات حتى تبقى بعد حذف التطبيق، ويحتاج ذلك إذن التخزين.")
+                .setPositiveButton("حسناً", null).show();
+    }
+
     private void backupSettings() {
+        if (Backups.code(this).isEmpty()) {
+            newBackupCode(this::backupSettings);
+            return;
+        }
+        withStorage(() -> saveBackup(false));
+    }
+
+    /** Encrypted file in Download/MohApps. The readable file of older versions goes away once this one is written. */
+    private void saveBackup(final boolean silent) {
+        final JSONObject o;
         try {
-            File f = backupFile();
-            FileOutputStream out = new FileOutputStream(f);
-            out.write(backupJson().toString(2).getBytes("UTF-8"));
-            out.close();
-            dialog("تم النسخ الاحتياطي").setMessage("المفضلة والتصنيفات والترتيب والإعدادات حُفظت في:\n\n"
-                    + f.getAbsolutePath()
-                    + "\n\nلنقلها لجهاز آخر:\nadb pull " + f.getAbsolutePath()
-                    + "\n\nأو أرسلها بالبريد من «النسخ الاحتياطي وملفات التعريف»."
-                    + "\n\nللأمان: مفاتيح الوصول وروابط Alexa وHome Assistant لا تُحفظ في النسخة، وتبقى على هذا الجهاز فقط.")
-                    .setPositiveButton("حسناً", null).show();
+            o = settingsJson(false);
         } catch (Exception e) {
             AppLog.error("BACKUP", "backup failed", e);
-            toast("فشل النسخ الاحتياطي");
+            return;
         }
+        new Thread(() -> {
+            try {
+                final String place = Backups.save(getApplicationContext(), o);
+                backupFile().delete();
+                AppLog.info("BACKUP", "saved " + place);
+                if (!silent) runOnUiThread(() -> dialog("تم النسخ الاحتياطي").setMessage("كل إعداداتك محفوظة في ملف مشفّر:\n\n\u2068" + place
+                        + "\u2069\n\nيبقى الملف حتى لو حذفت التطبيق، ولا يفتحه إلا رمز النسخ الاحتياطي:\n\n\u2068" + Backups.code(this) + "\u2069")
+                        .setPositiveButton("حسناً", null).show());
+            } catch (Exception e) {
+                AppLog.error("BACKUP", "backup failed", e);
+                if (!silent) runOnUiThread(() -> toast("فشل النسخ الاحتياطي"));
+            }
+        }, "backup").start();
     }
 
     /** Silent daily backup so the settings can always be restored. */
@@ -12518,6 +12566,11 @@ public class MainActivity extends Activity {
             cleanOldBackup();
             return;
         }
+        if (!Backups.code(this).isEmpty() && !BackupStore.needsPermission(this)) {
+            saveBackup(true);
+            return;
+        }
+        // no backup code yet: the readable file inside the app's own folder, without access keys
         try {
             FileOutputStream out = new FileOutputStream(backupFile());
             out.write(backupJson().toString(2).getBytes("UTF-8"));
@@ -12525,6 +12578,144 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             AppLog.error("BACKUP", "auto backup failed", e);
         }
+    }
+
+    private static final String CODE_NOTE = "احفظ الرمز خارج هذا الجهاز. إذا ضاع فلا يستطيع أحد فتح النسخة. "
+            + "يمكنك استخدام الرمز نفسه في كل التطبيقات.";
+
+    private void newBackupCode(final Runnable then) {
+        final String c = BackupFile.newCode();
+        dialog("رمز النسخ الاحتياطي").setMessage("\u2068" + c + "\u2069\n\n" + CODE_NOTE)
+                .setPositiveButton("حفظت الرمز", (d, w) -> {
+                    Backups.useCode(this, c);
+                    then.run();
+                })
+                .setNeutralButton("عندي رمز", (d, w) -> askBackupCode(v -> {
+                    Backups.useCode(this, v);
+                    then.run();
+                }))
+                .setNegativeButton("رجوع", (d, w) -> showBackupMenu()).show();
+    }
+
+    /** Asks until a complete code was typed. */
+    private void askBackupCode(final TextCb cb) {
+        promptText("رمز النسخ الاحتياطي", "XXXX-XXXX-XXXX-XXXX", "", v -> {
+            String c = BackupFile.parseCode(v);
+            if (c == null) {
+                toast("الرمز 16 حرفاً ورقماً");
+                askBackupCode(cb);
+            } else cb.on(c);
+        });
+    }
+
+    /** Restores an encrypted backup, or a readable one of an older version. */
+    private void restoreText(final String text) {
+        if (text == null) {
+            toast("تعذّرت قراءة الملف");
+            return;
+        }
+        try {
+            if (!BackupFile.looksLikeBackup(text)) {
+                JSONObject o = new JSONObject(text.trim());
+                if (o.has("mohBackup") || o.length() == 0) throw new Exception("not a settings backup");
+                confirmRestore(o);
+            } else if (Backups.otherApp(text)) {
+                toast("هذه نسخة تطبيق آخر");
+            } else if (Backups.code(this).isEmpty()) {
+                askBackupCode(v -> openBackup(text, v));
+            } else {
+                openBackup(text, Backups.code(this));
+            }
+        } catch (Exception e) {
+            toast("الملف ليس نسخة احتياطية سليمة");
+        }
+    }
+
+    private void openBackup(final String text, final String code) {
+        new Thread(() -> {
+            try {
+                final JSONObject o = Backups.open(text, code);
+                runOnUiThread(() -> {
+                    if (Backups.code(this).isEmpty()) Backups.useCode(this, code);
+                    confirmRestore(o);
+                });
+            } catch (BackupFile.BadCode e) {
+                runOnUiThread(() -> {
+                    toast("هذه النسخة لها رمز آخر");
+                    askBackupCode(v -> openBackup(text, v));
+                });
+            } catch (Exception e) {
+                AppLog.info("BACKUP", "not restored: " + e.getMessage());
+                runOnUiThread(() -> toast("الملف ليس نسخة احتياطية سليمة"));
+            }
+        }, "backup").start();
+    }
+
+    private void confirmRestore(final JSONObject o) {
+        dialog("استعادة النسخة").setMessage("استبدال الإعدادات الحالية بإعدادات هذه النسخة؟")
+                .setPositiveButton("استعادة", (d, w) -> {
+                    try {
+                        restoreJson(o);
+                        toast("تمت الاستعادة");
+                        recreate();
+                    } catch (Exception e) {
+                        AppLog.error("BACKUP", "restore failed", e);
+                        toast("فشلت الاستعادة");
+                    }
+                }).setNegativeButton("رجوع", (d, w) -> showBackupMenu()).show();
+    }
+
+    /** Page for a phone or computer in the same network: download the encrypted backup, or send one to this screen. */
+    private void backupOverPhone() {
+        final String ip = localIp();
+        if (ip == null) {
+            toast("لا توجد شبكة محلية");
+            return;
+        }
+        final JSONObject o;
+        try {
+            o = settingsJson(false);
+        } catch (Exception e) {
+            toast("تعذّر");
+            return;
+        }
+        final String token = newToken(), addr = "http://" + ip + ":8767/" + token;
+        final String name = BackupStore.fileName(Backups.APP, System.currentTimeMillis());
+        final Dlg[] dh = new Dlg[1];
+        boolean ok = phoneSrv.start(8767, (m, path, body) -> {
+            if (!path.startsWith("/" + token)) return new PhoneServer.Resp(404, "text/plain", new byte[0]);
+            try {
+                if (m.equals("POST")) {
+                    final String text = new String(body, "UTF-8");
+                    runOnUiThread(() -> {
+                        phoneSrv.stop();
+                        if (dh[0] != null) dh[0].dismiss();
+                        restoreText(text);
+                    });
+                    return PhoneServer.Resp.html("ok");
+                }
+                if (path.endsWith(".json"))
+                    return new PhoneServer.Resp(200, "application/json", Backups.text(getApplicationContext(), o).getBytes("UTF-8"));
+            } catch (Exception e) {
+                AppLog.error("BACKUP", "phone page", e);
+                return new PhoneServer.Resp(500, "text/plain", new byte[0]);
+            }
+            return PhoneServer.Resp.html("<h2>النسخ الاحتياطي</h2>"
+                    + (Backups.code(this).isEmpty() ? "" : "<p><a download='" + name + "' href='/" + token + "/" + name
+                    + "' style='font-size:20px'>⬇ تنزيل نسخة مشفّرة</a></p>")
+                    + "<h3>استعادة نسخة على الشاشة</h3><input type=file id=f accept='.json,application/json' style='font-size:18px'>"
+                    + "<p><button id=b style='font-size:20px;padding:12px 28px'>إرسال إلى الشاشة</button></p><p id=s role=status></p>"
+                    + "<script>b.onclick=async()=>{if(!f.files[0]){s.textContent='اختر الملف أولاً';return}"
+                    + "try{const r=await fetch('/" + token + "',{method:'POST',body:await f.files[0].text()});"
+                    + "s.textContent=r.ok?'✓ وصل الملف، أكمل على الشاشة':'لم يصل الملف'}catch(e){s.textContent='لم يصل الملف'}}</script>");
+        });
+        if (!ok) {
+            toast("تعذّر تشغيل الخادم");
+            return;
+        }
+        handler.postDelayed(phoneSrv::stop, 10L * 60 * 1000);
+        dh[0] = qrDialog("النسخ الاحتياطي من الجوال", "امسح الرمز بالجوال (نفس الواي فاي) أو افتح العنوان، ثم نزّل نسخة أو أرسل نسخة إلى هذه الشاشة.",
+                addr, "إغلاق", null);
     }
 
     private static boolean profileExcluded(String k) {
@@ -12645,38 +12836,21 @@ public class MainActivity extends Activity {
         final List<Runnable> a = new ArrayList<>();
         l.add("🎭  ملفات التعريف (رمضان، الجمعة…)");
         a.add(this::showProfiles);
+        final String code = Backups.code(this);
+        l.add(code.isEmpty() ? "🔑  إنشاء رمز النسخ الاحتياطي" : "🔑  رمز النسخ الاحتياطي:  \u2068" + code + "\u2069");
+        a.add(() -> {
+            if (code.isEmpty()) newBackupCode(this::showBackupMenu);
+            else dialog("رمز النسخ الاحتياطي").setMessage("\u2068" + code + "\u2069\n\n" + CODE_NOTE)
+                    .setPositiveButton("حسناً", (d, w) -> showBackupMenu()).show();
+        });
         l.add("📤  نسخ احتياطي كامل إلى ملف الآن");
         a.add(this::backupSettings);
-        l.add("📥  استعادة من الملف");
+        l.add("📥  استعادة نسخة");
         a.add(this::restoreSettings);
-        l.add("📧  إرسال النسخة الاحتياطية بالبريد");
-        a.add(() -> {
-            try {
-                sendMail(backupJson().toString(2));
-            } catch (Exception e) {
-                toast("تعذّر");
-            }
-        });
-        l.add("📋  نسخ النسخة الاحتياطية (للصق)");
-        a.add(() -> {
-            try {
-                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(
-                        android.content.ClipData.newPlainText("Mawaqit Home backup", backupJson().toString(2)));
-                toast("تم النسخ ✓");
-            } catch (Exception e) {
-                toast("تعذّر النسخ");
-            }
-        });
+        l.add("📱  تنزيل النسخة أو رفعها من الجوال");
+        a.add(this::backupOverPhone);
         l.add("📝  استعادة من نص ملصوق");
-        a.add(() -> promptText("الصق نص النسخة الاحتياطية", "{ … }", "", v -> {
-            try {
-                restoreJson(new JSONObject(v.trim()));
-                toast("تمت الاستعادة");
-                recreate();
-            } catch (Exception e) {
-                toast("النص غير صالح");
-            }
-        }));
+        a.add(() -> promptText("الصق نص النسخة الاحتياطية", "{ … }", "", this::restoreText));
         l.add("🕒  نسخ احتياطي تلقائي يومي:  " + onOff(prefs.getBoolean("auto_backup", true)));
         a.add(() -> {
             prefs.edit().putBoolean("auto_backup", !prefs.getBoolean("auto_backup", true)).apply();
@@ -12748,25 +12922,51 @@ public class MainActivity extends Activity {
     }
 
     private void restoreSettings() {
-        File f = backupFile();
-        if (!f.exists()) {
-            dialog("لا توجد نسخة احتياطية").setMessage("لم أجد الملف:\n" + f.getAbsolutePath()
-                    + "\n\nإذا كانت النسخة على الكمبيوتر:\nadb push mawaqit-home-backup.json "
-                    + f.getAbsolutePath())
-                    .setPositiveButton("حسناً", null).show();
-            return;
-        }
-        try {
-            FileInputStream in = new FileInputStream(f);
-            String s = readAll(in);
-            in.close();
-            restoreJson(new JSONObject(s));
-            toast("تمت الاستعادة");
-            recreate();
-        } catch (Exception e) {
-            AppLog.error("BACKUP", "restore failed", e);
-            toast("فشلت الاستعادة: الملف غير صالح");
-        }
+        withStorage(() -> {
+            final List<String> l = new ArrayList<>();
+            final List<Runnable> a = new ArrayList<>();
+            for (final BackupStore.Entry e : Backups.list(this)) {
+                l.add("🔒  \u2068" + e.name.replace(Backups.APP + "-backup-", "").replace(".json", "") + "\u2069");
+                a.add(() -> {
+                    String s = null;
+                    try {
+                        s = BackupStore.read(this, e);
+                    } catch (Exception x) {
+                        AppLog.error("BACKUP", "read failed", x);
+                    }
+                    restoreText(s);
+                });
+            }
+            final File old = backupFile();
+            if (old.exists()) {
+                l.add("📄  نسخة من إصدار سابق");
+                a.add(() -> {
+                    String s = null;
+                    try {
+                        FileInputStream in = new FileInputStream(old);
+                        s = readAll(in);
+                        in.close();
+                    } catch (Exception x) {
+                        AppLog.error("BACKUP", "read failed", x);
+                    }
+                    restoreText(s);
+                });
+            }
+            if (!isTvDevice(this)) {
+                l.add("📂  اختيار ملف من هذا الجهاز");
+                a.add(() -> {
+                    try {
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                                .addCategory(Intent.CATEGORY_OPENABLE), 7712);
+                    } catch (Exception e) {
+                        toast("لا يوجد مستعرض ملفات على هذا الجهاز");
+                    }
+                });
+            }
+            l.add("📱  رفع نسخة من الجوال");
+            a.add(this::backupOverPhone);
+            menu("استعادة نسخة", l, a, this::showBackupMenu);
+        });
     }
 
     // -------------------------------------------------------------- Reorder
