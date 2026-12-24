@@ -1,13 +1,16 @@
 package com.moh.mawaqithome;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.content.SharedPreferences;
 
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -28,10 +31,32 @@ public class WakeSchedulerTest {
         return all.append("]").toString();
     }
 
-    @Test public void theMosqueOfAFirstInstallHasItsAdhan() {
+    @Test public void noAdhanBeforeAMosqueIsChosen() {
         stored.put("mq_url", MainActivity.DEFAULT_URL);
         stored.put("mq_cal", calendar());
+        assertNull(WakeScheduler.load(prefs));
+        assertFalse(WakeScheduler.isPrayerTime(prefs, 1, todayAt(12, 33)));
+    }
+
+    @Test public void anAlarmSoundsOnlyOnAPrayerOfTheChosenMosque() {
+        stored.put("mq_url", "https://mawaqit.net/ar/mine");
+        stored.put("mq_cal", calendar());
+        stored.put("url_v2", "https://mawaqit.net/ar/mine");
         assertNotNull(WakeScheduler.load(prefs));
+        assertTrue(WakeScheduler.isPrayerTime(prefs, 1, todayAt(12, 33)));
+        assertFalse("another prayer", WakeScheduler.isPrayerTime(prefs, 2, todayAt(12, 33)));
+        assertFalse("a minute off", WakeScheduler.isPrayerTime(prefs, 1, todayAt(12, 34)));
+        stored.put("url_v2", "https://mawaqit.net/ar/moved-to-another");
+        assertFalse("alarm of the old mosque", WakeScheduler.isPrayerTime(prefs, 1, todayAt(12, 33)));
+    }
+
+    private static long todayAt(int h, int m) {
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, 0);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis() + (h * 60 + m) * 60_000L;
     }
 
     @Test public void timesOfAnotherMosqueAreNeverUsed() {

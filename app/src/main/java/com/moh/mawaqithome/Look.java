@@ -44,6 +44,7 @@ final class Look {
     static {
         // one typeface for the page and the cards: the system fonts for Arabic differ from device to device
         ALL.put("font", 6);
+        ALL.put("pg_sec", 45);                  // the clock's seconds are small: hours and minutes stand out
         // weather: each day is a column, its details under each other
         ALL.put("w_layout", 1);
         ALL.put("w_lines", 0);

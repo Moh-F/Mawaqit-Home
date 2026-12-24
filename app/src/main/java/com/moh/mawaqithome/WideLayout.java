@@ -90,7 +90,11 @@ final class WideLayout {
                 + "line-height:1.1!important}";
     }
 
-    String css() {
+    String css() { return css(100); }
+
+    /** @param sec size of the clock's seconds, percent of the hours: smaller seconds leave room for larger hours */
+    String css(int sec) {
+        float clock = 8f / (5f + 3f * sec / 100f);
         String round = "border-radius:" + u(margin * 0.9f) + "!important;";
         float col = (w - 2 * margin - 4 * gap) / 5f;
         StringBuilder c = new StringBuilder();
@@ -103,7 +107,7 @@ final class WideLayout {
         c.append(".content .middle-bloc{").append(box(midL, clockT, midW, clockH + nextH)).append("}")
                 .append(".center-time{width:100%!important;height:").append(u(clockH)).append("!important;margin:0!important;padding:0!important;")
                 .append(round).append("border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}")
-                .append(".content .currentTime{").append(fs(clockH * 0.56f, midW * 0.185f))
+                .append(".content .currentTime{").append(fs(clockH * (sec < 100 ? 0.62f : 0.56f), midW * 0.185f * clock))
                 .append("height:66%!important;line-height:1!important;margin:0!important;display:flex!important;align-items:center!important}")
                 .append("#hijriDate,#gregorianDate{").append(fs(clockH * 0.18f, midW * 0.046f))
                 .append("top:66%!important;line-height:1.3!important;opacity:1!important;animation:none!important;"

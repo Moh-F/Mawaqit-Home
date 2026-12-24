@@ -47,6 +47,8 @@ picture() {      # name, settings file
 # the same screen turned, with the countdown card, and with the page's adhan / iqama views
 states() {
   sed 's#</map>#    <boolean name="cd_show" value="true" />\n</map>#' "$HERE/first.xml" > cd.xml
+  sed '/url_v2/d' "$HERE/first.xml" > none.xml
+  picture "$1-no-mosque" none.xml
   picture "$1-countdown" cd.xml
   for v in adhan iqama; do
     timeout 20 node "$HERE/rects.js" $v

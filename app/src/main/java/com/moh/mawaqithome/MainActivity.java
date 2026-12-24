@@ -1068,7 +1068,7 @@ public class MainActivity extends Activity {
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMediaPlaybackRequiresUserGesture(!WakeScheduler.mosqueChosen(prefs));   // no sound of the sample page
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
@@ -2055,6 +2055,10 @@ public class MainActivity extends Activity {
         if (destroyed) return;
         handler.removeCallbacks(prayerTask);
         handler.postDelayed(prayerTask, PRAYER_EVERY_MS);
+        if (!WakeScheduler.mosqueChosen(prefs)) {                        // the page behind is only a sample: its times are not read
+            applyMosqueTimes("—");
+            return;
+        }
         webView.evaluateJavascript(JS_TIMES, new ValueCallback<String>() {
             @Override public void onReceiveValue(String v) {
                 JSONObject c = parseConfFromPage(v);
@@ -2182,15 +2186,17 @@ public class MainActivity extends Activity {
 
     /** Today's times from the stored mosque calendar; none -> no adhan and a clear message. */
     private void applyMosqueTimes(String source) {
-        int[] t = MosqueTimes.hasFor(prefs, url) ? MosqueTimes.forDate(prefs, Calendar.getInstance()) : null;
+        boolean chosen = WakeScheduler.mosqueChosen(prefs);
+        int[] t = chosen && MosqueTimes.hasFor(prefs, url) ? MosqueTimes.forDate(prefs, Calendar.getInstance()) : null;
         if (t != null) {
             timesMissing = false;
             setPrayerTimes(t, source);
         } else {
             prefs.edit().remove("prayers").remove("prayers_day").putString("prayers_src", "—").apply();
             WakeScheduler.scheduleNext(this);
-            String msg = "no prayer times from the mosque page (" + url + "): no adhan until it loads";
-            if (!timesMissing) AppLog.error("PRAYER", msg, null);
+            String msg = chosen ? "no prayer times from the mosque page (" + url + "): no adhan until it loads"
+                    : "no mosque chosen yet: no times and no adhan";
+            if (!timesMissing && chosen) AppLog.error("PRAYER", msg, null);
             else AppLog.info("PRAYER", msg);
             timesMissing = true;
         }
@@ -3604,7 +3610,11 @@ public class MainActivity extends Activity {
         boolean mismatch = have && "bad".equals(prefs.getString("mq_match", ""));
         String text;
         int dot, bgc;
-        if (!have && !mqFailed) {                    // first start: nothing went wrong, the page is still being read
+        if (!WakeScheduler.mosqueChosen(prefs)) {
+            text = "🕌 اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: ⚙ الإعدادات ← الصلاة والأذان ← رابط صفحة المسجد";
+            dot = 0;
+            bgc = 0xE68A5200;
+        } else if (!have && !mqFailed) {                    // first start: nothing went wrong, the page is still being read
             text = "⏳ جارٍ قراءة الأوقات…";
             dot = 0xFFF4C95D;
             bgc = 0x59000000;
@@ -5297,6 +5307,9 @@ public class MainActivity extends Activity {
         a.add(this::showMoonSettings);
         l.add("🖼  صور الخلفية من الإنترنت:  " + (bgEnabled() ? "تعمل" : "متوقفة"));
         a.add(this::showBgSettings);
+        l.add("⏱  حجم ثواني الساعة:  " + prefs.getInt("pg_sec", 100) + "% من الساعة والدقائق");
+        a.add(() -> numberDialog("حجم الثواني (100 = بحجم الساعة والدقائق)", "pg_sec", 100, 30, 100, "%", null,
+                this::applyPageCss, this::showGroupScreen, this::showGroupScreen));
         l.add("🎯  تحريك عناصر صفحة المواقيت");
         a.add(this::showPageElements);
         l.add("📛  اسم الجهاز بأعلى الشاشة:  " + onOff(prefs.getBoolean("dev_name", true)));
@@ -10528,13 +10541,17 @@ public class MainActivity extends Activity {
     }
 
     private void promptUrl() {
-        promptText("رابط صفحة المواقيت", "https://mawaqit.net/ar/…", url, v -> {
+        promptText("رابط صفحة المواقيت", "https://mawaqit.net/ar/…", WakeScheduler.mosqueChosen(prefs) ? url : "", v -> {
             if (!v.startsWith("https://")) {
                 toast("الرابط لازم يبدأ بـ https://");
                 return;
             }
             prefs.edit().putString("url_v2", v).apply();
             url = v;
+            mqFailed = false;
+            timesMissing = true;                                         // being read: not an error yet
+            applyMosqueTimes("—");                                       // the old mosque's alarms go right away
+            webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
             webView.loadUrl(url);
             AppLog.info("SETTINGS", "url changed: " + v);
             toast("تم تغيير الرابط");
@@ -11553,6 +11570,7 @@ public class MainActivity extends Activity {
     private void applyPageCss() {
         StringBuilder css = new StringBuilder();
         css.append("html,body,body *{font-variant-numeric:tabular-nums!important;font-feature-settings:'tnum' 1!important}");
+        final int sec = Math.max(30, Math.min(100, prefs.getInt("pg_sec", 100)));
         int pf = prefs.getInt("font", 0);
         if (pf > 0 && pf < FONT_FILES.length) {
             css.append("@font-face{font-family:'MHF';font-weight:400;src:url('/__mhfont/")
@@ -11576,16 +11594,25 @@ public class MainActivity extends Activity {
         if (portrait()) {
             PortraitLayout g = portraitGeom();
             poSig = g.signature();
-            css.append(g.css());
+            css.append(g.css(sec));
         } else {
             if (!isTvDevice(this)) css.append(PortraitLayout.SLIDES);
             if (wideGrid()) {
                 WideLayout g = wideGeom();
                 poSig = g.signature();
-                css.append(g.css());
+                css.append(g.css(sec));
             }
         }
-        if (pf > 0) css.append(".currentTime>div:not(#mh-ck){display:none!important}");
+        final boolean ownClock = pf > 0 || sec < 100;                   // our own copy of the clock's digits
+        if (ownClock) css.append(".currentTime>div:not(#mh-ck){display:none!important}");
+        if (sec < 100) css.append(".currentTime>div:nth-child(2):not(#mh-ck){font-size:").append(sec / 100f)
+                .append("em!important}#mh-ck>span:last-child{opacity:.85}");
+        // no mosque chosen: the page behind is only a sample, nothing of that mosque may be read as the user's own
+        if (!WakeScheduler.mosqueChosen(prefs))
+            css.append(".header h1,.prayers .time,.prayers .wait,.content .custom-time,.next-prayer-bloc{visibility:hidden!important}")
+                    .append(".prayers>.prayer-highlighted{background:rgba(0,0,0,.45)!important;box-shadow:none!important}")
+                    .append(".adhan-flash,.alarm-flash,.main-iqama-countdown,.iqama,.adhan,.douaa-between-adhan-iqama,")
+                    .append(".jumua-dhikr-reminder,.adhkar-after-prayer,.message-slider{display:none!important}");
         final boolean natOn = nativeVideoWanted();
         final boolean vidOn = bgVideo() && bgVSrc() != 0 && !prefs.getString("bg_vurl", "").isEmpty() && !natOn;
         final boolean imgOn = !bgVideo() && bgSources() != 0 && bgFile().exists();
@@ -11641,7 +11668,7 @@ public class MainActivity extends Activity {
                 + "setTimeout(function(){if(v.readyState<3)console.log('MHVID slow rs='+v.readyState+' ns='+v.networkState+' paused='+v.paused);},12000);}"
                 + "else if(v.paused){try{v.play();}catch(e){}}}"
                 + "window.__mhcss=" + JSONObject.quote(css.toString()) + ";window.__mhfont="
-                + (pf > 0) + ";"
+                + ownClock + ";"
                 + "function gw(cs,ch){var t=document.createElement('span');"
                 + "t.style.cssText='position:absolute;visibility:hidden;white-space:pre;font-family:'+cs.fontFamily"
                 + "+';font-size:'+cs.fontSize+';font-weight:'+cs.fontWeight;t.textContent=ch;document.body.appendChild(t);"
@@ -12438,16 +12465,40 @@ public class MainActivity extends Activity {
         return o;
     }
 
+    /** The full backup: everything except access keys and secret addresses (they stay on this device). */
+    private JSONObject backupJson() throws Exception {
+        return BackupRules.strip(settingsJson(false));
+    }
+
+    /** Older versions wrote the access keys into the backup file: clean a file that is still there. */
+    private void cleanOldBackup() {
+        File f = backupFile();
+        if (!f.exists()) return;
+        try {
+            FileInputStream in = new FileInputStream(f);
+            String s = readAll(in);
+            in.close();
+            String clean = BackupRules.strip(new JSONObject(s)).toString(2);
+            if (clean.equals(s)) return;
+            FileOutputStream out = new FileOutputStream(f);
+            out.write(clean.getBytes("UTF-8"));
+            out.close();
+        } catch (Exception e) {
+            AppLog.error("BACKUP", "cleaning the old backup failed", e);
+        }
+    }
+
     private void backupSettings() {
         try {
             File f = backupFile();
             FileOutputStream out = new FileOutputStream(f);
-            out.write(settingsJson(false).toString(2).getBytes("UTF-8"));
+            out.write(backupJson().toString(2).getBytes("UTF-8"));
             out.close();
             dialog("تم النسخ الاحتياطي").setMessage("المفضلة والتصنيفات والترتيب والإعدادات حُفظت في:\n\n"
                     + f.getAbsolutePath()
                     + "\n\nلنقلها لجهاز آخر:\nadb pull " + f.getAbsolutePath()
-                    + "\n\nأو أرسلها بالبريد من «النسخ الاحتياطي وملفات التعريف».")
+                    + "\n\nأو أرسلها بالبريد من «النسخ الاحتياطي وملفات التعريف»."
+                    + "\n\nللأمان: مفاتيح الوصول وروابط Alexa وHome Assistant لا تُحفظ في النسخة، وتبقى على هذا الجهاز فقط.")
                     .setPositiveButton("حسناً", null).show();
         } catch (Exception e) {
             AppLog.error("BACKUP", "backup failed", e);
@@ -12457,10 +12508,13 @@ public class MainActivity extends Activity {
 
     /** Silent daily backup so the settings can always be restored. */
     private void autoBackup() {
-        if (!prefs.getBoolean("auto_backup", true)) return;
+        if (!prefs.getBoolean("auto_backup", true)) {
+            cleanOldBackup();
+            return;
+        }
         try {
             FileOutputStream out = new FileOutputStream(backupFile());
-            out.write(settingsJson(false).toString(2).getBytes("UTF-8"));
+            out.write(backupJson().toString(2).getBytes("UTF-8"));
             out.close();
         } catch (Exception e) {
             AppLog.error("BACKUP", "auto backup failed", e);
@@ -12469,7 +12523,8 @@ public class MainActivity extends Activity {
 
     private static boolean profileExcluded(String k) {
         return k.equals("profiles") || k.equals("bg_pexels") || k.equals("bg_pixabay") || k.equals("bg_vurl")
-                || k.equals("bg_last") || k.equals("bg_slot") || k.equals("bg_credit") || skipKey(k);
+                || k.equals("bg_last") || k.equals("bg_slot") || k.equals("bg_credit")
+                || BackupRules.secret(k) || skipKey(k);
     }
 
     /** A saved profile is a full snapshot: settings changed since then (absent from it) go back to default. */
@@ -12487,7 +12542,7 @@ public class MainActivity extends Activity {
         Iterator<String> it = o.keys();
         while (it.hasNext()) {
             String k = it.next();
-            if (skipKey(k) || (profile && k.equals("profiles"))) continue;
+            if (skipKey(k) || (profile && (k.equals("profiles") || BackupRules.secret(k)))) continue;
             Object v = o.get(k);
             if (v instanceof String) ed.putString(k, (String) v);
             else if (v instanceof Boolean) ed.putBoolean(k, (Boolean) v);
@@ -12591,7 +12646,7 @@ public class MainActivity extends Activity {
         l.add("📧  إرسال النسخة الاحتياطية بالبريد");
         a.add(() -> {
             try {
-                sendMail(settingsJson(false).toString(2));
+                sendMail(backupJson().toString(2));
             } catch (Exception e) {
                 toast("تعذّر");
             }
@@ -12600,7 +12655,7 @@ public class MainActivity extends Activity {
         a.add(() -> {
             try {
                 ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(
-                        android.content.ClipData.newPlainText("Mawaqit Home backup", settingsJson(false).toString(2)));
+                        android.content.ClipData.newPlainText("Mawaqit Home backup", backupJson().toString(2)));
                 toast("تم النسخ ✓");
             } catch (Exception e) {
                 toast("تعذّر النسخ");
@@ -12675,7 +12730,7 @@ public class MainActivity extends Activity {
             String nm = v.trim();
             if (nm.isEmpty()) return;
             try {
-                sv.put(nm, settingsJson(true));
+                sv.put(nm, BackupRules.strip(settingsJson(true)));
                 prefs.edit().putString("profiles", sv.toString()).apply();
                 toast("تم الحفظ ✓");
             } catch (Exception e) {
