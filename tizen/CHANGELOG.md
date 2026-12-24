@@ -8,6 +8,12 @@
 - الأذكار بعد الصلاة انتقلت من الإقامة إلى تبويب الأذكار. تبويب جديد للمسجد والأوقات. موضع بطاقة الطقس مع الطقس، وموضع العدّادات مع العدّادات. وما كان مكرراً في مكانين صار في مكان واحد.
 - كل الخيارات وقيمها المحفوظة بقيت كما هي.
 
+## 1.14.2
+- No built-in mosque any more: until the user enters the link of their own mosque there are no prayer times and no adhan, and the screen says how to choose one. A TV that already uses the app keeps its mosque, also after resetting the settings.
+- Changing the mosque removes the old mosque's times and alarms at once, before the new page is read.
+- لا مسجد مدمج بعد الآن: قبل أن يكتب المستخدم رابط مسجده لا أوقات ولا أذان، والشاشة تشرح كيف يختاره. التلفاز الذي يستخدم التطبيق الآن يبقى على مسجده، حتى بعد إعادة ضبط الإعدادات.
+- تغيير المسجد يحذف أوقات المسجد السابق ومنبّهاته فوراً، قبل قراءة الصفحة الجديدة.
+
 ## 1.14.0
 - Updates without a computer. The TV looks for a new version on GitHub every 30 minutes, downloads it silently and starts it when nobody uses the app and no adhan or reading is near. Or at once with one press: Settings → "تحديث التطبيق" → "تحديث الآن", or the update tile at the top of the strip. Settings and saved prayer times stay.
 - A half download is never used, and a version that does not run is replaced by the installed one automatically. Starting never needs the internet.
