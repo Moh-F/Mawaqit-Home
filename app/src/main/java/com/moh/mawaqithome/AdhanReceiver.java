@@ -23,6 +23,12 @@ public class AdhanReceiver extends BroadcastReceiver {
         int ann = Math.max(0, Math.min(10, p.getInt("adhan_pre_secs", 3)));
         long now = System.currentTimeMillis();
         long target = intent.getLongExtra("target", 0L);
+        if (!test && !WakeScheduler.isPrayerTime(p, idx, target)) {
+            AppLog.info("ADHAN", "alarm dropped: not a prayer time of the mosque that is set now");
+            AdhanPrep.cancel();
+            WakeScheduler.scheduleNext(ctx);
+            return;
+        }
         if (target == 0L) target = now + WakeScheduler.leadMs(p);
         final long fTarget = target;
         AppLog.info("ADHAN", "alarm fired for prayer " + idx + ", adhan in " + (target - now) + " ms");

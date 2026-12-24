@@ -133,6 +133,7 @@ body.own #weather .w-day { margin: 0 6px; white-space: nowrap; }
 #tstat b { font-weight: 700; }
 #tstat.ts-online b { color: #34D058; }
 #tstat.ts-none, #tstat.ts-saved { background: rgba(179, 38, 30, .85); color: #fff; z-index: 50; white-space: normal; max-width: 1500px; text-align: center; }
+#tstat.ts-choose { font-size: 26px; padding: 6px 20px 8px; background: #F2C14E; color: #10231C; z-index: 50; }
 #tstat.off { display: none; }
 body.devname #tstat { top: 64px; }
 body.tstat .w-tc { top: 70px; }
