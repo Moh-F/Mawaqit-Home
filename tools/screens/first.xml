@@ -4,5 +4,5 @@
     <string name="lat">49.2402</string>
     <string name="lon">6.9969</string>
     <string name="city">Saarbrücken</string>
-    <boolean name="stats_on" value="false" />
+    <boolean name="stats" value="false" />
 </map>
