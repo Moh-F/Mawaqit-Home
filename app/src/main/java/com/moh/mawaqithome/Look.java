@@ -20,7 +20,7 @@ import java.util.Set;
 final class Look {
     private Look() {}
 
-    /** Look of this installation: missing = the look from before 2027, 2 = this file. Local to the device, never synced. */
+    /** Look of this installation: missing = the look from before version 2, 2 = this file. Local to the device, never synced. */
     static final String KEY = "look_v";
     static final int CURRENT = 2;
 

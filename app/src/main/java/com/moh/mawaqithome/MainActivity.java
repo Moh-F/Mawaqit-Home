@@ -3604,7 +3604,7 @@ public class MainActivity extends Activity {
         String text;
         int dot, bgc;
         if (!have && !mqFailed) {                    // first start: nothing went wrong, the page is still being read
-            text = "⏳ جارٍ قراءة أوقات الصلاة من صفحة المسجد…";
+            text = "⏳ جارٍ قراءة الأوقات…";
             dot = 0xFFF4C95D;
             bgc = 0x59000000;
         } else if (!have) {
@@ -3693,11 +3693,12 @@ public class MainActivity extends Activity {
             timesBadge.setMaxLines(4);
             timesBadge.setMaxWidth(sizeW - dp(24));
         }
+        if (up && !alert) timesBadge.setMaxWidth(Math.round(sizeW * 0.42f));     // beside the device name, never on it
         timesBadge.setLayoutParams(bl);
         FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) devLabel.getLayoutParams();
         dl.gravity = Gravity.TOP | (up ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL);
         dl.leftMargin = dl.rightMargin = up ? dp(12) : 0;
-        devLabel.setMaxWidth(up ? Math.round(sizeW * 0.58f) : dp(280));
+        devLabel.setMaxWidth(up ? Math.round(sizeW * 0.48f) : dp(280));
         devLabel.setLayoutParams(dl);
     }
 

@@ -105,7 +105,7 @@ final class WideLayout {
                 .append(round).append("border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}")
                 .append(".content .currentTime{").append(fs(clockH * 0.56f, midW * 0.185f))
                 .append("height:66%!important;line-height:1!important;margin:0!important;display:flex!important;align-items:center!important}")
-                .append("#hijriDate,#gregorianDate{").append(fs(clockH * 0.18f, midW * 0.05f))
+                .append("#hijriDate,#gregorianDate{").append(fs(clockH * 0.18f, midW * 0.046f))
                 .append("top:66%!important;line-height:1.3!important;opacity:1!important;animation:none!important;"
                         + "transition:none!important;white-space:nowrap}")
                 .append("#hijriDate{left:49%!important;right:1%!important}#gregorianDate{left:1%!important;right:51%!important}")
