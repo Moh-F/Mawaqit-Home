@@ -36,7 +36,7 @@
         x.onreadystatechange = function () {
             if (x.readyState !== 4 || done) return;
             done = true;
-            if ((x.status >= 200 && x.status < 300) || (x.status === 0 && x.responseText)) ok(x.responseText);
+            if ((x.status >= 200 && x.status < 300) || (x.status === 0 && x.responseText)) ok(x.responseText, x.responseURL || '');
             else if (fail) fail(new Error('HTTP ' + x.status + ' ' + url.split('?')[0]));
         };
         x.ontimeout = function () { if (!done) { done = true; if (fail) fail(new Error('timeout ' + url.split('?')[0])); } };
@@ -77,8 +77,9 @@
         var url = Store.get('url');
         function finish() { if (done) done(); }
         if (!url) { dropTimes(); finish(); return; }           // no mosque chosen yet
-        http(url, function (html) {
-            if (url !== Store.get('url')) { finish(); return; }    // the mosque was changed meanwhile
+        http(url, function (html, at) {
+            if (url !== Store.get('url')) { finish(); return; }      // the mosque was changed meanwhile: a new read is running
+            if (at && !C.samePage(url, at)) { noTimes('page redirects to another page'); finish(); return; }
             var conf = C.extractConfData(html, Store.cacheGet('mwkey') || C.MW_KEY);
             if (conf && C.parseConf(conf, new Date())) { gotConf(url, conf); finish(); return; }
             var p = C.screenPayload(html);

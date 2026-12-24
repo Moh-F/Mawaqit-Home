@@ -69,4 +69,17 @@ public class MosqueTimesTest {
         assertArrayEquals(new int[]{330, 751, 860, 1005, 1085},
                 MosqueTimes.timesFromCalendar(calendar, testDate()));
     }
+
+    @Test
+    public void timesAreTakenOnlyFromTheConfiguredMosquePage() {
+        String own = "https://mawaqit.net/ar/my-mosque";
+        org.junit.Assert.assertTrue(MosqueTimes.samePage(own, "https://mawaqit.net/ar/m/my-mosque"));
+        org.junit.Assert.assertTrue(MosqueTimes.samePage(own, "https://www.mawaqit.net/en/my-mosque/?x=1"));
+        org.junit.Assert.assertFalse(MosqueTimes.samePage(own, "https://mawaqit.net/ar/other-mosque"));
+        org.junit.Assert.assertFalse(MosqueTimes.samePage(own, "https://example.org/ar/my-mosque"));
+        org.junit.Assert.assertFalse(MosqueTimes.samePage(own, "http://mawaqit.net/ar/my-mosque"));
+        org.junit.Assert.assertFalse(MosqueTimes.samePage(own, "https://mawaqit.net/ar/"));
+        org.junit.Assert.assertFalse(MosqueTimes.samePage(own, ""));
+        org.junit.Assert.assertFalse(MosqueTimes.samePage("https://mawaqit.net/", "https://mawaqit.net/"));
+    }
 }

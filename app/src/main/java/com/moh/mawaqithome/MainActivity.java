@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
     private static final String JS_TIMES =
             "(function(){try{var c=(typeof confData!=='undefined')?confData:window.confData;"
                     + "if(!c||!c.calendar||c.calendar.length!==12)return null;"
-                    + "return JSON.stringify({calendar:c.calendar,iqamaCalendar:c.iqamaCalendar||null,"
+                    + "return JSON.stringify({page:location.href,calendar:c.calendar,iqamaCalendar:c.iqamaCalendar||null,"
                     + "name:c.name||'',jumua:c.jumua||''});}catch(e){return null;}})()";
 
     /** The five times the mosque page itself shows (".prayers .time"), for the match check. */
@@ -2062,7 +2062,10 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript(JS_TIMES, new ValueCallback<String>() {
             @Override public void onReceiveValue(String v) {
                 JSONObject c = parseConfFromPage(v);
-                if (c != null) {
+                // The old mosque's page can still be shown after the link was changed, or the page moved elsewhere.
+                boolean own = c != null && MosqueTimes.samePage(url, c.optString("page", ""));
+                if (c != null && !own) AppLog.info("PRAYER", "the shown page is not the chosen mosque's page -> ignored");
+                if (own) {
                     MosqueTimes.store(prefs, url, c, "page");
                     mqFailed = false;
                     applyMosqueTimes("صفحة المسجد (Mawaqit)");
