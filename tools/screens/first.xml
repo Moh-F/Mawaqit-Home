@@ -5,4 +5,5 @@
     <string name="lon">6.9969</string>
     <string name="city">Saarbrücken</string>
     <boolean name="stats" value="false" />
+    <boolean name="adb_blocked" value="true" />
 </map>

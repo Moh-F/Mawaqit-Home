@@ -1,37 +1,43 @@
 #!/usr/bin/env bash
-# Opens the debug app on a running emulator at many screen sizes and takes a picture of each.
-#   shoot.sh <phone-up|phone-wide|tablet|tv> <out folder>
-# Every size starts like a first install (app data cleared); only the place for the weather is fixed.
+# Opens the test app on a running emulator at several screen sizes and takes a picture of each.
+#   shoot.sh <phone-up|phone-wide|tablet|tv|tv-4k> <out folder>
+# <name>.png = first install (new look), old-<name>.png = an installation from before the new look.
 set -u
 KIND=$1; OUT=$2; mkdir -p "$OUT"
 PKG=com.moh.mawaqithome
 HERE=$(cd "$(dirname "$0")" && pwd)
-APK=app-test.apk
-adb install -r -g "$APK" > /dev/null || exit 1
-adb shell settings put global window_animation_scale 0
-adb shell settings put system accelerometer_rotation 0
-adb shell settings put system screen_off_timeout 1800000
+a() { timeout 60 adb "$@"; }
+a install -r -g app-test.apk > /dev/null || exit 1
+a shell settings put secure immersive_mode_confirmations confirmed
+a shell settings put global window_animation_scale 0
+a shell settings put system accelerometer_rotation 0
+a shell settings put system screen_off_timeout 1800000
 case $KIND in
-  tv) SIZES="tv-720p:1280x720:213 tv-1080p:1920x1080:320 tv-4k:3840x2160:640" ;;
+  tv) SIZES="tv-1080p:-:- tv-720p:1280x720:213" ;;
+  tv-4k) SIZES="tv-4k:-:-" ;;
   phone-up) SIZES="phone-small-up:720x1280:320 phone-up:1080x2340:450 fold-open:1812x2176:420" ;;
   phone-wide) SIZES="phone-wide:2340x1080:450 phone-small-wide:1280x720:320 screen-wide:1920x1080:160 screen-up:1080x1920:160" ;;
   tablet) SIZES="tablet7-up:800x1280:213 tablet7-wide:1280x800:213 tablet-up:1600x2560:320 tablet-wide:2560x1600:320" ;;
 esac
+picture() {      # name, settings file
+  a shell am force-stop $PKG
+  a shell pm clear $PKG > /dev/null
+  for p in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS; do a shell pm grant $PKG android.permission.$p 2>/dev/null; done
+  a push "$2" /data/local/tmp/cfg.xml > /dev/null 2>&1
+  a shell "run-as $PKG mkdir -p shared_prefs; cat /data/local/tmp/cfg.xml | run-as $PKG sh -c 'cat > shared_prefs/cfg.xml'"
+  a logcat -c
+  a shell am start -W -n $PKG/.MainActivity > /dev/null
+  sleep 30
+  a exec-out screencap -p > "$OUT/$1.png"
+  a forward tcp:9222 "localabstract:webview_devtools_remote_$(a shell pidof $PKG | tr -d '\r')" > /dev/null
+  timeout 20 node "$HERE/rects.js" > "$OUT/$1.json" || true
+  a logcat -d | grep -aE "MawaqitHome: (LAYOUT|WEATHER|PAGE)|AndroidRuntime: |MawaqitHome.*(xception|rror)" | tail -8 | cut -c1-220
+}
+sed 's#</map>#    <int name="last_code" value="1" />\n</map>#' "$HERE/first.xml" > old.xml
 for s in $SIZES; do
   IFS=: read -r name size dpi <<< "$s"
-  adb shell am force-stop $PKG
-  adb shell wm size "$size"; adb shell wm density "$dpi"
-  sleep 4
-  adb shell pm clear $PKG > /dev/null
-  for p in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
-  adb push -p "$HERE/first.xml" /data/local/tmp/cfg.xml > /dev/null 2>&1
-  adb shell "run-as $PKG mkdir -p shared_prefs; cat /data/local/tmp/cfg.xml | run-as $PKG sh -c 'cat > shared_prefs/cfg.xml'"
-  adb shell am start -W -n $PKG/.MainActivity > /dev/null
-  sleep 38
-  adb exec-out screencap -p > "$OUT/$name.png"
-  adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof $PKG | tr -d '\r')" > /dev/null
-  timeout 20 node "$HERE/rects.js" > "$OUT/$name.json" 2> "$OUT/$name.err" || head -3 "$OUT/$name.err"
-  adb logcat -d | grep -aE "LAYOUT|WEATHER.*card|AndroidRuntime: |LOOK" | tail -8 | cut -c1-220
-  adb logcat -c
+  if [ "$size" != - ]; then a shell wm size "$size"; a shell wm density "$dpi"; sleep 4; fi
+  picture "$name" "$HERE/first.xml"
+  [ "${OLD:-1}" = 1 ] && picture "old-$name" old.xml
 done
-adb shell wm size reset; adb shell wm density reset
+exit 0

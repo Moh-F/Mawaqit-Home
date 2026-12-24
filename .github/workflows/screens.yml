@@ -20,7 +20,7 @@ concurrency:
 jobs:
   screens:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +29,7 @@ jobs:
           - { kind: phone-wide, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tablet, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tv, image: 'system-images;android-34;android-tv;x86', device: tv_1080p }
+          - { kind: tv-4k, image: 'system-images;android-34;android-tv;x86', device: tv_4k }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -43,7 +44,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       # without the release key the debug build is unsigned: sign it with a throw-away key
       - run: |
-          gradle assembleDebug --stacktrace
+          GITHUB_RUN_NUMBER=900000 gradle assembleDebug --stacktrace     # newer than any release: no update window
           keytool -genkeypair -keystore t.jks -storepass testtest -alias t -keyalg RSA -validity 30 -dname CN=test 2> /dev/null
           $(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner sign --ks t.jks --ks-pass pass:testtest --out app-test.apk app/build/outputs/apk/debug/*.apk
       - name: Start the emulator

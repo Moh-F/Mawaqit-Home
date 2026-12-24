@@ -597,7 +597,9 @@ public class MainActivity extends Activity {
         AppLog.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        prefs = getSharedPreferences("cfg", MODE_PRIVATE);
+        prefs = Look.wrap(getSharedPreferences("cfg", MODE_PRIVATE), this::lookKind);
+        if (prefs.getInt("last_code", 0) == 0 && !prefs.contains(Look.KEY))          // first start: the best look for this screen
+            prefs.edit().putInt(Look.KEY, Look.CURRENT).apply();
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         TimeCfg.apply(this);
         resolveUrl(getIntent());
@@ -1709,10 +1711,13 @@ public class MainActivity extends Activity {
             final int cg = gCol();
             final int ir = gIn();
             row.setPadding(cols ? cg / 2 : 0, vp, cols ? cg - cg / 2 : 0, vp);
+            final boolean share = cols && Look.isNew(prefs) && !moved("w");       // equal parts of the card's width
             row.setLayoutParams(cols ? new LinearLayout.LayoutParams(wColW + cg,
-                    ViewGroup.LayoutParams.WRAP_CONTENT) : new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, share ? 1f : 0f) : new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             main.setOrientation(cols ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            main.setLayoutParams(new LinearLayout.LayoutParams(oneLine ? ViewGroup.LayoutParams.WRAP_CONTENT      // else the details get no room
+                    : ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             main.setBaselineAligned(true);                 // day, icon and temperature share one baseline
             main.setGravity(cols ? Gravity.CENTER_HORIZONTAL : Gravity.NO_GRAVITY);
             setPx(wDay[i], 12 * wp("w_day_pct"));
@@ -1844,7 +1849,12 @@ public class MainActivity extends Activity {
             placePortraitCards();
             return;
         }
+        if (wideGrid() && !moved("w")) {
+            positionCd();
+            return;
+        }
         int cw = weatherCardWidth();
+        freeCard(weatherCard, cw);
         weatherCard.measure(View.MeasureSpec.makeMeasureSpec(cw, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(sizeH, View.MeasureSpec.AT_MOST));
         int ch = weatherCard.getMeasuredHeight();
@@ -3214,6 +3224,76 @@ public class MainActivity extends Activity {
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER);        // follows the rotation lock too
     }
 
+    private int lookKind() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        return Look.kind(isTvDevice(this), (sizeW > 0 ? sizeW : m.widthPixels) / m.density,
+                (sizeH > 0 ? sizeH : m.heightPixels) / m.density);
+    }
+
+    /** Wide screen in the new look: page and cards share the grid of WideLayout. */
+    private boolean wideGrid() {
+        return sizeW > 0 && topH > 0 && !portrait() && fillMode && Look.isNew(prefs);
+    }
+
+    private boolean pillsShown() { return prefs.getBoolean("dev_name", true) || prefs.getBoolean("times_badge", true); }
+
+    /** A card that the user moved himself leaves the grid. */
+    private boolean moved(String card) { return prefs.contains(card + "_x") || prefs.contains(card + "_y"); }
+
+    private boolean inGrid(View v, String card) { return v != null && v.getVisibility() == View.VISIBLE && !moved(card); }
+
+    private WideLayout wideGeom() {
+        int m = Math.round(Math.min(sizeW * 0.0175f, topH * 0.035f));
+        return new WideLayout(sizeW, topH - stripLift(), m, pillsShown() ? dp(24) : 0,
+                inGrid(cdCard, "cd") || inGrid(moonCard, "moon"), inGrid(weatherCard, "w"));
+    }
+
+    private void placeWideCards() {
+        if (weatherCard == null || cdCard == null || moonCard == null) return;
+        WideLayout g = wideGeom();
+        if (inGrid(weatherCard, "w")) fillWeather(g.rightL, g.top, g.sideW, g.cardH);
+        boolean cd = inGrid(cdCard, "cd"), moon = inGrid(moonCard, "moon");
+        int cdH = !cd ? 0 : moon ? Math.round((g.cardH - g.gap) * 0.6f) : g.cardH;
+        if (cd) fillCard(cdCard, g.leftL, g.top, g.sideW, cdH, prefs.getInt("cd_size", 100));
+        if (moon) fillCard(moonCard, g.leftL, g.top + cdH + (cd ? g.gap : 0), g.sideW, g.cardH - cdH - (cd ? g.gap : 0),
+                prefs.getInt("moon_size", 100));
+        placePills(!timesBadgeGreen);
+        if (!g.signature().equals(poSig)) {
+            poSig = g.signature();
+            if (pageOk) applyPageCss();
+        }
+    }
+
+    /** Gives a card exactly this box: its content is scaled to fit, the card itself fills the box. */
+    private void fillCard(View v, float x, float y, int bw, int bh, int pct) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+        v.setMinimumHeight(0);
+        v.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        // the measured size already holds the user's size setting: take it out for the fit, then let it act on the content
+        float s = Math.min(bw / (float) Math.max(1, v.getMeasuredWidth()), bh / (float) Math.max(1, v.getMeasuredHeight()));
+        if (pct < 100) s *= pct / 100f;
+        lp.width = Math.round(bw / s);
+        lp.height = Math.round(bh / s);
+        v.setLayoutParams(lp);
+        putCard(v, x, y, s);
+    }
+
+    /** A card outside the grid: its own size again. */
+    private void freeCard(View v, int width) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        lp.width = width;
+        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        v.setLayoutParams(lp);
+        v.setScaleX(1f);
+        v.setScaleY(1f);
+    }
+
+    private void fillWeather(float x, float y, int bw, int bh) {
+        weatherCard.setGravity(Gravity.CENTER_VERTICAL);
+        fillCard(weatherCard, x, y, bw, bh, prefs.getInt("w_size", 100));
+    }
+
     private boolean portrait() { return sizeW > 0 && sizeH > sizeW * 1.1f; }
 
     private Boolean wasPortrait;                    // layout of the last pass; null = nothing laid out yet
@@ -3233,13 +3313,27 @@ public class MainActivity extends Activity {
     private void placePortraitCards() {
         if (weatherCard == null || cdCard == null || moonCard == null) return;
         PortraitLayout g = portraitGeom();
+        final boolean fill = Look.isNew(prefs);
         int maxW = View.MeasureSpec.makeMeasureSpec(sizeW, View.MeasureSpec.AT_MOST);
         int maxH = View.MeasureSpec.makeMeasureSpec(sizeH, View.MeasureSpec.AT_MOST);
-        if (moonCard.getVisibility() == View.VISIBLE) {
+        if (fill && moonCard.getVisibility() == View.VISIBLE) {
+            fillCard(moonCard, g.moonL, g.trioT, g.moonW, g.trioH, prefs.getInt("moon_size", 100));
+        } else if (moonCard.getVisibility() == View.VISIBLE) {
             moonCard.measure(maxW, maxH);
             int mw = Math.max(1, moonCard.getMeasuredWidth()), mh = Math.max(1, moonCard.getMeasuredHeight());
             float s = Math.min(g.moonW / (float) mw, g.trioH / (float) mh);
             putCard(moonCard, g.moonL + (g.moonW - mw * s) / 2f, g.trioT + (g.trioH - mh * s) / 2f, s);
+        }
+        if (fill) {                                   // the cards share the full width, in line with the prayers
+            boolean cd = cdCard.getVisibility() == View.VISIBLE, wx = weatherCard.getVisibility() == View.VISIBLE;
+            int inner = g.w - 2 * g.margin, half = (inner - g.gap) / 2;
+            if (cd) fillCard(cdCard, g.margin, g.bandT, wx ? half : inner, g.bandH, prefs.getInt("cd_size", 100));
+            if (wx) fillWeather(cd ? g.margin + half + g.gap : g.margin, g.bandT, cd ? half : inner, g.bandH);
+            if (!g.signature().equals(poSig)) {
+                poSig = g.signature();
+                if (pageOk) applyPageCss();
+            }
+            return;
         }
         List<View> cards = new ArrayList<>();
         if (cdCard.getVisibility() == View.VISIBLE) cards.add(cdCard);
@@ -3283,7 +3377,7 @@ public class MainActivity extends Activity {
 
     /** The screen was turned (or is upright at the start): everything that is sized once is sized again. */
     private void afterTurn(boolean up) {
-        if (!up) for (View v : new View[]{weatherCard, cdCard, moonCard}) {
+        if (!up && !wideGrid()) for (View v : new View[]{weatherCard, cdCard, moonCard}) {
             v.setScaleX(1f);
             v.setScaleY(1f);
         }
@@ -3523,9 +3617,37 @@ public class MainActivity extends Activity {
         if (alert) timesBadge.setAlpha(1f);
     }
 
+    /** Wide grid: both on one line over the mosque's name; a red message takes the whole line. */
+    private void placePillsWide(boolean alert) {
+        WideLayout g = wideGeom();
+        timesBadge.setTag(Boolean.TRUE);
+        boolean both = prefs.getBoolean("dev_name", true) && timesBadge.getVisibility() == View.VISIBLE && !alert;
+        FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) timesBadge.getLayoutParams();
+        bl.gravity = Gravity.TOP | (both ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL);
+        bl.leftMargin = 0;
+        bl.rightMargin = both ? g.w - g.midL - g.midW : 0;
+        bl.topMargin = g.top;
+        timesBadge.setSingleLine(!alert);
+        if (alert) timesBadge.setMaxLines(3);
+        timesBadge.setMaxWidth(alert ? g.midW : g.midW / 2);
+        timesBadge.setLayoutParams(bl);
+        FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) devLabel.getLayoutParams();
+        dl.gravity = Gravity.TOP | (both ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL);
+        dl.leftMargin = both ? g.midL : 0;
+        dl.rightMargin = 0;
+        dl.topMargin = g.top;
+        devLabel.setMaxWidth(g.midW / 2);
+        devLabel.setLayoutParams(dl);
+        devLabel.setVisibility(alert || !prefs.getBoolean("dev_name", true) ? View.GONE : View.VISIBLE);
+    }
+
     /** Upright there is no room for two centred lines: name left, "online" right, a red message wraps under them. */
     private void placePills(boolean alert) {
         boolean up = portrait();
+        if (!up && wideGrid()) {
+            placePillsWide(alert);
+            return;
+        }
         if (!up && (wasPortrait == null || !(timesBadge.getTag() instanceof Boolean))) return;    // wide from the start
         timesBadge.setTag(Boolean.TRUE);
         FrameLayout.LayoutParams bl = (FrameLayout.LayoutParams) timesBadge.getLayoutParams();
@@ -5154,6 +5276,8 @@ public class MainActivity extends Activity {
             updateTimesBadge();
             showGroupScreen();
         });
+        l.add("✨  أفضل شكل لهذه الشاشة");
+        a.add(this::showBestLook);
         if (!isTvDevice(this)) {
             l.add("📱  الشكل الطولي / العرضي:  " + ORIENT_NAMES[Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)))]);
             a.add(this::showPortraitSettings);
@@ -5338,7 +5462,7 @@ public class MainActivity extends Activity {
     private void showReset() {
         showInfo("إعادة ضبط اللانشر",
                 "• إعادة الإعدادات: يعيد المظهر والأوقات وكل الخيارات إلى الأصل، ويحتفظ بالمفضلة "
-                        + "والتصنيفات والتطبيقات المخفية والرابط.\n\n"
+                        + "والتصنيفات والتطبيقات المخفية والرابط. الشكل يصبح مثل أول تثبيت: مرتّباً حسب مقاس هذه الشاشة.\n\n"
                         + "• إعادة كاملة: يمسح كل شيء (عدا اتصال ADB).",
                 null, "إعادة الإعدادات", () -> doReset(false), "إعادة كاملة", () -> doReset(true),
                 "إلغاء", null);
@@ -5357,6 +5481,7 @@ public class MainActivity extends Activity {
         }
         SharedPreferences.Editor ed = prefs.edit();
         ed.clear();
+        ed.putInt(Look.KEY, Look.CURRENT);               // the same start as a first install
         for (Map.Entry<String, Object> e : keep.entrySet()) {
             Object v = e.getValue();
             if (v instanceof String) ed.putString(e.getKey(), (String) v);
@@ -5983,7 +6108,7 @@ public class MainActivity extends Activity {
             cdVal.clear();
             cdCard.setPadding(fine("cd_f_pl", csc(10)), fine("cd_f_pt", csc(8)),
                     fine("cd_f_pr", csc(10)), fine("cd_f_pb", csc(8)));
-            cdCard.setGravity(cdAlignGravity());
+            cdCard.setGravity(cdAlignGravity() | Gravity.CENTER_VERTICAL);
             final boolean sep = prefs.getBoolean("cd_sep", false);
             for (String[] r : rows) {
                 if (sep && !cdLab.isEmpty()) {
@@ -6072,7 +6197,8 @@ public class MainActivity extends Activity {
             return;
         }
         positionMoon();
-        if (cdCard == null || sizeW <= 0) return;
+        if (cdCard == null || sizeW <= 0 || (wideGrid() && !moved("cd"))) return;
+        freeCard(cdCard, ViewGroup.LayoutParams.WRAP_CONTENT);
         cdCard.measure(View.MeasureSpec.makeMeasureSpec(sizeW, View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(sizeH, View.MeasureSpec.AT_MOST));
         int cw = cdCard.getMeasuredWidth(), ch = cdCard.getMeasuredHeight();
@@ -6419,7 +6545,7 @@ public class MainActivity extends Activity {
     private void buildMoonCard() {
         moonCard = new LinearLayout(this);
         moonCard.setOrientation(LinearLayout.VERTICAL);
-        moonCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        moonCard.setGravity(Gravity.CENTER);
         moonCard.setVisibility(View.GONE);
         moonView = new MoonView();
         moonCard.addView(moonView);
@@ -6539,7 +6665,9 @@ public class MainActivity extends Activity {
             placePortraitCards();
             return;
         }
-        if (moonCard == null || sizeW <= 0 || moonCard.getVisibility() != View.VISIBLE) return;
+        if (wideGrid()) placeWideCards();
+        if (moonCard == null || sizeW <= 0 || moonCard.getVisibility() != View.VISIBLE || (wideGrid() && !moved("moon"))) return;
+        freeCard(moonCard, ViewGroup.LayoutParams.WRAP_CONTENT);
         moonCard.measure(View.MeasureSpec.makeMeasureSpec(sizeW, View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(sizeH, View.MeasureSpec.AT_MOST));
         int cw = moonCard.getMeasuredWidth(), ch = moonCard.getMeasuredHeight();
@@ -7075,7 +7203,8 @@ public class MainActivity extends Activity {
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("tvvol_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
-                || k.equals("boot_guard") || k.equals("strip_lift") || k.equals("ui_panel")) return true;
+                || k.equals("boot_guard") || k.equals("strip_lift") || k.equals("ui_panel")
+                || k.equals(Look.KEY)) return true;
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
             case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "prayers_day": case "profiles":
@@ -7105,7 +7234,7 @@ public class MainActivity extends Activity {
         Iterator<String> it = src.keys();
         while (it.hasNext()) {
             String k = it.next();
-            if (syncExcluded(k)) continue;
+            if (syncExcluded(k) || ownLook(k)) continue;
             Object v = src.get(k);
             if (v instanceof String) {
                 String sv = ((String) v).replace(libPrefix(), "lib://");
@@ -7114,20 +7243,42 @@ public class MainActivity extends Activity {
             }
             out.put(k, v);
         }
+        if (prefs.contains("look_undo")) {
+            JSONObject shared = new JSONObject(prefs.getString("look_undo", "{}")).optJSONObject("s");
+            it = shared == null ? new JSONObject().keys() : shared.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                if (!syncExcluded(k)) out.put(k, shared.get(k));
+            }
+        }
         return out;
     }
 
     private void syncApply(JSONObject s) throws Exception {
         SharedPreferences.Editor ed = prefs.edit();
+        if (prefs.contains("look_undo")) {              // keep what the others share up to date for the way back
+            JSONObject u = new JSONObject(prefs.getString("look_undo", "{}")), old = u.optJSONObject("s"), now = new JSONObject();
+            Iterator<String> i = old == null ? new JSONObject().keys() : old.keys();
+            while (i.hasNext()) {
+                String k = i.next();
+                if (syncExcluded(k)) now.put(k, old.get(k));
+            }
+            i = s.keys();
+            while (i.hasNext()) {
+                String k = i.next();
+                if (Look.isLookKey(k) && !syncExcluded(k)) now.put(k, s.get(k));
+            }
+            ed.putString("look_undo", u.put("s", now).toString());
+        }
         for (String k : new ArrayList<>(prefs.getAll().keySet()))
-            if (!syncExcluded(k) && !s.has(k) && !skipKey(k) && !profileExcluded(k)) ed.remove(k);
+            if (!ownLook(k) && !syncExcluded(k) && !s.has(k) && !skipKey(k) && !profileExcluded(k)) ed.remove(k);
         ed.apply();
         JSONObject in = new JSONObject();
         Iterator<String> it = s.keys();
         java.util.regex.Pattern lib = java.util.regex.Pattern.compile("lib://([A-Za-z0-9._-]+)");
         while (it.hasNext()) {
             String k = it.next();
-            if (syncExcluded(k)) continue;
+            if (syncExcluded(k) || ownLook(k)) continue;
             Object v = s.get(k);
             if (v instanceof String) {
                 String sv = (String) v;
@@ -10764,6 +10915,7 @@ public class MainActivity extends Activity {
 
     private String weatherPosName() {
         int x = prefs.getInt("w_x", 100), y = prefs.getInt("w_y", 0);
+        if (Look.isNew(prefs) && !moved("w")) return "تلقائي (أفضل مكان)";
         if (x == 100 && y == 0) return "أعلى اليمين";
         if (x == 0 && y == 0) return "أعلى اليسار";
         if (x == 100 && y == 100) return "أسفل اليمين";
@@ -10869,11 +11021,15 @@ public class MainActivity extends Activity {
         l.add("📌  موضع البطاقة:  " + weatherPosName());
         a.add(() -> choice("موضع البطاقة",
                 new String[]{"أعلى اليمين", "أعلى اليسار", "أسفل اليمين", "أسفل اليسار",
-                        "حرّكها بالريموت (أي مكان)"}, -1, i -> {
+                        "حرّكها بالريموت (أي مكان)", "تلقائي (أفضل مكان)"}, -1, i -> {
                     int[][] pos = {{100, 0}, {0, 0}, {100, 100}, {0, 100}};
                     if (i < 4) {
                         prefs.edit().putInt("w_x", pos[i][0]).putInt("w_y", pos[i][1]).apply();
                         positionWeather();
+                        showWeatherSettings();
+                    } else if (i == 5) {
+                        prefs.edit().remove("w_x").remove("w_y").apply();
+                        layoutWeather();
                         showWeatherSettings();
                     } else {
                         startWeatherMove();
@@ -11385,7 +11541,14 @@ public class MainActivity extends Activity {
             PortraitLayout g = portraitGeom();
             poSig = g.signature();
             css.append(g.css());
-        } else if (!isTvDevice(this)) css.append(PortraitLayout.SLIDES);
+        } else {
+            if (!isTvDevice(this)) css.append(PortraitLayout.SLIDES);
+            if (wideGrid()) {
+                WideLayout g = wideGeom();
+                poSig = g.signature();
+                css.append(g.css());
+            }
+        }
         if (pf > 0) css.append(".currentTime>div:not(#mh-ck){display:none!important}");
         final boolean natOn = nativeVideoWanted();
         final boolean vidOn = bgVideo() && bgVSrc() != 0 && !prefs.getString("bg_vurl", "").isEmpty() && !natOn;
@@ -12223,7 +12386,7 @@ public class MainActivity extends Activity {
 
     private static boolean skipKey(String k) {
         return k.equals("next_wake") || k.equals("last_code") || k.equals("upd_notified")
-                || k.equals("notice") || k.equals("upd_checked");
+                || k.equals("notice") || k.equals("upd_checked") || k.equals("look_undo");
     }
 
     private JSONObject settingsJson(boolean profile) throws Exception {
@@ -12299,6 +12462,62 @@ public class MainActivity extends Activity {
         ed.apply();
     }
 
+    /** A backup brings back the look it was made with; one from before the new look has no key for it. */
+    private void restoreJson(JSONObject o) throws Exception {
+        applyJson(o, false);
+        if (!o.has(Look.KEY) && o.length() > 40) prefs.edit().remove(Look.KEY).apply();
+    }
+
+    // ---- "best look for this screen": the look of a first install, everything else stays
+
+    private void showBestLook() {
+        final boolean undo = prefs.contains("look_undo");
+        showInfo("✨ أفضل شكل لهذه الشاشة",
+                "يرتّب الشاشة كما يراها من يثبّت التطبيق لأول مرة على هذا النوع من الأجهزة: الأوقات والبطاقات والشريط "
+                        + "بمقاسات تناسب الشاشة ولا تتداخل.\n\nيغيّر الشكل فقط (البطاقات، الخط، الشريط، أماكن العناصر) على هذا الجهاز وحده. "
+                        + "المسجد والأذان والقرآن والمفضلة وبقية الإعدادات تبقى كما هي، ويمكنك الرجوع لشكلك السابق من هنا.",
+                null, "تطبيق", this::applyBestLook, undo ? "رجوع لشكلي السابق" : null, undo ? this::undoBestLook : null,
+                "إلغاء", this::showGroupScreen);
+    }
+
+    private void applyBestLook() {
+        try {
+            JSONObject old = new JSONObject();
+            SharedPreferences.Editor ed = prefs.edit();
+            for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+                if (!Look.isLookKey(e.getKey())) continue;
+                old.put(e.getKey(), e.getValue());
+                ed.remove(e.getKey());
+            }
+            if (!prefs.contains("look_undo")) ed.putString("look_undo", new JSONObject().put("v", prefs.getInt(Look.KEY, 0))
+                    .put("s", old).toString());
+            ed.putInt(Look.KEY, Look.CURRENT).apply();
+            AppLog.info("SETTINGS", "best look applied, " + old.length() + " own values kept for undo");
+            recreate();
+        } catch (Exception e) {
+            AppLog.error("SETTINGS", "best look failed", e);
+        }
+    }
+
+    private void undoBestLook() {
+        try {
+            JSONObject u = new JSONObject(prefs.getString("look_undo", "{}"));
+            SharedPreferences.Editor ed = prefs.edit();
+            for (String k : new ArrayList<>(prefs.getAll().keySet())) if (Look.isLookKey(k)) ed.remove(k);
+            ed.remove("look_undo");
+            if (u.optInt("v", 0) > 0) ed.putInt(Look.KEY, u.optInt("v", 0));
+            else ed.remove(Look.KEY);
+            ed.apply();
+            applyJson(u.getJSONObject("s"), false);
+            recreate();
+        } catch (Exception e) {
+            AppLog.error("SETTINGS", "undo of the best look failed", e);
+        }
+    }
+
+    /** This device has its own look: the shared look of the other devices is only carried along, never used or changed. */
+    private boolean ownLook(String k) { return prefs.contains("look_undo") && Look.isLookKey(k); }
+
     // ---- profiles ("Ramadan", "Friday"…): built-in presets + the user's saved snapshots
 
     private static final String[] PROFILE_NAMES = {"🌙 رمضان — خلفيات إسلامية وتغيير كل نصف ساعة",
@@ -12354,7 +12573,7 @@ public class MainActivity extends Activity {
         l.add("📝  استعادة من نص ملصوق");
         a.add(() -> promptText("الصق نص النسخة الاحتياطية", "{ … }", "", v -> {
             try {
-                applyJson(new JSONObject(v.trim()), false);
+                restoreJson(new JSONObject(v.trim()));
                 toast("تمت الاستعادة");
                 recreate();
             } catch (Exception e) {
@@ -12444,7 +12663,7 @@ public class MainActivity extends Activity {
             FileInputStream in = new FileInputStream(f);
             String s = readAll(in);
             in.close();
-            applyJson(new JSONObject(s), false);
+            restoreJson(new JSONObject(s));
             toast("تمت الاستعادة");
             recreate();
         } catch (Exception e) {
