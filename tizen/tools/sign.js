@@ -48,15 +48,10 @@ var dist1 = load('distributor', need('TIZEN_DISTRIBUTOR_P12'), need('TIZEN_DISTR
 var version = /<widget[^>]*\sversion="([\d.]+)"/.exec(fs.readFileSync(path.join(dir, 'config.xml'), 'utf8'))[1];
 var outDir = path.join(dir, '..', 'dist');
 var stage = path.join(outDir, 'tizen-signed');
-fs.rmSync(stage, { recursive: true, force: true });
-fs.mkdirSync(stage, { recursive: true });
-// everything the app needs; project files, docs, tools and old signatures stay out
-var skip = ['.project', '.tproject', '.buildResult', '.sign', 'tools', 'node_modules', 'package.json', 'package-lock.json',
-  'README-AR.md', 'CHANGELOG.md', 'author-signature.xml', 'signature1.xml'];
-fs.readdirSync(dir).forEach(function (f) {
-  if (skip.indexOf(f) >= 0) return;
-  fs.cpSync(path.join(dir, f), path.join(stage, f), { recursive: true });
-});
+// scripts joined and started through the update loader; docs, tools and project files stay out
+var ota = require('./stage').stage(dir, stage);
+// what TVs download to update themselves (js/ota.js), published next to the .wgt
+fs.writeFileSync(path.join(outDir, 'tizen-ota-s' + ota.shell + '.json'), JSON.stringify(ota));
 
 var signer = new PackageSigner();
 signer.profileInfo.author = author;
