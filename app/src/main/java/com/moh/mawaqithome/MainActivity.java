@@ -6066,6 +6066,7 @@ public class MainActivity extends Activity {
     }
 
     private int cdRowW() {
+        if (cdAlone) return csc(130f * Math.max(1f, Math.min(200, prefs.getInt("font_pct", 100)) / 100f * cdPct("cd_lab_pct")));
         return csc(230f * Math.max(40, Math.min(300, prefs.getInt("cd_w", 100))) / 100f);
     }
 
@@ -6234,11 +6235,19 @@ public class MainActivity extends Activity {
         }
     };
 
+    /** The card holds only the countdown to Iftar or Imsak: large "05:48", to be read from across the room. */
+    private boolean cdAlone;
+
+    private static String hoursLeft(long at) {
+        return hm((int) Math.max(0L, (at - System.currentTimeMillis() + 59_999L) / 60_000L));
+    }
+
     private void cdUpdate() {
         if (cdCard == null) return;
         ramUpdate(false);
         List<String[]> rows = prefs.getBoolean("cd_show", false) ? cdRows() : new ArrayList<String[]>();
-        if (rows.isEmpty() && ramCard() && ram.at > 0) rows.add(ramRow());
+        cdAlone = rows.isEmpty() && ramCard() && ram.at > 0;
+        if (cdAlone) rows.add(new String[]{"alone", ramRow()[1], hoursLeft(ram.at), "0"});
         if (rows.isEmpty()) {
             boolean was = cdCard.getVisibility() == View.VISIBLE;
             cdCard.setVisibility(View.GONE);
@@ -6322,7 +6331,7 @@ public class MainActivity extends Activity {
     private void cdScaleFonts(TextView lab, TextView val) {
         float k = Math.max(60, Math.min(200, prefs.getInt("font_pct", 100))) / 100f;
         lab.setTextSize(TypedValue.COMPLEX_UNIT_PX, csc(11) * k * cdPct("cd_lab_pct"));
-        val.setTextSize(TypedValue.COMPLEX_UNIT_PX, csc(15) * k * cdPct("cd_val_pct"));
+        val.setTextSize(TypedValue.COMPLEX_UNIT_PX, csc(cdAlone ? 32 : 15) * k * cdPct("cd_val_pct"));
     }
 
     private void applyCdStyle() {
