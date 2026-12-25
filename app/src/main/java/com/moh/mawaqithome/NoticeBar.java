@@ -1,6 +1,6 @@
 package com.moh.mawaqithome;
 
-import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -20,13 +20,18 @@ import android.widget.TextView;
  * overlay window, so it also shows above another app (YouTube…); otherwise inside the launcher.
  */
 final class NoticeBar {
-    private final Activity act;
+    private final Context act;
     private final FrameLayout root;
     private final TextView tv;
     private boolean inWm, wmFailed, shown;
     private CharSequence cur = "";
 
-    NoticeBar(Activity act, FrameLayout root, Typeface tf) {
+    /** For notifications while the launcher may not even run: only the overlay window, no launcher to fall back to. */
+    NoticeBar(Context app) {
+        this(app, null, Typeface.DEFAULT_BOLD);
+    }
+
+    NoticeBar(Context act, FrameLayout root, Typeface tf) {
         this.act = act;
         this.root = root;
         tv = new TextView(act);
@@ -40,7 +45,7 @@ final class NoticeBar {
         tv.setClickable(false);
         tv.setMaxLines(2);
         style();
-        root.addView(tv, frameLp());
+        if (root != null) root.addView(tv, frameLp());
     }
 
     private float unit() {
@@ -89,7 +94,7 @@ final class NoticeBar {
         boolean want = WakeUtil.canOverlay(act) && !wmFailed;
         if (want == inWm) return;
         try {
-            WindowManager wm = (WindowManager) act.getSystemService(Activity.WINDOW_SERVICE);
+            WindowManager wm = (WindowManager) act.getSystemService(Context.WINDOW_SERVICE);
             if (want) {
                 if (tv.getParent() instanceof ViewGroup) ((ViewGroup) tv.getParent()).removeView(tv);
                 wm.addView(tv, wmLp());
@@ -97,13 +102,13 @@ final class NoticeBar {
             } else {
                 wm.removeView(tv);
                 inWm = false;
-                root.addView(tv, frameLp());
+                if (root != null) root.addView(tv, frameLp());
             }
         } catch (Exception e) {
             AppLog.error("NOTICE", "overlay attach failed", e);
             wmFailed = true;
             inWm = false;
-            if (tv.getParent() == null) root.addView(tv, frameLp());
+            if (root != null && tv.getParent() == null) root.addView(tv, frameLp());
         }
     }
 
@@ -114,6 +119,7 @@ final class NoticeBar {
         if (!shown) {
             style();                                 // the phone may have been turned since the last notice
             attach();
+            if (!inWm && root == null) return;          // the permission was taken away meanwhile
             if (!inWm) tv.setLayoutParams(frameLp());
             shown = true;
             cur = text;
@@ -139,10 +145,17 @@ final class NoticeBar {
         }).start();
     }
 
+    /** Without the fade, so that the next text can be shown right away. */
+    void hideNow() {
+        shown = false;
+        tv.animate().cancel();
+        tv.setVisibility(View.GONE);
+    }
+
     void destroy() {
         if (!inWm) return;
         try {
-            ((WindowManager) act.getSystemService(Activity.WINDOW_SERVICE)).removeView(tv);
+            ((WindowManager) act.getSystemService(Context.WINDOW_SERVICE)).removeView(tv);
         } catch (Exception ignored) {
         }
         inWm = false;

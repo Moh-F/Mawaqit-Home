@@ -54,7 +54,7 @@ server.listen(0, async function () {
         });
     };
     var shown = function (re) { return p.waitForFunction(function (x) { return new RegExp(x).test(document.getElementById('plTr').textContent); }, re, {timeout: 8000}); };
-    var shot = async function (n) { if (OUT) await p.screenshot({path: path.join(OUT, n + '.png')}); };
+    var shot = async function (n) { if (OUT) await p.waitForTimeout(1200); if (OUT) await p.screenshot({path: path.join(OUT, n + '.png')}); };
     var play = function (a, b, s) { return p.evaluate(function (o) { Player.quran(o, true); }, {s: s, a: a, b: b, r: ''}); };
 
     await play(2, 3, 112);

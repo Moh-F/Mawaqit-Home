@@ -38,6 +38,7 @@
         azk_after_mask: 31,
         azk_after_qul3: true,       // Ikhlas, Falaq, Nas 3 times after every prayer (off: 3 after Fajr / Maghrib, once otherwise)
         pre_on: true, pre_min: 10, pre_secs: true, pre_mask: 31,
+        ntf_before: true, ntf_at: true,     // the TV's own banner over another app: pre_min before a prayer / at its time
         pre_shape: 'circle',        // circle (like the Android badge) | pill
         pre_size: 100,
         w_on: true, w_age: true, w_city: '', w_lat: null, w_lon: null,
@@ -209,6 +210,14 @@
         },
         exit: function () {
             try { if (hasTizen) tizen.application.getCurrentApplication().exit(); else root.close(); } catch (e) { Log.err('TV', e); }
+        },
+        /** Newer Samsung TVs let an app show the TV's own banner over whatever runs; older ones have no such function. */
+        canBanner: function () { return !!(root.webapis && typeof webapis.postPlainNotification === 'function'); },
+        /** Shows that banner. Returns '' or why it was refused. */
+        banner: function (title, text) {
+            if (!TV.canBanner()) return 'unsupported';
+            try { webapis.postPlainNotification(title, text); Log.info('NOTIFY', title); return ''; }
+            catch (e) { Log.info('NOTIFY', 'refused: ' + (e.name || '') + ' ' + (e.message || e)); return String(e.name || e.message || e); }
         },
         /** What started us: an alarm passes {mh: "adhan"|"item", ...} through the app control data. */
         launchData: function () {

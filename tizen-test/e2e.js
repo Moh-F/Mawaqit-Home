@@ -652,6 +652,21 @@ server.listen(0, async function () {
     await page.waitForTimeout(1500);
     check(await page.evaluate(function () { return document.getElementById('notice').classList.contains('hidden'); }), 'return notice goes away');
 
+    // the TV's own banner: only while hidden, once per event, and never when the TV has no such function
+    var nb = await page.evaluate(function () {
+        var r = {none: TV.canBanner(), test: TV.banner('a', 'b')}, got = [], hidden = true;
+        window.webapis = window.webapis || {};
+        webapis.postPlainNotification = function (a, b) { got.push(a + '|' + b); };
+        Object.defineProperty(document, 'hidden', {configurable: true, get: function () { return hidden; }});
+        Store.set('pre_mask', 31); Store.set('pre_min', 120); Store.set('adhan_on', false);
+        return new Promise(function (ok) { setTimeout(function () {
+            r.got = got.slice();
+            delete document.hidden; delete webapis.postPlainNotification; Store.set('pre_min', 10); ok(r);
+        }, 7500); });
+    });
+    check(nb.none === false && nb.test === 'unsupported' && nb.got.some(function (x) { return /^صلاة .+ بعد .+\|الأذان الساعة \d\d:\d\d$/.test(x); })
+        && nb.got.every(function (x) { return /^(صلاة .+ بعد .+\|الأذان الساعة |حان وقت صلاة .+\|)\d\d:\d\d$/.test(x); })
+        && nb.got.filter(function (x, i) { return nb.got.indexOf(x) !== i; }).length === 0, 'TV banner over another app (' + JSON.stringify(nb) + ')');
     // "a chosen app" after an event: picked from the TV's list, opened at the end; no list = said plainly, nothing saved
     var pick = async function (list, down) {
         await page.evaluate(function (l) {
