@@ -586,7 +586,7 @@ I18N.add('en', {
     '{0} {1} {2} هـ': '{0} {1} {2} AH',
     '{0}  {1} {2} {3}': '{0}, {1} {2} {3}',
     'أونلاين': 'Online',
-    'اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← الشاشة والبطاقات ← رابط صفحة المسجد': 'Choose your mosque: Settings > Screen and cards > Link to the mosque page',
+    'اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← المسجد والأوقات ← رابط صفحة المسجد': 'Choose your mosque: Settings > Mosque and times > Link to the mosque page',
     '⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم': '⚠ The mosque page could not be read — the adhan uses the mosque\'s saved times for today',
     '⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ': '⚠ No correct prayer times from the mosque page — no adhan until it can be read',
     'اليوم': 'Today',
