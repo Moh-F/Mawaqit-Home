@@ -143,6 +143,7 @@ public final class WakeScheduler {
         scheduleAdhan(ctx);
         QuranSched.schedule(ctx);
         HaHook.schedule(ctx);
+        PrayerNotify.schedule(ctx);
         SharedPreferences p = prefs(ctx);
         long now = System.currentTimeMillis();
         long best = Long.MAX_VALUE;

@@ -677,6 +677,7 @@ I18N.add('de', {
     'فقط إذا كان التطبيق لا يفتح وحده للأذان': 'Nur, wenn sich die App zum Adhan nicht selbst öffnet',
     'تجربة إشعار التلفاز': 'TV-Benachrichtigung testen',
     'يبيّن هل يسمح هذا التلفاز بإشعارات فوق التطبيقات': 'Zeigt, ob dieser Fernseher Benachrichtigungen über Apps erlaubt',
+    'دقيقة واحدة': '1 Minute',
     'دقيقتين': '2 Minuten',
     '{0} دقائق': '{0} Minuten',
     '{0} دقيقة': '{0} Minuten',
