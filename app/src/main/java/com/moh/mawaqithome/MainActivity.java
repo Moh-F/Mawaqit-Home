@@ -5698,6 +5698,7 @@ public class MainActivity extends Activity {
         box.addView(addressView(addr));                         // the address first: always visible
         box.addView(qrView(addr), new LinearLayout.LayoutParams(dp(170), dp(170)));
         TextView t = text(12, false);
+        t.setSingleLine(false);
         t.setText(msg);
         t.setGravity(Gravity.CENTER);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
