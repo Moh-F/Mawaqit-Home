@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.20.1';
+    var VERSION = '1.21.1';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -535,13 +535,13 @@
         if (nv) t.unshift({ic: 'update', name: T('تحديث التطبيق إلى {0}', nv), act: function () { hideStrip(); Ota.now(UI.bubble); }});
         st.favStart = t.length;        // favourite apps come after the fixed tiles
         (Store.get('fav_apps') || []).forEach(function (a) {
-            t.push({img: a.icon, name: a.name, app: a.id, act: function () { TV.launch(a.id); }});
+            t.push({img: a.icon, name: a.name, app: a.id, act: function () { openApp(a); }});
         });
         st.tiles = t;
         var h = '';
         t.forEach(function (x, i) {
             h += '<div class="tile' + (i === st.tileSel ? ' focus' : '') + (i === st.moving ? ' moving' : '') + '">'
-                + (x.img ? '<img src="' + UI.esc(x.img) + '" onerror="this.style.display=\'none\'">' : '<div class="ic">' + Menu.icon(x.ic) + '</div>')
+                + (x.img ? '<img src="' + UI.esc(x.img) + '" onerror="this.style.display=\'none\'">' : '<div class="ic">' + (x.ic ? Menu.icon(x.ic) : UI.esc(x.name.charAt(0))) + '</div>')
                 + '<div>' + UI.esc(x.name) + '</div></div>';
         });
         $('tiles').innerHTML = h;
@@ -613,12 +613,14 @@
         return false;
     }
 
+    function openApp(a) { TV.launch(a, function () { UI.bubble(T('تعذّر فتح «{0}»', a.name), 6000); }); }
+
     function appMenu(i) {
         var favs = Store.get('fav_apps');
         var a = favs[i];
         if (!a) return;
         Menu.open(a.name, [
-            {label: T('فتح'), act: function () { Menu.close(); TV.launch(a.id); }},
+            {label: T('فتح'), act: function () { Menu.close(); openApp(a); }},
             {label: T('تحريك'), act: function () { Menu.close(); st.moving = st.favStart + i; st.tileSel = st.moving; showStrip(); }},
             {label: T('إزالة من المفضلة'), act: function () {
                 Store.set('fav_apps', favs.filter(function (x) { return x.id !== a.id; }));
@@ -726,11 +728,7 @@
         TV.apps(function (list) {
             if (!Menu.isOpen() || Menu.token() !== mine) return;
             list = list.filter(function (a) { return a.id && a.name; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-            if (!list.length) {
-                Menu.open(label, [{label: TV.tizen ? T('لم يسمح التلفاز بقراءة قائمة تطبيقاته، فلا يمكن اختيار تطبيق معيّن على هذا التلفاز.')
-                    : T('قائمة التطبيقات متاحة على التلفاز فقط.'), info: true}, {label: T('رجوع'), act: up}], up);
-                return;
-            }
+            if (!list.length) { pickKnownApp(label, ev, back, up); return; }
             var cur = Store.get('after_' + ev + '_app') || {};
             Menu.choice(label, list.map(function (a) { return a.name; }), list.map(function (a) { return a.id; }).indexOf(cur.id), function (i) {
                 Store.set('after_' + ev + '_app', {id: list[i].id, name: list[i].name});
@@ -738,6 +736,26 @@
                 back();
             }, up);
         });
+    }
+
+    /** The TV keeps its list to itself: well-known apps instead, and a try, because nobody can tell whether one is installed. */
+    function pickKnownApp(label, ev, back, up) {
+        var cur = Store.get('after_' + ev + '_app') || {};
+        var items = [{label: T('هذا التلفاز لا يعرض قائمة تطبيقاته للتطبيقات الأخرى، فهذه أشهر التطبيقات. اختر واحداً ثم جرّب فتحه.'), info: true}];
+        TV.knownApps().forEach(function (a) {
+            items.push({label: a.name, value: function () { return a.id === cur.id ? '✓' : a.has ? T('مثبّت') : ''; }, act: function () {
+                Store.set('after_' + ev + '_app', {id: a.id, ids: a.ids, dial: a.dial, name: a.name});
+                Store.set('after_' + ev, C.AFTER.APP);
+                Menu.open(label, [
+                    {label: T('تم اختيار «{0}». إذا لم يفتح في التجربة فهو غير مثبّت أو لا يسمح التلفاز بفتحه.', a.name), info: true},
+                    {label: T('جرّب فتحه الآن'), act: function () { openApp(a); }},
+                    {label: T('اختيار تطبيق آخر'), act: function () { pickKnownApp(label, ev, back, up); }},
+                    {label: T('تم'), act: back}
+                ], back);
+            }});
+        });
+        items.push({label: T('رجوع'), act: up});
+        Menu.open(label, items, up);
     }
 
     /** The language of the interface: 'auto' follows the TV. Everything on the screen is drawn again. */
@@ -1457,16 +1475,18 @@
         Menu.open(T('التطبيقات'), [{label: T('جاري قراءة التطبيقات المثبّتة…'), info: true}, {label: T('رجوع'), act: Menu.close}], Menu.close);
         TV.apps(function (list) {
             if (!Menu.isOpen()) return;
+            var known = !list.length;
+            if (known) list = TV.knownApps();
             var favs = Store.get('fav_apps') || [];
             var isFav = function (id) { return favs.some(function (f) { return f.id === id; }); };
-            var items = list.sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (a) {
+            var items = (known ? list : list.sort(function (a, b) { return a.name.localeCompare(b.name); })).map(function (a) {
                 return {label: a.name, value: function () { return isFav(a.id) ? '★' : '☆'; }, act: function () {
                     favs = Store.get('fav_apps') || [];
                     if (isFav(a.id)) favs = favs.filter(function (f) { return f.id !== a.id; }); else favs = favs.concat([a]);
                     Store.set('fav_apps', favs);
                 }};
             });
-            if (!items.length) items.push({label: TV.tizen ? T('لم يسمح التلفزيون بقراءة قائمة التطبيقات.') : T('قائمة التطبيقات متاحة على التلفزيون فقط.'), info: true});
+            if (known) items.unshift({label: T('هذا التلفاز لا يعرض قائمة تطبيقاته للتطبيقات الأخرى، فهذه أشهر التطبيقات. اختر المثبّت منها.'), info: true});
             items.push({label: T('تم'), act: function () { Menu.close(); showStrip(); }});
             Menu.open(T('التطبيقات المفضلة (★ تظهر في الشريط السفلي)'), items, Menu.close);
         });
@@ -1855,7 +1875,7 @@
                 if (Player.busy()) return;
                 if (to === C.AFTER.LAST) { TV.hide(); return; }
                 if (document.hidden || Menu.isOpen()) return;        // the viewer went elsewhere: do not pull them away
-                TV.launch(app.id, function () { UI.bubble(T('تعذّر فتح «{0}»', app.name), 6000); });
+                openApp(app);
             }, shown ? 2200 : 800);
         }
     };

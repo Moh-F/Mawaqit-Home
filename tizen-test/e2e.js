@@ -670,7 +670,28 @@ server.listen(0, async function () {
     };
     await pick([], 0);
     var none = await page.evaluate(function () { return {txt: document.getElementById('menuList').textContent, m: Store.get('after_azkar'), a: Store.get('after_azkar_app')}; });
-    check(/قائمة التطبيقات متاحة على التلفاز فقط|لم يسمح التلفاز/.test(none.txt) && none.m === -1 && none.a === null, 'no app list: said plainly, nothing saved');
+    check(/لا يعرض قائمة تطبيقاته/.test(none.txt) && /YouTube/.test(none.txt) && none.m === -1 && none.a === null, 'no app list: the well-known apps instead, nothing saved yet');
+    await goRow('YouTube');
+    await shot('16-known-apps');
+    await key(13);
+    var kn = await page.evaluate(function () { return {m: Store.get('after_azkar'), a: Store.get('after_azkar_app')}; });
+    check(kn.m === 3 && kn.a && kn.a.name === 'YouTube' && kn.a.ids.length === 3, 'a well-known app is saved with all its ids');
+    // the first ids are refused, the last one opens; then none opens and the viewer is told
+    var tried = await page.evaluate(function () {
+        var had = window.tizen, ids = [], good = '111299001912';
+        window.tizen = {application: {launch: function (id, ok, fail) { ids.push(id); setTimeout(function () { if (id === good) ok(); else fail({name: 'NotFoundError'}); }, 5); }}};
+        var failed = 0, app = Store.get('after_azkar_app');
+        TV.launch(app, function () { failed++; });
+        return new Promise(function (done) { setTimeout(function () {
+            var first = {ids: ids.slice(), failed: failed};
+            good = '';
+            TV.launch('x.Y', function () { failed++; });
+            setTimeout(function () { window.tizen = had; done({first: first, failed: failed}); }, 300);
+        }, 300); });
+    });
+    check(tried.first.ids.join() === kn.a.ids.join() && !tried.first.failed && tried.failed === 1, 'every id is tried until one opens (' + JSON.stringify(tried) + ')');
+    await goRow('جرّب فتحه الآن');
+    await shot('17-known-app-try');
     await pick([{id: 'b.B', name: 'Beta'}, {id: 'a.A', name: 'Alpha'}], 1);
     await key(13);
     var got = await page.evaluate(function () { return {m: Store.get('after_azkar'), a: Store.get('after_azkar_app'), txt: document.getElementById('menuList').textContent}; });
@@ -679,7 +700,7 @@ server.listen(0, async function () {
         return page.evaluate(function (x) {
             Menu.close();
             var opened = [], l = TV.launch, h = TV.hide, hid = 0;
-            TV.launch = function (id) { opened.push(id); }; TV.hide = function () { hid++; };
+            TV.launch = function (a) { opened.push(a.id || a); }; TV.hide = function () { hid++; };
             Player.stop(false);
             Player.mode = 'azkar'; Player.ret = false; Player.ev = x[0]; Player.evTest = x[1]; Player.stop(true);
             var txt = document.getElementById('notice').textContent;
