@@ -1,3 +1,1 @@
-- New look on first install and after a reset, fitted to every screen size. Existing installations keep their look.
-- No prayer times and no adhan before you have chosen your mosque.
-- Smaller seconds in the clock of the new look.
+- ADB bridge for the Fire Stick: the connection goes through Mawaqit Home on a Google TV or phone, to install updates, put the stick to sleep and switch on the Home button. Under "TV and device → ADB bridge".

@@ -108,6 +108,19 @@ server.listen(0, async function () {
     check(s.url === B && await tv.evaluate(function () { return !Menu.isOpen() && document.getElementById('qr').classList.contains('hidden'); }), 'the TV has the mosque from the phone and the question is gone');
     check(/✓/.test(await ph.textContent('#st')), 'phone page: says it was sent');
 
+    // the question in the other languages: every line translated, and all of it inside the menu
+    for (var l of [['de', /Moschee wählen/], ['en', /Choose your mosque/]]) {
+        tv = await open({lang: l[0]});
+        await tv.waitForFunction(function () { return Sync.pairUrl(); }, null, {timeout: 20000});
+        await tv.waitForTimeout(800);
+        s = await tv.evaluate(function () {
+            var m = document.getElementById('menu');
+            return {text: m.textContent, wide: [].some.call(m.querySelectorAll('*'), function (e) { return e.children.length === 0 && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline'; })};
+        });
+        check(l[1].test(s.text) && !/[\u0620-\u064A]/.test(s.text) && !s.wide, 'first start in ' + l[0] + ': the question is translated and nothing is cut');
+        if (process.argv[2]) await tv.screenshot({path: process.argv[2].replace('.png', '-ask-' + l[0] + '.png')});
+    }
+
     // no answer, "later", then typed with the remote from the settings
     tv = await open({});
     await tv.waitForFunction(function () { return Sync.pairUrl(); }, null, {timeout: 20000});

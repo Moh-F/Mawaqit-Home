@@ -815,7 +815,7 @@ public class MainActivity extends Activity {
         }
         if (root.findFocus() == null) focusFirst();
         hideSystemUi();
-        if (prefs.getBoolean("boot_guard", true) && !AdbShell.blocked(this)
+        if (prefs.getBoolean("boot_guard", true) && !AdbShell.selfBlocked(this)
                 && System.currentTimeMillis() - prefs.getLong("home_try_at", 0L) > 6L * 3600_000L && !isDefaultHome())
             handler.postDelayed(() -> forceLauncher(false), 6000L);
         long hc = prefs.getLong("home_conflict_at", 0L);
@@ -5394,8 +5394,10 @@ public class MainActivity extends Activity {
         a.add(this::showAlexaSettings);
         l.add("🏡  Home Assistant:  " + onOff(HaHook.on(prefs)));
         a.add(this::showHaSettings);
-        l.add("🔌  اتصال ADB الذاتي:  " + (AdbShell.blocked(this) ? "محظور" : "متاح"));
+        l.add("🔌  اتصال ADB الذاتي:  " + (AdbShell.selfBlocked(this) ? "محظور" : "متاح"));
         a.add(this::showAdbDialog);
+        l.add("🌉  جسر ADB (للفاير ستيك):  " + bridgeState());
+        a.add(this::showBridge);
         l.add("🔒  مدير الجهاز (لإطفاء الشاشة):  " + (adminActive() ? "مفعّل" : "غير مفعّل"));
         a.add(this::showAdminDialog);
         l.add("⚙  فتح إعدادات الجهاز (أندرويد / Fire TV)");
@@ -5529,7 +5531,7 @@ public class MainActivity extends Activity {
                 "last_code", "adb_state", "adb_ts"));
         Map<String, Object> keep = new HashMap<>();
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
-            if (always.contains(e.getKey()) || (!full && soft.contains(e.getKey()))) {
+            if (always.contains(e.getKey()) || e.getKey().startsWith("br_") || (!full && soft.contains(e.getKey()))) {
                 keep.put(e.getKey(), e.getValue());
             }
         }
@@ -7263,7 +7265,7 @@ public class MainActivity extends Activity {
     private boolean syncExcluded(String k) {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
-                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("tvvol_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
+                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.equals("strip_lift") || k.equals("ui_panel")
                 || k.equals(Look.KEY)) return true;
@@ -11452,6 +11454,106 @@ public class MainActivity extends Activity {
         menu("التحديثات", l, a, this::backToGroup);
     }
 
+    // ---- ADB bridge: a Fire Stick reaches its own ADB through this app on another device
+
+    private String bridgeState() {
+        if (AdbBridge.on(this)) return AdbBridge.ready(this) ? "يعمل ✓" : "لا يعمل الآن ✗";
+        return AdbBridge.sharing(this) ? "هذا الجهاز يساعد" : "إيقاف";
+    }
+
+    private void showBridge() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        if (Platform.get(this) == Platform.FIRE_TV || AdbShell.selfBlocked(this)) {
+            l.add("🔗  ربط بجهاز مساعد (رمز من 8 أرقام)");
+            a.add(this::pairBridge);
+            if (prefs.getString("br_code", "").length() == 8) {
+                l.add("🌉  استخدام الجسر:  " + onOff(AdbBridge.on(this)));
+                a.add(() -> {
+                    prefs.edit().putBoolean("br_use", !prefs.getBoolean("br_use", false)).apply();
+                    showBridge();
+                });
+                String err = prefs.getString("br_err", "");
+                l.add("🔍  فحص الآن:  " + (AdbBridge.ready(this) ? "آخر اتصال نجح ✓" : err.isEmpty() ? "لم يُجرَّب بعد" : err));
+                a.add(() -> testBridge(false));
+            }
+        } else {
+            l.add("🤝  مساعدة الفاير ستيك من هذا الجهاز:  " + onOff(AdbBridge.sharing(this)));
+            a.add(() -> {
+                boolean on = !AdbBridge.sharing(this);
+                SharedPreferences.Editor ed = prefs.edit().putBoolean("br_share", on);
+                if (on) ed.putBoolean("bg_keep", true);               // the helper has to answer with the screen off too
+                ed.apply();
+                if (on) KeepAlive.sync(this);
+                AdbBridge.sync(this);
+                if (on && !AdbBridge.relayRunning()) toast("تعذّر تشغيل الجسر — أعد تشغيل التطبيق");
+                showBridge();
+            });
+            if (AdbBridge.sharing(this)) {
+                String c = AdbBridge.shareCode(this);
+                l.add("🔢  رمز الربط:  \u2066" + c.substring(0, 4) + " " + c.substring(4) + "\u2069");
+                a.add(() -> bridgeHelp());
+                l.add("♻  رمز جديد (يلغي الربط القديم)");
+                a.add(() -> {
+                    AdbBridge.newShareCode(this);
+                    AdbBridge.sync(this);
+                    showBridge();
+                });
+            }
+        }
+        l.add("ℹ  كيف يعمل الجسر؟");
+        a.add(this::bridgeHelp);
+        menu("🌉 جسر ADB", l, a, this::showGroupSystem);
+    }
+
+    private void bridgeHelp() {
+        showInfo("جسر ADB",
+                "نظام Fire OS يمنع التطبيق من الاتصال بـ ADB على جهازه نفسه، ويسمح به من جهاز آخر في البيت. "
+                        + "فيمرّ الاتصال عبر Mawaqit Home على Google TV أو الجوال.\n\n"
+                        + "1) على الجهاز المساعد: افتح «جسر ADB» وفعّل «مساعدة الفاير ستيك»، فيظهر رمز الربط.\n"
+                        + "2) على الفاير ستيك: فعّل «تصحيح ADB» من خيارات المطوّر، ثم «ربط بجهاز مساعد» واكتب الرمز.\n"
+                        + "3) وافق على نافذة «Allow USB debugging?» واختر «Always allow».\n\n"
+                        + "يفيد في تثبيت التحديثات وإطفاء الجهاز وتفعيل زر Home. ويجب أن يكون الجهاز المساعد شغّالاً وعلى نفس الشبكة. "
+                        + "الجهاز المساعد يعيد الاتصال فقط إلى الجهاز الذي طلبه، وبالرمز الصحيح.",
+                null, "حسناً", this::showBridge, null, null, null, null);
+    }
+
+    private void pairBridge() {
+        promptText("رمز الربط من الجهاز المساعد", "8 أرقام", "", v -> {
+            String c = AdbRelay.cleanCode(v);
+            if (c.isEmpty()) {
+                toast("الرمز 8 أرقام");
+                showBridge();
+                return;
+            }
+            prefs.edit().putString("br_code", c).putBoolean("br_use", true).putBoolean("br_ok", false)
+                    .putBoolean("br_paired", false).apply();
+            testBridge(true);
+        });
+    }
+
+    /** pairing: the system's window may appear; then a second, silent connection proves that the permission is lasting. */
+    private void testBridge(final boolean pairing) {
+        toast(pairing ? "جارٍ البحث عن الجهاز المساعد… وافق على النافذة إن ظهرت" : "جارٍ الفحص…");
+        AdbBridge.mayAsk = pairing;
+        AdbShell.run(this, "echo connected", (ok, out) -> {
+            AdbBridge.mayAsk = false;
+            if (ok && pairing) testBridge(false);
+            else if (ok && AdbShell.selfBlocked(this)) {
+                showInfo("✓ الجسر يعمل", "صار التطبيق يستطيع تنفيذ أوامر ADB على هذا الجهاز.", null, "حسناً", this::showBridge,
+                        null, null, null, null);
+                if (prefs.getBoolean("home_watch", true) && !HomeWatch.enabled(this)) enableHomeWatch(false);
+            } else if (ok) {
+                showInfo("✓ لا حاجة للجسر", "ADB الذاتي يعمل على هذا الجهاز مباشرة.", null, "حسناً", this::showBridge,
+                        null, null, null, null);
+            } else {
+                String err = prefs.getString("br_err", "");
+                showInfo("✗ لم ينجح الاتصال", err.isEmpty() ? "تأكد أن «تصحيح ADB» مفعّل في خيارات المطوّر.\n\n" + out : err,
+                        null, "حسناً", this::showBridge, null, null, null, null);
+            }
+        });
+    }
+
     private void showAdbDialog() {
         dialog("اتصال ADB الذاتي")
                 .setMessage("يسمح للانشر بتنفيذ أوامر لا يستطيعها تطبيق عادي: فتح شاشات إعدادات محمية، "
@@ -11466,6 +11568,7 @@ public class MainActivity extends Activity {
                             dialog(ok ? "✓ الاتصال يعمل" : "✗ فشل الاتصال")
                                     .setMessage(ok ? output : output + (AdbShell.blocked(MainActivity.this)
                                             ? "\n\nجهازك يُغلق اتصال ADB الذاتي فور فتحه (غالباً حجب من نظام Fire OS). "
+                                            + "الحل: «جسر ADB» في نفس القائمة. "
                                             + "هذا لا يمنع التحديثات: تُثبَّت عبر مثبّت أندرويد."
                                             : "\n\nتأكد من تفعيل ADB debugging ثم أعد المحاولة."))
                                     .setPositiveButton("حسناً", null).show();
@@ -11480,6 +11583,8 @@ public class MainActivity extends Activity {
     private final Runnable logCloudTick = new Runnable() {
         @Override public void run() {
             LogCloud.uploadAsync(MainActivity.this, "periodic", null);
+            AdbBridge.sync(MainActivity.this);
+            AdbBridge.retry(MainActivity.this);
             handler.postDelayed(this, 15 * 60_000L);
         }
     };
