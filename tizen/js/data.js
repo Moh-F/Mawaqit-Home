@@ -354,6 +354,43 @@ MHData.BASMALA_IN = {
     // every surah 2-114 except 9 (14-28 start with another take of the Bismillah, the rest with the one of 001001)
     'Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com': 'all'
 };
+/*
+ * For a TV that does not show us its app list (UE50MU6170, 2017): well-known apps. One app has other ids by model year and
+ * country, so all known ones are tried in this order; dial = its name on the TV's own DIAL server, the last way.
+ * Ids: github.com/xchwarze/samsung-tv-ws-api APPLICATIONS.md, blog-razrabotchika/homebridge-samsung-tizen-applications, liamm/tizen-launcher.
+ */
+MHData.TV_APPS = [
+    {name: 'YouTube', ids: ['9Ur5IzDKqV.TizenYouTube', 'com.samsung.tv.cobalt-yt', '111299001912'], dial: 'YouTube'},
+    {name: 'FA IPTV', ids: ['FAIPTVtv01.FAIPTV']},
+    {name: 'Netflix', ids: ['org.tizen.netflix-app', 'org.tizen.netflixapp', 'RN1MCdNq8t.Netflix', '11101200001', '3201907018807'], dial: 'Netflix'},
+    {name: 'Prime Video', ids: ['org.tizen.primevideo', 'org.tizen.ignition', 'evKhCgZelL.AmazonIgnitionLauncher2', '3201512006785', '3201910019365'], dial: 'Amazon'},
+    {name: 'Disney+', ids: ['MCmYXNxgcu.DisneyPlus', '3201901017640', '3202009021709', '3202204027038']},
+    {name: 'Spotify', ids: ['rJeHak5zRg.Spotify', '3201606009684']},
+    {name: 'Apple TV', ids: ['com.samsung.tv.ariavideo', '3201807016597']},
+    {name: 'ARD Mediathek', ids: ['3201412000679']},
+    {name: 'ZDF Mediathek', ids: ['3201705012365']},
+    {name: 'ARTE', ids: ['DJ8grEH6Hu.arte', '3202011022316']},
+    {name: 'Joyn', ids: ['3201502001386']},
+    {name: 'RTL+', ids: ['3201908018988']},
+    {name: 'MagentaTV', ids: ['3201907018746']},
+    {name: 'DAZN', ids: ['3201806016390']},
+    {name: 'Rakuten TV', ids: ['3201511006428']},
+    {name: 'Pluto TV', ids: ['3201808016802']},
+    {name: 'Paramount+', ids: ['3201710014981', '3202110025305']},
+    {name: 'Plex', ids: ['kIciSQlYEM.plex', '3201512006963']},
+    {name: 'Emby', ids: ['vYmY3ACVaa.emby', '3201606009872']},
+    {name: 'Jellyfin', ids: ['rTn6ClEurC.Jellyfin']},
+    {name: 'IPTV Smarters', ids: ['3201812017585', '3202009021808']},
+    {name: 'Smart IPTV', ids: ['g0ScrkpO1l.SmartIPTV']},
+    {name: 'SmartOne IPTV', ids: ['3202102022877']},
+    {name: 'YouTube Kids', ids: ['3201611010983']},
+    {name: 'TikTok', ids: ['3202008021577']},
+    {name: 'Twitch', ids: ['3202203026841']},
+    {name: 'Deezer', ids: ['cexr1qp97S.Deezer', '3201608010191']},
+    {name: 'TuneIn', ids: ['tisT7SVUug.tunein', '121299000101']},
+    {name: 'Samsung TV Plus', ids: ['HEPsqFNie0.tvplusstandalone']},
+    {name: 'Internet', ids: ['org.tizen.browser', '3201907018784', '3202010022079']}
+];
 /* names in the language of the interface (js/i18n.js); the texts of the adhkar and of the du'a stay Arabic */
 I18N.table(MHData.SURAHS, 'surah');
 I18N.table(MHData.DAY_NAMES, 'day');
