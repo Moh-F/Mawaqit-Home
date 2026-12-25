@@ -1,1 +1,1 @@
-- ADB bridge for the Fire Stick: the connection goes through Mawaqit Home on a Google TV or phone, to install updates, put the stick to sleep and switch on the Home button. Under "TV and device → ADB bridge".
+- ADB on the Fire Stick without a second device: "TV and device → ADB bridge → without another device". And a clearer message when the Fire Stick closes the connection.

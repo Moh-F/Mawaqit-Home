@@ -95,6 +95,19 @@
             android:name=".KeepAlive"
             android:exported="false" />
 
+        <!-- a private two-address VPN for the length of one ADB command on a Fire Stick; nothing leaves the device -->
+        <service
+            android:name=".AdbLoop"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="false" />
+        </service>
+
         <!-- Home Assistant "prayer soon" event -->
         <receiver
             android:name=".HaHook$Receiver"

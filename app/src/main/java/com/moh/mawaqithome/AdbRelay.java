@@ -171,16 +171,20 @@ final class AdbRelay {
             a.setKeepAlive(true);
             log.line("connection passed on");
             final Socket fa = a;
-            Thread back = thread("adb-relay-b", () -> pipe(fa, c));
+            final long t0 = System.nanoTime();
+            final long[] answered = new long[1];
+            Thread back = thread("adb-relay-b", () -> answered[0] = pipe(fa, c));
             pipe(c, a);
             back.join(2000);
+            log.line("connection ended: " + answered[0] + " bytes from adbd in " + (System.nanoTime() - t0) / 1_000_000L + " ms");
         } finally {
             close(a);
         }
     }
 
-    /** Copies until one side ends, then closes both so that the other direction ends too. */
-    private static void pipe(Socket from, Socket to) {
+    /** Copies until one side ends, then closes both so that the other direction ends too. Returns the number of bytes. */
+    private static long pipe(Socket from, Socket to) {
+        long sum = 0;
         try {
             InputStream in = from.getInputStream();
             OutputStream out = to.getOutputStream();
@@ -189,12 +193,14 @@ final class AdbRelay {
             while ((n = in.read(b)) > 0) {
                 out.write(b, 0, n);
                 out.flush();
+                sum += n;
             }
         } catch (IOException ignored) {
         } finally {
             close(from);
             close(to);
         }
+        return sum;
     }
 
     private boolean tooManyFails(String who) {

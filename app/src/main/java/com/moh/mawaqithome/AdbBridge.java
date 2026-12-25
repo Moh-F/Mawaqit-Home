@@ -8,6 +8,8 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
 
@@ -74,10 +76,19 @@ final class AdbBridge {
 
     // -------------------------------------------------------------- Fire Stick
 
-    /** The user paired this device and left the bridge on. */
-    static boolean on(Context c) {
+    /** A helper device is paired and in use. */
+    static boolean helperOn(Context c) {
         SharedPreferences p = prefs(c);
         return p.getBoolean("br_use", false) && p.getString("br_code", "").length() == 8;
+    }
+
+    /** The way without a second device ({@link AdbLoop}) is in use. */
+    static boolean loopOn(Context c) {
+        return prefs(c).getBoolean("br_loop", false);
+    }
+
+    static boolean on(Context c) {
+        return loopOn(c) || helperOn(c);
     }
 
     /** On, and the last connection worked: callers may choose ADB over their other routes. */
@@ -85,16 +96,51 @@ final class AdbBridge {
         return on(c) && prefs(c).getBoolean("br_ok", false);
     }
 
-    /** Blocking; called by {@link AdbShell} on its worker thread. */
+    private static final int OWN = 0, OWN_ALL = 1, HELPER = 2;                    // the ways; +10 = greeting like a computer
+    private static final String[] NAMES = {"own way", "own way, all apps", "helper"};
+
+    /** Blocking; called by {@link AdbShell} on its worker thread. Tries what worked last, then every other way. */
     static MiniAdb connect(Context c, MiniAdb.Keys keys) throws Exception {
         SharedPreferences p = prefs(c);
+        List<Integer> ways = new ArrayList<>();
+        int best = p.getInt("br_way", -1);
+        if (loopOn(c)) ways.addAll(Arrays.asList(OWN, OWN + 10, OWN_ALL, OWN_ALL + 10));
+        if (helperOn(c)) ways.addAll(Arrays.asList(HELPER, HELPER + 10));
+        if (ways.remove((Integer) best)) ways.add(0, best);
+        Exception last = null;
+        int dead = -1;                                                            // a way that did not even reach adbd
+        for (int w : ways) {
+            if (w % 10 == dead) continue;
+            String name = NAMES[w % 10] + (w >= 10 ? ", like a computer" : "");
+            try {
+                MiniAdb a = way(c, p, w, name, keys);
+                p.edit().putInt("br_way", w).putBoolean("br_ok", true).putBoolean("br_paired", true).remove("br_err").apply();
+                return a;
+            } catch (Exception e) {
+                AppLog.info("BRIDGE", name + ": no connection: " + e);
+                if (!(e instanceof MiniAdb.HungUp)) dead = w % 10;
+                if (rank(e) >= rank(last)) last = e;
+                if (e instanceof MiniAdb.NotAllowed) break;                       // adbd answers: another way would not help
+            }
+        }
+        p.edit().putBoolean("br_ok", false).putString("br_err", explain(last)).apply();
+        throw last;
+    }
+
+    /** Which failure to show: the one that got furthest. */
+    private static int rank(Exception e) {
+        return e == null ? -1 : e instanceof MiniAdb.NotAllowed ? 3 : e instanceof MiniAdb.HungUp ? 2
+                : e instanceof AdbRelay.Refused ? 1 : 0;
+    }
+
+    private static MiniAdb way(final Context c, SharedPreferences p, int w, String name, MiniAdb.Keys keys) throws Exception {
+        if (w % 10 == HELPER) return MiniAdb.over(open(c, p), name, keys, mayAsk, w >= 10);
         try {
-            MiniAdb a = MiniAdb.over(open(c, p), "bridge", keys, mayAsk);
-            p.edit().putBoolean("br_ok", true).putBoolean("br_paired", true).remove("br_err").apply();
+            MiniAdb a = MiniAdb.over(AdbLoop.open(c, 5555, w % 10 == OWN_ALL), name, keys, mayAsk, w >= 10);
+            a.onClose = () -> AdbLoop.end(c);
             return a;
         } catch (Exception e) {
-            p.edit().putBoolean("br_ok", false).putString("br_err", explain(e)).apply();
-            AppLog.info("BRIDGE", "no connection: " + e);
+            AdbLoop.end(c);
             throw e;
         }
     }
@@ -146,6 +192,8 @@ final class AdbBridge {
             }
         }
         if (e instanceof MiniAdb.NotAllowed) return "لم تتم الموافقة الدائمة على نافذة «Allow USB debugging?». اضغط «ربط» من جديد واختر «Always allow».";
+        if (e instanceof MiniAdb.HungUp) return "الفاير ستيك أغلق الاتصال قبل أن يعرض نافذة الموافقة. أطفئ «تصحيح ADB»، أعد تشغيل الجهاز، فعّله من جديد ثم أعد المحاولة.";
+        if (String.valueOf(e.getMessage()).contains("VPN")) return "لم يفتح الاتصال الداخلي. إذا كان على الجهاز برنامج VPN يعمل فأوقفه ثم أعد المحاولة.";
         if (e instanceof java.net.SocketTimeoutException && mayAsk) return "لم يصل رد. إذا ظهرت نافذة «Allow USB debugging?» فوافق عليها ثم أعد المحاولة.";
         return "لا يوجد جهاز مساعد متاح. تأكد أنه يعمل، وعلى نفس الشبكة، و«مساعدة الفاير ستيك» مفعّلة فيه.";
     }

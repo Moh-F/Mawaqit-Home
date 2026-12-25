@@ -1,1 +1,1 @@
-- ADB-Brücke für den Fire TV Stick: Die Verbindung läuft über Mawaqit Home auf einem Google TV oder Handy, um Updates zu installieren, den Stick in den Ruhezustand zu versetzen und die Home-Taste zu aktivieren. Unter „TV und Gerät → ADB-Brücke“.
+- ADB auf dem Fire Stick ohne zweites Gerät: „TV und Gerät → ADB-Brücke → ohne anderes Gerät“. Und eine klarere Meldung, wenn der Fire Stick die Verbindung schließt.

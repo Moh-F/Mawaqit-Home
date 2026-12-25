@@ -10283,6 +10283,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 7712) {
+            if (res == RESULT_OK) loopAllowed();
+            else {
+                toast("لم تتم الموافقة على الاتصال الداخلي");
+                showBridge();
+            }
+            return;
+        }
         if (req != 7711 || audioPicked == null) return;
         final TextCb cb = audioPicked;
         audioPicked = null;
@@ -11669,14 +11677,25 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         if (Platform.get(this) == Platform.FIRE_TV || AdbShell.selfBlocked(this)) {
+            boolean loop = AdbBridge.loopOn(this);
+            l.add("⚡  بدون جهاز آخر (جرّبه أولاً):  " + onOff(loop));
+            a.add(() -> {
+                if (!loop) startLoop();
+                else {
+                    prefs.edit().putBoolean("br_loop", false).putBoolean("br_ok", false).apply();
+                    showBridge();
+                }
+            });
             l.add("🔗  ربط بجهاز مساعد (رمز من 8 أرقام)");
             a.add(this::pairBridge);
             if (prefs.getString("br_code", "").length() == 8) {
-                l.add("🌉  استخدام الجسر:  " + onOff(AdbBridge.on(this)));
+                l.add("🌉  استخدام الجهاز المساعد:  " + onOff(AdbBridge.helperOn(this)));
                 a.add(() -> {
                     prefs.edit().putBoolean("br_use", !prefs.getBoolean("br_use", false)).apply();
                     showBridge();
                 });
+            }
+            if (AdbBridge.on(this)) {
                 String err = prefs.getString("br_err", "");
                 l.add("🔍  فحص الآن:  " + (AdbBridge.ready(this) ? "آخر اتصال نجح ✓" : err.isEmpty() ? "لم يُجرَّب بعد" : err));
                 a.add(() -> testBridge(false));
@@ -11713,13 +11732,45 @@ public class MainActivity extends Activity {
     private void bridgeHelp() {
         showInfo("جسر ADB",
                 "نظام Fire OS يمنع التطبيق من الاتصال بـ ADB على جهازه نفسه، ويسمح به من جهاز آخر في البيت. "
-                        + "فيمرّ الاتصال عبر Mawaqit Home على Google TV أو الجوال.\n\n"
+                        + "لذلك توجد طريقتان:\n\n"
+                        + "⚡ بدون جهاز آخر: اتصال داخلي (VPN) يظهر للنظام كأنه من جهاز آخر، ولا يخرج منه شيء. جرّبها أولاً.\n\n"
+                        + "🔗 بجهاز مساعد: يمرّ الاتصال عبر Mawaqit Home على Google TV أو الجوال.\n"
                         + "1) على الجهاز المساعد: افتح «جسر ADB» وفعّل «مساعدة الفاير ستيك»، فيظهر رمز الربط.\n"
                         + "2) على الفاير ستيك: فعّل «تصحيح ADB» من خيارات المطوّر، ثم «ربط بجهاز مساعد» واكتب الرمز.\n"
                         + "3) وافق على نافذة «Allow USB debugging?» واختر «Always allow».\n\n"
                         + "يفيد في تثبيت التحديثات وإطفاء الجهاز وتفعيل زر Home. ويجب أن يكون الجهاز المساعد شغّالاً وعلى نفس الشبكة. "
                         + "الجهاز المساعد يعيد الاتصال فقط إلى الجهاز الذي طلبه، وبالرمز الصحيح.",
                 null, "حسناً", this::showBridge, null, null, null, null);
+    }
+
+    /** Android asks once whether this app may open a VPN; ours has two addresses and never leaves the device. */
+    private void startLoop() {
+        if (AdbLoop.otherVpn(this)) {
+            showInfo("برنامج VPN يعمل الآن", "أوقف برنامج VPN الموجود على هذا الجهاز ثم أعد المحاولة. يمكنك تشغيله بعد الربط.",
+                    null, "حسناً", this::showBridge, null, null, null, null);
+            return;
+        }
+        showInfo("⚡ بدون جهاز آخر",
+                "يفتح التطبيق اتصالاً داخلياً لثوانٍ عند كل أمر، فيقبله النظام. لا يخرج منه أي شيء من الجهاز.\n\n"
+                        + "ستظهر نافذتان، وافق عليهما:\n"
+                        + "1) طلب اتصال VPN (Connection request): اختر OK.\n"
+                        + "2) «Allow USB debugging?»: اختر «Always allow» ثم OK.",
+                null, "متابعة", () -> {
+                    try {
+                        Intent i = android.net.VpnService.prepare(this);
+                        if (i == null) loopAllowed();
+                        else startActivityForResult(i, 7712);
+                    } catch (Exception e) {
+                        AppLog.info("BRIDGE", "own way: no VPN window: " + e);
+                        toast("هذا الجهاز لا يدعم هذه الطريقة");
+                        showBridge();
+                    }
+                }, "رجوع", this::showBridge, null, null);
+    }
+
+    private void loopAllowed() {
+        prefs.edit().putBoolean("br_loop", true).putBoolean("br_ok", false).putBoolean("br_paired", false).apply();
+        testBridge(true);
     }
 
     private void pairBridge() {
@@ -11738,7 +11789,7 @@ public class MainActivity extends Activity {
 
     /** pairing: the system's window may appear; then a second, silent connection proves that the permission is lasting. */
     private void testBridge(final boolean pairing) {
-        toast(pairing ? "جارٍ البحث عن الجهاز المساعد… وافق على النافذة إن ظهرت" : "جارٍ الفحص…");
+        toast(pairing ? "جارٍ الاتصال… وافق على النافذة إن ظهرت" : "جارٍ الفحص…");
         AdbBridge.mayAsk = pairing;
         AdbShell.run(this, "echo connected", (ok, out) -> {
             AdbBridge.mayAsk = false;
