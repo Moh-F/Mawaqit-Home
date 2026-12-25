@@ -6,6 +6,10 @@
 - ترجمة المعاني تحت الآية، مطفأة حتى تختار واحدة: القرآن ← «ترجمة المعاني تحت الآية» ← اللغة ← الترجمة. عشر لغات، وفي كل لغة الترجمات التي ينشرها موقع QuranEnc.com. ولحجم الترجمة خيار مستقل.
 - يظهر على الشاشة اسم الترجمة ورقم إصدارها ومصدرها، والإصدار الجديد يحلّ محل القديم وحده. السور التي قُرئت مؤخراً تظهر ترجمتها بلا إنترنت أيضاً، والتلاوة لا تنتظر الترجمة أبداً.
 
+## 1.21.1
+- "A certain app" after an event, and the apps of the strip, now work on TVs that do not show their app list to other apps (2017 models): the best-known apps are offered instead, with "Try opening it now". An app is opened with every id known for it until one works.
+- «تطبيق معيّن» بعد الحدث، وتطبيقات الشريط، تعمل الآن على التلفاز الذي لا يعرض قائمة تطبيقاته (موديلات 2017): تظهر أشهر التطبيقات بدلاً منها، مع «جرّب فتحه الآن».
+
 ## 1.21.0
 - Notifications over another app, on TVs that allow it: some minutes before a prayer (same time as the bubble) and at the prayer time when the app does not open itself for the adhan. Each has its own switch in Adhan → before the adhan. Not shown while the app is on the screen, where the bubble and the adhan already say it.
 - "Try a TV notification" in the same page shows whether this TV allows it. Older models do not.
