@@ -77,6 +77,11 @@ final class WakeUtil {
         }
     }
 
+    /** Another app opens instead of the one we paused: leave that one paused. */
+    static void forgetMedia(Context ctx) {
+        WakeScheduler.prefs(ctx).edit().remove("media_paused_at").apply();
+    }
+
     private static void mediaKey(android.media.AudioManager am, int code) {
         long t = android.os.SystemClock.uptimeMillis();
         am.dispatchMediaKeyEvent(new android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, code, 0));

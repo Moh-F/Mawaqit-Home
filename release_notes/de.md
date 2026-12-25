@@ -1,7 +1,9 @@
 ## 2.3.0
 - Neu: verschlüsselte Sicherung deiner Einstellungen, die nach dem Deinstallieren bleibt
 - Neu: FA IPTV auf demselben Gerät pausiert beim Adhan und läuft danach weiter (mit seiner nächsten Version)
+- Neu: für Adhan, Iqama, Koran und Adhkar einzeln wählen, was danach auf dem Bildschirm erscheint
 - Besser: Gebetszeiten nur von der Seite deiner Moschee; Links zu anderen Moscheen oder Websites werden abgelehnt
+- Besser: eigene Einstellungsseiten für Adhan, Iqama, Koran und Adhkar
 - Besser: Die App meldet Einfrieren und plötzliches Beenden, damit es schneller behoben wird
 
 ## 2.2.1

@@ -36,6 +36,8 @@
         adhan_autoopen: 1, autoopen_secs: 1, q_open_secs: 1, alarm_test_at: 1, watchdog: 1, q_now_s: 1, q_join: 1, q_wa: 1,
         pos_clock: 1, pos_weather: 1, pos_cd: 1, pos_moon: 1, pos_pre: 1,
         theme_mode: 1, ring_on: 1, font_names: 1, font_digits: 1, anim_on: 1, menu_side: 1, strip_side: 1, azk_after_qul3: 1,    // look of this TV (1.5.0)
+        after_adhan: 1, after_iqama: 1, after_quran: 1, after_azkar: 1, after_sleep: 1,         // installed apps differ per device
+        after_adhan_app: 1, after_iqama_app: 1, after_quran_app: 1, after_azkar_app: 1, after_sleep_app: 1,
         b_side: 1, photo_on: 1, photo_src: 1, photo_min: 1, photo_dim: 1, photo_links: 1   // board layout and photos (1.4.0)
     };
     /** TV key -> key in settings.json (Android names the per-prayer adhan sounds adhan_p_N). */

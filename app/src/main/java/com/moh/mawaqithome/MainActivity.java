@@ -5292,6 +5292,52 @@ public class MainActivity extends Activity {
         menu("🕒 المسجد والوقت", l, a, this::showLauncherSettings);
     }
 
+    // ---- where to go when an adhan / reading ends (AfterEvent)
+
+    private static final String[] AFTER_MODES = {"الصفحة الرئيسية للانشر", "آخر تطبيق، فقط إذا كان يشغّل فيديو أو صوتاً",
+            "آخر تطبيق مفتوح، حتى بدون تشغيل", "تطبيق معيّن…"};
+
+    private String afterLabel(String ev) {
+        int m = AfterEvent.mode(prefs, ev);
+        if (m != AfterEvent.APP) return AFTER_MODES[m];
+        AppEntry e = byPkg.get(prefs.getString(AfterEvent.appKey(ev), ""));
+        return e == null ? "التطبيق المختار غير مثبّت (الصفحة الرئيسية)" : "فتح " + e.label;
+    }
+
+    /** The one row of an event ("after the adhan: …"); it goes into that event's own settings page. */
+    private void afterRow(List<String> l, List<Runnable> a, String name, String ev, Runnable back) {
+        l.add("↩  " + name + ":  " + afterLabel(ev));
+        a.add(() -> chooseAfter(name, ev, back));
+    }
+
+    private void chooseAfter(final String name, final String ev, final Runnable back) {
+        choice(name, AFTER_MODES, AfterEvent.mode(prefs, ev), i -> {
+            if (i == AfterEvent.APP) {
+                chooseAfterApp(name, ev, back);
+                return;
+            }
+            prefs.edit().putInt(AfterEvent.key(ev), i).apply();
+            back.run();
+        }, back);
+    }
+
+    private void chooseAfterApp(final String name, final String ev, final Runnable back) {
+        final List<AppEntry> all = new ArrayList<>(entries);
+        if (all.isEmpty()) {
+            toast("لا توجد تطبيقات مثبّتة");
+            back.run();
+            return;
+        }
+        Collections.sort(all, (x, y) -> x.label.compareToIgnoreCase(y.label));
+        String cur = AfterEvent.mode(prefs, ev) == AfterEvent.APP ? prefs.getString(AfterEvent.appKey(ev), "") : "";
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; i++) names[i] = all.get(i).label;
+        choice(name + " — اختر التطبيق", names, indexOfPkg(all, cur), i -> {
+            prefs.edit().putInt(AfterEvent.key(ev), AfterEvent.APP).putString(AfterEvent.appKey(ev), all.get(i).pkg).apply();
+            back.run();
+        }, () -> chooseAfter(name, ev, back));
+    }
+
     private void showGroupEvents() {
         openTab("events", this::showGroupEvents);
         final List<String> l = new ArrayList<>();
@@ -6843,13 +6889,15 @@ public class MainActivity extends Activity {
         notice.show(quranNoticeText(o, qNoteAt - now));
     }
 
-    /** "جارٍ العودة لآخر تطبيق مفتوح…" at the end of an adhan / reading; returns the delay before going back. */
-    private long returnNotice(boolean toApp) {
+    /** "جارٍ العودة لآخر تطبيق مفتوح…" at the end of an adhan / reading; returns the delay before leaving the launcher. */
+    private long returnNotice(int to, AppEntry app) {
         if (notice == null || !prefs.getBoolean("ret_notice", true)) return 0L;
+        boolean leave = to != AfterEvent.TO_HOME;
         qNoteAt = 0;
-        retNoteUntil = System.currentTimeMillis() + (toApp ? 3500L : 2500L);
-        notice.show(toApp ? "جارٍ العودة لآخر تطبيق مفتوح…" : "جارٍ العودة للشاشة الرئيسية…");
-        return toApp ? 1500L : 0L;
+        retNoteUntil = System.currentTimeMillis() + (leave ? 3500L : 2500L);
+        notice.show(to == AfterEvent.TO_APP ? "جارٍ فتح «" + app.label + "»…"
+                : leave ? "جارٍ العودة لآخر تطبيق مفتوح…" : "جارٍ العودة للشاشة الرئيسية…");
+        return leave ? 1500L : 0L;
     }
 
     // ------------------------------------------------------------------ Pre-prayer badge
@@ -7256,7 +7304,7 @@ public class MainActivity extends Activity {
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
-                || k.equals("boot_guard") || k.equals("strip_lift") || k.equals("ui_panel")
+                || k.equals("boot_guard") || k.startsWith("after_") || k.equals("strip_lift") || k.equals("ui_panel")
                 || k.equals(Look.KEY)) return true;
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
@@ -7603,7 +7651,9 @@ public class MainActivity extends Activity {
         qNoteAt = 0;
         if (notice != null && retNoteUntil == 0) notice.hide();
         azPaused = false;
-        quranReturn = prefs.getInt("quran_after", 0) == 1 && !resumed && !test && HomeWatch.previousIsRealApp();
+        quranReturn = !resumed && !test && HomeWatch.previousIsRealApp();
+        qAfterTest = test;
+        qAfter = AfterEvent.ofAzkar(o.optString("z", "ms"));
         qStartAt = qStallAt = SystemClock.elapsedRealtime();
         qStallKey = "";
         AppLog.info("AZKAR", "start " + azTitle + " (" + azItems.length() + ")");
@@ -7781,6 +7831,8 @@ public class MainActivity extends Activity {
         a.add(() -> numberDialog("أقصى عدد لتكرار صوت الذكر (العدد الكامل يظهر مكتوباً)", "azk_rep", 3, 1, 100, "", null, null, back, back));
         l.add("⏸  استراحة بين الأذكار:  " + prefs.getInt("azk_gap", 1) + " ث");
         a.add(() -> numberDialog("استراحة بين ذكر وآخر", "azk_gap", 1, 0, 15, " ث", null, null, back, back));
+        afterRow(l, a, "بعد أذكار الصباح والمساء", AfterEvent.AZKAR, back);
+        afterRow(l, a, "بعد أذكار النوم", AfterEvent.SLEEP, back);
         l.add("▶  تجربة الآن: أذكار الصباح والمساء");
         a.add(() -> {
             try {
@@ -8447,7 +8499,10 @@ public class MainActivity extends Activity {
         }
         qAyah.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(min, size));
     }
-    private boolean quranRunning, quranReturn;
+    private boolean quranRunning;
+    /** Another app was on screen when the reading started; which "after" setting applies; started by hand. */
+    private boolean quranReturn, qAfterTest;
+    private String qAfter = AfterEvent.QURAN;
     private int quranRetry;
     private String quranReciterShown = "";
 
@@ -8528,11 +8583,13 @@ public class MainActivity extends Activity {
         quranRunning = true;
         qNoteAt = 0;
         if (notice != null && retNoteUntil == 0) notice.hide();
-        quranReturn = prefs.getInt("quran_after", 0) == 1 && !resumed && !test && HomeWatch.previousIsRealApp();
+        quranReturn = !resumed && !test && HomeWatch.previousIsRealApp();
+        qAfterTest = test;
+        qAfter = AfterEvent.QURAN;
         qStartAt = qStallAt = SystemClock.elapsedRealtime();
         qStallKey = "";
         AppLog.info("QURAN", "start surah " + surah + " " + o.optInt("a") + "-" + o.optInt("b") + " reciter " + r
-                + " returnToApp=" + quranReturn);
+                + " fromApp=" + quranReturn);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -8836,14 +8893,12 @@ public class MainActivity extends Activity {
         qBar = null;
         // FLAG_KEEP_SCREEN_ON stays: the launcher runs its own saver (dim → black → sleep). Clearing it let the
         // device's screensaver start over the launcher 10 min after each adhan / Quran (stuck on the Mawaqit logo).
-        AppLog.info("QURAN", "stopped; returning to previous app: " + (returnToApp && quranReturn));
         resumeNativeVideo();
-        quranReturn = shouldReturn(quranReturn);
-        final boolean back = returnToApp && quranReturn;
-        long wait = returnToApp ? returnNotice(back) : 0L;
-        if (back) moveBackSoon(wait);
-        else if (sizeH > 0) applyStage(0, false);                      // the launcher's main page
-        handler.postDelayed(() -> WakeUtil.resumeMedia(this), wait + (back ? 2000L : 400L));
+        if (returnToApp) leaveAfter(qAfter, quranReturn, qAfterTest);
+        else {
+            if (sizeH > 0) applyStage(0, false);                      // the launcher's main page
+            handler.postDelayed(() -> WakeUtil.resumeMedia(this), 400L);
+        }
         syncAfterIdle();
     }
 
@@ -8958,12 +9013,6 @@ public class MainActivity extends Activity {
         a.add(this::showQuranVoice);
         l.add("🎨  مظهر صفحة القرآن (تتبّع الكلمات، شريط التقدم، الألوان…)");
         a.add(this::showQuranLook);
-        l.add("↩  بعد انتهاء القراءة:  " + (prefs.getInt("quran_after", 0) == 1 ? "العودة للتطبيق السابق" : "الصفحة الرئيسية للانشر"));
-        a.add(() -> choice("بعد انتهاء القراءة", new String[]{"الصفحة الرئيسية للانشر", "العودة للتطبيق/الفيديو السابق"},
-                prefs.getInt("quran_after", 0), i -> {
-                    prefs.edit().putInt("quran_after", i).apply();
-                    showQuranSettings();
-                }, back));
         long nx = prefs.getLong("next_quran", 0L);
         JSONObject ni = QuranSched.find(prefs, prefs.getLong("next_quran_id", -1L));
         l.add("ℹ  القراءة القادمة:  " + (!prefs.getBoolean("quran_on", true) || nx == 0L || ni == null ? "—"
@@ -9003,6 +9052,7 @@ public class MainActivity extends Activity {
                     QuranSched.schedule(this);
                     showQuranSchedule();
                 }, back));
+        afterRow(l, a, "بعد القرآن المجدول", AfterEvent.QURAN, back);
         menu("🗓 القراءة المجدولة", l, a, this::showQuranSettings);
     }
 
@@ -9341,8 +9391,8 @@ public class MainActivity extends Activity {
                 return;
             }
         }
-        annReturn = prefs.getBoolean("adhan_return", true) && !resumed && HomeWatch.previousIsRealApp();
-        AppLog.info("ADHAN", "previous app: " + HomeWatch.lastForeign + " -> return afterwards: " + annReturn);
+        annReturn = !resumed && HomeWatch.previousIsRealApp();
+        AppLog.info("ADHAN", "previous app: " + HomeWatch.lastForeign + " -> came from an app: " + annReturn);
         if (quranRunning) stopQuran(false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
@@ -9409,8 +9459,7 @@ public class MainActivity extends Activity {
             }
         }
         if (AdhanLink.active()) AdhanLink.hold(this, AdhanLink.ADHAN_MS, "adhan");
-        adhanReturn = annReturn != null ? annReturn : prefs.getBoolean("adhan_return", true) && !resumed
-                && HomeWatch.previousIsRealApp();
+        adhanReturn = annReturn != null ? annReturn : !resumed && HomeWatch.previousIsRealApp();
         annReturn = null;
         hideAnnounce();
         adhanRunning = true;
@@ -9424,7 +9473,7 @@ public class MainActivity extends Activity {
         adhanEndScheduled = false;
         duaTimeUp = false;
         duaAudioDone = false;
-        AppLog.info("ADHAN", "start " + (idx >= 0 && idx < 5 ? PRAYER_NAMES[idx] : "test") + " returnToApp=" + adhanReturn);
+        AppLog.info("ADHAN", "start " + (idx >= 0 && idx < 5 ? PRAYER_NAMES[idx] : "test") + " fromApp=" + adhanReturn);
         TvVolume.apply(this, TvVolume.forAdhan(prefs, idx), "adhan " + (idx >= 0 && idx < 5 ? PRAYER_NAMES[idx] : "test"));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
@@ -9872,34 +9921,48 @@ public class MainActivity extends Activity {
         return AdhanPrep.volume(prefs, adhanIdxCur);
     }
 
-    /** Back to whatever was on screen before (after the adhan, or after iqama + prayer). */
     /**
-     * Where to go after the adhan / iqama / Quran:
-     * – something was playing (video or sound, paused by us) → back to that app, and it continues;
-     * – otherwise (device home screen, an app at rest, Alexa / screensaver windows…) → the launcher's main page,
-     *   unless "back to any previous app" is switched on.
+     * Leaves the launcher (or stays) after an adhan / iqama / reading, as chosen for that event ({@link AfterEvent}).
+     * @param fromApp another app was on screen when the event started
      */
-    private boolean shouldReturn(boolean wanted) {
-        if (!wanted) return false;
+    private void leaveAfter(String event, boolean fromApp, boolean test) {
         long paused = prefs.getLong("media_paused_at", 0L);
         boolean wasPlaying = paused > 0 && System.currentTimeMillis() - paused < 25 * 60_000L;
-        boolean ok = wasPlaying || (prefs.getBoolean("ret_any_app", false) && HomeWatch.previousIsRealApp());
-        AppLog.info("RETURN", "was playing: " + wasPlaying + ", previous: " + HomeWatch.lastForeign + " -> "
-                + (ok ? "back to it" : "launcher main page"));
-        return ok;
+        int mode = AfterEvent.mode(prefs, event);
+        AppEntry app = byPkg.get(prefs.getString(AfterEvent.appKey(event), ""));
+        int to = AfterEvent.target(mode, fromApp, wasPlaying, HomeWatch.previousIsRealApp(), app != null, test);
+        AppLog.info("RETURN", "after " + event + ": mode " + mode + ", from an app: " + fromApp + ", was playing: " + wasPlaying
+                + ", previous: " + HomeWatch.lastForeign + " -> " + (to == AfterEvent.TO_APP ? "open " + app.pkg
+                : to == AfterEvent.TO_LAST ? "back to it" : "launcher main page"));
+        boolean leave = to != AfterEvent.TO_HOME;
+        if (!leave && sizeH > 0) applyStage(0, false);
+        long wait = returnNotice(to, app);
+        if (to == AfterEvent.TO_LAST) moveBackSoon(wait);
+        else if (to == AfterEvent.TO_APP) openAppSoon(app, wait);
+        // The play key would start the paused app in the background, behind the one we open.
+        if (to == AfterEvent.TO_APP && !app.pkg.equals(HomeWatch.lastForeign)) WakeUtil.forgetMedia(this);
+        else handler.postDelayed(() -> WakeUtil.resumeMedia(this), wait + (leave ? 2000L : 400L));
     }
 
-    private void finishReturn(boolean ret) {
-        ret = shouldReturn(ret);
-        if (!ret && sizeH > 0) applyStage(0, false);
+    private void finishReturn(String event, boolean fromApp, boolean test) {
         // FLAG_KEEP_SCREEN_ON stays: the launcher runs its own saver (dim → black → sleep). Clearing it let the
         // device's screensaver start over the launcher 10 min after each adhan / Quran (stuck on the Mawaqit logo).
         showStripNow();
         resumeNativeVideo();
-        long wait = returnNotice(ret);
-        if (ret) moveBackSoon(wait);
-        handler.postDelayed(() -> WakeUtil.resumeMedia(this), wait + (ret ? 2000L : 400L));
+        leaveAfter(event, fromApp, test);
         syncAfterIdle();
+    }
+
+    /** Opens the chosen app, unless something new started or waits, or the person already went elsewhere. */
+    private void openAppSoon(final AppEntry app, long wait) {
+        handler.postDelayed(() -> {
+            if (destroyed || !resumed || adhanRunning || annView != null || quranRunning || quranPending != null
+                    || iqView != null || openDialogs > 0) {
+                AppLog.info("RETURN", "chosen app not opened: the launcher is busy or no longer in front");
+                return;
+            }
+            launch(app);
+        }, wait);
     }
 
     /** Back to the previous app, after the "returning…" notice had a moment on screen (unless something new started). */
@@ -9941,8 +10004,8 @@ public class MainActivity extends Activity {
             return;
         }
         AdhanLink.end(this, "adhan end");
-        AppLog.info("ADHAN", "finished; returning to previous app: " + adhanReturn);
-        finishReturn(adhanReturn);
+        AppLog.info("ADHAN", "finished");
+        finishReturn(AfterEvent.ADHAN, adhanReturn, adhanTestCur);
     }
 
     // ------------------------------------------------------------------ Iqama mode (off by default)
@@ -10058,12 +10121,13 @@ public class MainActivity extends Activity {
                 startAzkar(new JSONObject().put("id", 9000004L).put("z", "after").put("zt", "الأذكار بعد السلام من الصلاة"), true);
                 if (azkarMode) {
                     quranReturn = iqReturn;
+                    qAfterTest = false;
                     return;
                 }
             } catch (Exception ignored) {
             }
         }
-        finishReturn(iqReturn);
+        finishReturn(AfterEvent.IQAMA, iqReturn, false);
     }
 
     private void showIqamaSettings() {
@@ -10095,6 +10159,7 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("iq_speak", !prefs.getBoolean("iq_speak", true)).apply();
             showIqamaSettings();
         });
+        afterRow(l, a, "بعد الإقامة والصلاة وأذكارها (بدل خيار الأذان)", AfterEvent.IQAMA, back);
         menu("🕋 الإقامة", l, a, this::showLauncherSettings);
     }
 
@@ -10360,7 +10425,7 @@ public class MainActivity extends Activity {
         a.add(this::showPreSettings);
         l.add("🤲  الدعاء وخط التقدّم:  " + onOff(prefs.getBoolean("adhan_dua_show", true)));
         a.add(this::showAdhanDua);
-        l.add("↩  بعد الأذان (الانتظار والعودة لما كان يُعرض):  " + onOff(prefs.getBoolean("adhan_return", true)));
+        l.add("↩  بعد الأذان (الانتظار، ثم إلى أين):  " + afterLabel(AfterEvent.ADHAN));
         a.add(this::showAdhanAfter);
         l.add("🔊  تشغيل التلفاز وتبديل المنفذ قبل الأذان:  "
                 + new String[]{"لا شيء", "HDMI-CEC", "Alexa", "HDMI-CEC و Alexa"}[Platform.tvMode(this)]);
@@ -10447,17 +10512,9 @@ public class MainActivity extends Activity {
         final Runnable back = this::showAdhanAfter;
         l.add("⏳  الانتظار بعد الدعاء قبل العودة:  " + prefs.getInt("adhan_wait", 3) + " ث");
         a.add(() -> numberDialog("الانتظار بعد الدعاء (ثوانٍ)", "adhan_wait", 3, 0, 60, " ث", null, null, back, back));
-        l.add("↩  العودة للتطبيق/الفيديو السابق بعد الانتهاء:  " + onOff(prefs.getBoolean("adhan_return", true)));
-        a.add(() -> {
-            prefs.edit().putBoolean("adhan_return", !prefs.getBoolean("adhan_return", true)).apply();
-            showAdhanAfter();
-        });
-        l.add("↩  بعد الأذان: الرجوع لأي تطبيق كان مفتوحاً (حتى بدون تشغيل):  " + onOff(prefs.getBoolean("ret_any_app", false)));
-        a.add(() -> {
-            prefs.edit().putBoolean("ret_any_app", !prefs.getBoolean("ret_any_app", false)).apply();
-            showAdhanAfter();
-        });
-        l.add("💬  رسالة «جارٍ العودة لآخر تطبيق» بعد الأذان والقرآن:  " + onOff(prefs.getBoolean("ret_notice", true)));
+        afterRow(l, a, "بعد الأذان", AfterEvent.ADHAN, back);
+        l.add("💬  رسالة قصيرة عند الانتهاء («جارٍ العودة لآخر تطبيق…»، للأذان والقرآن والأذكار):  "
+                + onOff(prefs.getBoolean("ret_notice", true)));
         a.add(() -> {
             prefs.edit().putBoolean("ret_notice", !prefs.getBoolean("ret_notice", true)).apply();
             showAdhanAfter();
