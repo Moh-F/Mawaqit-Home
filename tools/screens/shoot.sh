@@ -60,6 +60,7 @@ states() {
 ramadan() {
   sed 's#</map>#    <string name="ram_mode">on</string>\n</map>#' "$HERE/first.xml" > ram.xml
   picture "$1-ramadan" ram.xml
+  a logcat -d | grep -aE "MawaqitHome: (RAMADAN|MATCH)" | cut -c1-200
 }
 khatma() {
   sed 's#</map>#    <boolean name="kh_on" value="true" />\n    <int name="kh_pos" value="6224" />\n</map>#' "$HERE/first.xml" > kh.xml

@@ -2206,6 +2206,7 @@ public class MainActivity extends Activity {
             timesMissing = true;
         }
         updateTimesBadge();
+        ramUpdate(true);                                                // the times are here (or gone): not only at the next minute
     }
 
     private static int parseHm(String s) {
