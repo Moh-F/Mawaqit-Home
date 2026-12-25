@@ -348,7 +348,7 @@
         return ((times[p] + (t === 'pre' ? -(o.h || 0) : (o.h || 0))) % 1440 + 1440) % 1440;
     }
 
-    /** Next fire time (ms) of an item within 8 days, honouring its day mask (bit0 = Sunday). */
+    /** Next fire time (ms) of an item within 8 days, honouring its day mask (bit0 = Sunday) and its first day (o.from). */
     function itemNext(o, timesForDate, now) {
         now = now || Date.now();
         var mask = o.d === undefined ? 127 : o.d;
@@ -362,7 +362,7 @@
             if (m < 0) continue;
             var t = new Date(date.getFullYear(), date.getMonth(), date.getDate(),
                 Math.floor(m / 60), m % 60, 0, 0).getTime();
-            if (t <= now) continue;
+            if (t <= now || (o.from && t < o.from)) continue;
             if (mask & (1 << date.getDay())) return t;
         }
         return 0;

@@ -58,6 +58,14 @@
         quran_on: true, quran_items: [], q_reciter: 'Alafasy_128kbps', q_size: 100,
         q_wa: true,                 // Quran through Web Audio: ayahs scheduled back to back on the audio clock (no gap)
                 q_join: 200,                // ms cut from the end of each ayah file so the ayahs run on as one recitation
+        // khatma (js/khatma.js): the whole Quran over kh_days days, read at kh_times; kh_pos = the ayah it goes on with (1 .. 6236)
+        kh_on: false, kh_days: 30, kh_start: 0, kh_pos: 1,
+        kh_ram: false,              // it waits for the first day of Ramadan, then kh_start is fixed
+        kh_times: [{t: 'pre', p: 1, h: 45}, {t: 'pre', p: 3, h: 45}, {t: 'post', p: 4, h: 60}],
+        kh_catch: true,             // missed readings are spread over the rest (off: the khatma ends later)
+        kh_r: '', kh_v: 0,          // reciter ('' = the default one) and TV volume (0 = leave it)
+        kh_rep: false,              // a new khatma starts by itself the day after
+        kh_done: 0, kh_last: 0,     // finished khatmas, and when the last one ended
         quran_after: 0,             // before 1.20.0 (0 stay in the app, 1 previous app); the same fallback
         // what happens when an event ends (MHCore.AFTER): -1 not chosen yet, 0 home screen, 2 last app, 3 the app {id, name}
         after_adhan: -1, after_iqama: -1, after_quran: -1, after_azkar: -1, after_sleep: -1,

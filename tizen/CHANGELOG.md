@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.22.0
+- Quran khatma (Settings > Quran > "ختمة القرآن"): choose how long it takes and when to read, and the TV divides the whole Quran over these times. Every reading goes on at the ayah where the last one stopped, also after Back, an adhan or switching the TV off, and ends at the end of a page of the Madinah mushaf. A reading that crosses into the next surah goes on by itself.
+- It can start today, tomorrow or with the first of Ramadan. Missed readings are spread over the rest so it ends on time, or, if you prefer, the amount stays the same and it ends later. Own reciter and TV volume, a jump to any juz or surah, and a new khatma afterwards if you want one.
+- A khatma reading and another reading or adhkar at the same time wait for each other.
+- ختمة القرآن (الإعدادات ← القرآن الكريم ← «ختمة القرآن»): تختار المدة وأوقات القراءة، والتلفاز يقسّم القرآن كاملاً عليها. كل قراءة تكمل من الآية التي توقفت عندها، حتى بعد الرجوع أو الأذان أو إطفاء التلفاز، وتنتهي عند آخر صفحة من مصحف المدينة. وإذا وصلت لسورة جديدة تكمل وحدها.
+- تبدأ اليوم أو غداً أو مع أول رمضان. ما يفوت يُوزَّع على الباقي فتنتهي في موعدها، أو يبقى المقدار ثابتاً وتتأخر النهاية. قارئ وصوت خاصان بها، والانتقال لأي جزء أو سورة، وختمة جديدة بعد الانتهاء لمن يريد.
+- إذا جاء وقت قراءة أخرى أو أذكار أثناء ورد الختمة، ينتظر أحدهما الآخر.
+
 ## 1.20.1
 - Choosing the mosque with the phone: on the first start the TV shows a QR code. The phone page (Arabic, German, English) finds the mosque's page by city or name, takes the link of the mosque's page and sends it to the TV, encrypted. The link can still be typed with the remote. Same place in the settings: "رابط صفحة المسجد".
 - Links of the mobile page and shared texts that contain the link are understood; a link that is no mosque page is refused.
