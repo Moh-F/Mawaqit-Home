@@ -14,7 +14,7 @@ var ctx = {console: {log: function () {}}, JSON: JSON, Uint8Array: Uint8Array, E
     }};
 ctx.window = ctx;
 vm.createContext(ctx);
-['i18n.js', 'lang-en.js', 'lang-de.js', 'core.js', 'store.js', 'stats.js'].forEach(function (f) {
+['i18n.js', 'lang-en.js', 'lang-de.js', 'core.js', 'store.js', 'stats.js', 'crypto.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'tizen', 'js', f), 'utf8'), ctx, {filename: f});
 });
 var Log = ctx.Log, Store = ctx.Store, S = ctx.Stats._;
@@ -79,6 +79,42 @@ t('ping: message once, block, old version', function () {
     ctx.I18N.use('ar');
 });
 
+t('the code of this TV: fingerprint sent, code kept, a copied id is replaced', function () {
+    ctx.tizen = {systeminfo: {getCapability: function (k) { return /tizenid$/.test(k) ? 'T-ID' : '3.0'; }}};
+    var sha = function (x) { return nodeCrypto.createHash('sha256').update('mawaqit-home-tizen-lic-v1:' + x).digest('hex'); };
+    answer = {code: 'MHT-3B9C-2D7E'};
+    S.ping();
+    var b = sent[sent.length - 1].body, id = b.id;
+    assert.deepStrictEqual([b.fp, b.fp2], [sha('tid:T-ID'), undefined]);
+    assert.strictEqual(ctx.Stats.code(), 'MHT-3B9C-2D7E');
+    ctx.webapis = {productinfo: {getDuid: function () { return 'D-UID'; }}};
+    answer = {code: null};                            // no answer about the code: the known one stays
+    S.ping();
+    b = sent[sent.length - 1].body;
+    assert.deepStrictEqual([b.fp, b.fp2], [sha('duid:D-UID'), sha('tid:T-ID')]);
+    assert.strictEqual(ctx.Stats.code(), 'MHT-3B9C-2D7E');
+    assert.ok(!/T-ID|D-UID/.test(JSON.stringify(sent)));
+    var c = sent.length;
+    answer = {newId: true};
+    S.ping();
+    assert.strictEqual(sent.length, c + 2);           // once more with an own id, never in a circle
+    assert.notStrictEqual(sent[c + 1].body.id, id);
+    assert.ok(/^[0-9a-f]{32}$/.test(sent[c + 1].body.id));
+    answer = {};
+});
+
+t('a reset of the settings keeps who this TV is', function () {
+    ctx.localStorage.key = function (i) { return Object.keys(mem)[i]; };
+    ctx.localStorage.removeItem = function (k) { delete mem[k]; };
+    Object.defineProperty(ctx.localStorage, 'length', {get: function () { return Object.keys(mem).length; }});
+    var id = Store.get('stats_id');
+    Store.set('ui_size', 120);
+    Store.reset();
+    assert.strictEqual(Store.get('ui_size'), 100);
+    assert.strictEqual(Store.get('stats_id'), id);
+    assert.strictEqual(ctx.Stats.code(), 'MHT-3B9C-2D7E');
+});
+
 t('nothing is sent when switched off, and the id is not part of a backup', function () {
     Store.set('stats', false);
     var c = sent.length;
@@ -86,6 +122,6 @@ t('nothing is sent when switched off, and the id is not part of a backup', funct
     S.ping(); S.sendReports();
     assert.strictEqual(sent.length, c);
     assert.strictEqual(S.queue().length, 0);
-    assert.ok(!('stats_id' in Store.snapshot()));
+    assert.ok(!('stats_id' in Store.snapshot()) && !('dev_code' in Store.snapshot()));
 });
 console.log(n + ' tests passed');
