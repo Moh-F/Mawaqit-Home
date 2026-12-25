@@ -59,14 +59,14 @@ states() {
 # the Quran screen with a translation from QuranEnc.com: a short surah, and the longest ayah
 quran() {
   now='$(date +%s)000'
-  for x in "1 short" "2 long"; do
+  for x in "1 short 2" "2 long 15"; do          # item, name, seconds until its sound has started
     set -- "$1" $x
     sed 's#</map>#    <string name="q_tr">german_bubenheim</string>\n    <string name="q_tr_lang">de</string>\n    <string name="quran_items">[{\&quot;id\&quot;:1,\&quot;s\&quot;:108,\&quot;a\&quot;:2,\&quot;b\&quot;:3},{\&quot;id\&quot;:2,\&quot;s\&quot;:2,\&quot;a\&quot;:282,\&quot;b\&quot;:282}]</string>\n</map>#' "$HERE/first.xml" > quran.xml
     picture "$1-quran-$3" quran.xml
     a logcat -c
     a shell "am start -n $PKG/.MainActivity --el quran $2 --el quran_at $now --el quran_due $now" > /dev/null
     for _ in $(seq 20); do a logcat -d | grep -qa "MawaqitHome: QURAN: .*translation" && break; sleep 1; done
-    sleep 2
+    sleep "$4"
     a exec-out screencap -p > "$OUT/$1-quran-$3.png"
     a logcat -d | grep -aE "MawaqitHome: QURAN" | cut -c1-220
   done

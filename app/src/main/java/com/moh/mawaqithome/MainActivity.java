@@ -8544,6 +8544,7 @@ public class MainActivity extends Activity {
         qAyah.setText(sb);
     }
 
+    private static final float TR_LINES = 0.85f;          // the fonts leave room for Arabic marks, too much for other letters
     private TextView qTrText, qTrSrc;
     private QuranTr.Sura qTr;                     // translation of the surah being read, null = none (or not loaded yet)
 
@@ -8617,7 +8618,7 @@ public class MainActivity extends Activity {
             int need = textHeight(txt, tp, w, 1.45f);
             if (tr) {
                 tt.setTextSize(Math.max(trMin, size * part));
-                need += textHeight(qTrText.getText(), tt, w, 1.15f);
+                need += textHeight(qTrText.getText(), tt, w, TR_LINES);
             }
             if (need <= h) break;
             size *= 0.93f;
@@ -8892,7 +8893,7 @@ public class MainActivity extends Activity {
         qTrText.setTypeface(tf(false));
         qTrText.setTextColor(0xE6FFFFFF);
         qTrText.setGravity(Gravity.CENTER);
-        qTrText.setLineSpacing(0f, 1.15f);
+        qTrText.setLineSpacing(0f, TR_LINES);
         qTrText.setPadding(dp(16), dp(4), dp(16), dp(4));
         qTrText.setVisibility(View.GONE);
         pair.addView(qTrText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
