@@ -56,6 +56,21 @@ states() {
     a exec-out screencap -p > "$OUT/$1-$v.png"
   done
 }
+# the Quran screen with a translation from QuranEnc.com: a short surah, and the longest ayah
+quran() {
+  now='$(date +%s)000'
+  for x in "1 short" "2 long"; do
+    set -- "$1" $x
+    sed 's#</map>#    <string name="q_tr">german_bubenheim</string>\n    <string name="q_tr_lang">de</string>\n    <string name="quran_items">[{\&quot;id\&quot;:1,\&quot;s\&quot;:108,\&quot;a\&quot;:2,\&quot;b\&quot;:3},{\&quot;id\&quot;:2,\&quot;s\&quot;:2,\&quot;a\&quot;:282,\&quot;b\&quot;:282}]</string>\n</map>#' "$HERE/first.xml" > quran.xml
+    picture "$1-quran-$3" quran.xml
+    a logcat -c
+    a shell "am start -n $PKG/.MainActivity --el quran $2 --el quran_at $now --el quran_due $now" > /dev/null
+    for _ in $(seq 20); do a logcat -d | grep -qa "MawaqitHome: QURAN: .*translation" && break; sleep 1; done
+    sleep 2
+    a exec-out screencap -p > "$OUT/$1-quran-$3.png"
+    a logcat -d | grep -aE "MawaqitHome: QURAN" | cut -c1-220
+  done
+}
 turned() {       # name, size: turns the running app without a restart
   a shell wm size "$2"; sleep 12
   a exec-out screencap -p > "$OUT/$1.png"
@@ -67,7 +82,9 @@ for s in $SIZES; do
   picture "$name" "$HERE/first.xml"
   [ "${OLD:-0}" = 1 ] && picture "old-$name" old.xml
   case $name in
-    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml ;;      # asks for the mosque
+    tv-1080p) quran tv-1080p; sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml ;;      # asks for the mosque
+    phone-small-up) quran phone-small-up ;;
+    phone-small-wide) quran phone-small-wide ;;
     phone-up) states phone-up; picture phone-up-again "$HERE/first.xml"; turned phone-up-turned 2340x1080 ;;
     tablet-wide) states tablet-wide; picture tablet-wide-again "$HERE/first.xml"; turned tablet-wide-turned 1600x2560 ;;
   esac

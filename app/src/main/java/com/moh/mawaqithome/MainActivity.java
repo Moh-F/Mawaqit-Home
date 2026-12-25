@@ -7364,7 +7364,7 @@ public class MainActivity extends Activity {
     private boolean syncExcluded(String k) {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
-                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("ntf_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
+                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("ntf_") || k.startsWith("po_") || k.equals("q_tr") || k.startsWith("q_tr_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.startsWith("after_") || k.equals("strip_lift") || k.equals("ui_panel")
                 || k.equals(Look.KEY)) return true;
@@ -8544,11 +8544,64 @@ public class MainActivity extends Activity {
         qAyah.setText(sb);
     }
 
-    /** Largest text size at which the whole ayah fits the middle area (never under the header or the footer). */
+    private TextView qTrText, qTrSrc;
+    private QuranTr.Sura qTr;                     // translation of the surah being read, null = none (or not loaded yet)
+
+    /** Loads the chosen translation of a surah beside the reading, which never waits for it. */
+    private void loadQuranTr(final int surah) {
+        qTr = null;
+        final String key = prefs.getString(QuranTr.KEY, ""), lang = prefs.getString(QuranTr.LANG, "");
+        if (key.isEmpty()) return;
+        final QuranTr store = quranTr();
+        new Thread(() -> {
+            try {
+                final QuranTr.Sura x = store.sura(key, lang, surah, System.currentTimeMillis());
+                runOnUiThread(() -> {
+                    if (!quranRunning || azkarMode || qSurah != surah || !key.equals(prefs.getString(QuranTr.KEY, ""))) return;
+                    qTr = x;
+                    AppLog.info("QURAN", "translation of surah " + surah + ": " + x.credit(0));
+                    showQuranTr();
+                    fitAyah();
+                });
+            } catch (IOException e) {
+                AppLog.info("QURAN", "translation: " + e);
+            } catch (Exception e) {
+                AppLog.error("QURAN", "translation " + key + " surah " + surah, e);
+            }
+        }, "quran-tr").start();
+    }
+
+    private QuranTr quranTr() {
+        return new QuranTr(new File(getFilesDir(), "quran_tr"), QuranTr::http);
+    }
+
+    /** The translation under the ayah on the screen (none for the Bismillah before a surah) and the line that names it. */
+    private void showQuranTr() {
+        if (qTrText == null || qTrSrc == null) return;
+        boolean on = !azkarMode && qTr != null && qTr.surah == qSurah && qLastIdx >= 0
+                && quranPlayer != null && qTr.text.size() == quranPlayer.surahAyahs;       // both count the same ayahs
+        String t = on && !qBism ? qTr.at(qAyahNo) : "";
+        qTrText.setText(t);
+        qTrText.setTextDirection(on && qTr.rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        qTrText.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE);
+        qTrSrc.setText(on ? qTr.credit(qBism ? 0 : qAyahNo) : "");
+        qTrSrc.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    private static int textHeight(CharSequence t, android.text.TextPaint p, int w, float spacing) {
+        return new android.text.StaticLayout(t, p, Math.max(1, w), android.text.Layout.Alignment.ALIGN_CENTER, spacing, 0f, false).getHeight();
+    }
+
+    /**
+     * Largest text size at which the whole ayah fits the middle area (never under the header or the footer).
+     * Its translation gets 45% of that size (times q_tr_size), and both have to fit together.
+     */
     private void fitAyah() {
         if (qAyah == null || qMid == null) return;
         int w = qMid.getWidth() - qAyah.getPaddingLeft() - qAyah.getPaddingRight();
         int h = qMid.getHeight() - qAyah.getPaddingTop() - qAyah.getPaddingBottom();
+        boolean tr = qTrText != null && qTrText.getVisibility() == View.VISIBLE;
+        if (tr) h -= qTrText.getPaddingTop() + qTrText.getPaddingBottom();
         if (w <= 0 || h <= 0) {
             qMid.post(this::fitAyah);
             return;
@@ -8556,15 +8609,22 @@ public class MainActivity extends Activity {
         float max = fs(48) * prefs.getInt("q_text_pct", 100) / 100f, min = fs(12);
         android.text.TextPaint tp = new android.text.TextPaint(qAyah.getPaint());
         CharSequence txt = qAyah.getText();
+        android.text.TextPaint tt = tr ? new android.text.TextPaint(qTrText.getPaint()) : null;
+        float part = 0.45f * prefs.getInt(QuranTr.SIZE, 100) / 100f, trMin = fs(9);
         float size = max;
         while (size > min) {
             tp.setTextSize(size);
-            android.text.StaticLayout sl = new android.text.StaticLayout(txt, tp, w, android.text.Layout.Alignment.ALIGN_CENTER,
-                    1.45f, 0f, false);
-            if (sl.getHeight() <= h) break;
+            int need = textHeight(txt, tp, w, 1.45f);
+            if (tr) {
+                tt.setTextSize(Math.max(trMin, size * part));
+                need += textHeight(qTrText.getText(), tt, w, 1.15f);
+            }
+            if (need <= h) break;
             size *= 0.93f;
         }
-        qAyah.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(min, size));
+        size = Math.max(min, size);
+        qAyah.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+        if (tr) qTrText.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(trMin, size * part));
     }
     private boolean quranRunning;
     /** Another app was on screen when the reading started; which "after" setting applies; started by hand. */
@@ -8686,6 +8746,7 @@ public class MainActivity extends Activity {
         int tvq = prefs.getInt("tvvol_quran", 0);
         float vol = tvq > 0 ? 1f : prefs.getInt("quran_vol", 70) / 100f;
         TvVolume.apply(this, tvq, "quran");
+        loadQuranTr(surah);
         quranPlayer = new QuranPlayer(this, surah, o.optInt("a", 0), o.optInt("b", 0), bases, vol, new QuranPlayer.Cb() {
             @Override
             public void onAyah(int ayah, String text, boolean bismillah, int index, int total) {
@@ -8701,6 +8762,7 @@ public class MainActivity extends Activity {
                 qAyahText = text;
                 setAyahWords(text);
                 paintAyah(-1);
+                showQuranTr();
                 fitAyah();
                 if (qMeta != null && quranPlayer != null) qMeta.setText(quranMetaText());
                 handler.removeCallbacks(qTick);
@@ -8822,9 +8884,37 @@ public class MainActivity extends Activity {
         qAyah.setLineSpacing(0f, 1.45f);
         qAyah.setPadding(dp(16), dp(4), dp(16), dp(4));
         qAyah.setText("جارٍ التجهيز…");
-        qMid.addView(qAyah, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        LinearLayout pair = new LinearLayout(this);                    // the ayah and, when one is chosen, its translation
+        pair.setOrientation(LinearLayout.VERTICAL);
+        pair.addView(qAyah, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        qTrText = new TextView(this);
+        qTrText.setTypeface(tf(false));
+        qTrText.setTextColor(0xE6FFFFFF);
+        qTrText.setGravity(Gravity.CENTER);
+        qTrText.setLineSpacing(0f, 1.15f);
+        qTrText.setPadding(dp(16), dp(4), dp(16), dp(4));
+        qTrText.setVisibility(View.GONE);
+        pair.addView(qTrText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        qMid.addView(pair, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        // the line below takes its place away from the middle when it appears: fit again
+        qMid.addOnLayoutChangeListener((v, x0, y0, x1, y1, ox0, oy0, ox1, oy1) -> {
+            if (oy1 > oy0 && y1 - y0 != oy1 - oy0) v.post(this::fitAyah);
+        });
         col.addView(qMid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        qTrSrc = new TextView(this);
+        qTrSrc.setTypeface(tf(false));
+        qTrSrc.setTextColor(0x99FFFFFF);
+        qTrSrc.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(11));
+        qTrSrc.setGravity(Gravity.CENTER);
+        qTrSrc.setTextDirection(View.TEXT_DIRECTION_LTR);
+        qTrSrc.setMaxLines(2);
+        qTrSrc.setVisibility(View.GONE);
+        col.addView(qTrSrc, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         qInfo = new TextView(this);
         qInfo.setTypeface(tf(false));
@@ -8870,6 +8960,7 @@ public class MainActivity extends Activity {
         if (azkarMode && qMeta != null) qMeta.setText(azMeta());
         setAyahWords(qAyahText);
         paintAyah(qWordShown >= 0 ? qWordShown : -1);
+        showQuranTr();
         fitAyah();
     };
 
@@ -9081,6 +9172,13 @@ public class MainActivity extends Activity {
         a.add(this::showQuranVoice);
         l.add("🎨  مظهر صفحة القرآن (تتبّع الكلمات، شريط التقدم، الألوان…)");
         a.add(this::showQuranLook);
+        l.add("🌍  ترجمة المعاني تحت الآية (من QuranEnc.com):  "
+                + (prefs.getString(QuranTr.KEY, "").isEmpty() ? "بدون" : prefs.getString(QuranTr.NAME, "")));
+        a.add(() -> pickTranslation(back));
+        if (!prefs.getString(QuranTr.KEY, "").isEmpty()) {
+            l.add("🔠  حجم خط الترجمة (بالنسبة إلى حجم الآية):  " + prefs.getInt(QuranTr.SIZE, 100) + "%");
+            a.add(() -> numberDialog("حجم خط الترجمة", QuranTr.SIZE, 100, 60, 160, "%", null, null, back, back));
+        }
         long nx = prefs.getLong("next_quran", 0L);
         JSONObject ni = QuranSched.find(prefs, prefs.getLong("next_quran_id", -1L));
         l.add("ℹ  القراءة القادمة:  " + (!prefs.getBoolean("quran_on", true) || nx == 0L || ni == null ? "—"
@@ -9088,6 +9186,55 @@ public class MainActivity extends Activity {
                 + new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(nx))));
         a.add(this::showQuranSettings);
         menu("📖 القرآن الكريم", l, a, this::showLauncherSettings);
+    }
+
+    /** Language, then one of its translations. The names are those of the source, never translated. */
+    private void pickTranslation(final Runnable back) {
+        final String title = "ترجمة المعاني تحت الآية";
+        final String[] names = new String[QuranTr.LANGS.length + 1];
+        names[0] = "بدون";
+        int sel = 0;
+        for (int i = 0; i < QuranTr.LANGS.length; i++) {
+            names[i + 1] = QuranTr.LANGS[i][1];
+            if (!prefs.getString(QuranTr.KEY, "").isEmpty() && QuranTr.LANGS[i][0].equals(prefs.getString(QuranTr.LANG, ""))) sel = i + 1;
+        }
+        choice(title, names, sel, i -> {
+            if (i == 0) {
+                prefs.edit().remove(QuranTr.KEY).apply();
+                back.run();
+                return;
+            }
+            final String[] lang = QuranTr.LANGS[i - 1];
+            toast("جاري تحميل قائمة الترجمات…");
+            new Thread(() -> {
+                List<QuranTr.Info> got = new ArrayList<>();
+                try {
+                    got = quranTr().list(lang[0], System.currentTimeMillis());
+                } catch (Exception e) {
+                    AppLog.info("QURAN", "translation list: " + e);
+                }
+                final List<QuranTr.Info> l = got;
+                runOnUiThread(() -> {
+                    if (isFinishing() || topDlg != null && topDlg.isShowing()) return;       // another menu was opened meanwhile
+                    if (l.isEmpty()) {
+                        toast("تعذّر تحميل الترجمات — تحقق من الإنترنت");
+                        pickTranslation(back);
+                        return;
+                    }
+                    String[] t = new String[l.size()];
+                    int at = -1;
+                    for (int k = 0; k < t.length; k++) {
+                        t[k] = l.get(k).title;
+                        if (l.get(k).key.equals(prefs.getString(QuranTr.KEY, ""))) at = k;
+                    }
+                    choice(lang[1], t, at, k -> {
+                        prefs.edit().putString(QuranTr.LANG, lang[0]).putString(QuranTr.NAME, l.get(k).title)
+                                .putString(QuranTr.KEY, l.get(k).key).apply();
+                        back.run();
+                    }, () -> pickTranslation(back));
+                });
+            }, "quran-tr-list").start();
+        }, back);
     }
 
     /** The readings that start by themselves. */

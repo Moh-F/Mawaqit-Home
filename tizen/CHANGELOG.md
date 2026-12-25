@@ -1,5 +1,11 @@
 # Mawaqit Home for Samsung TV
 
+## 1.23.0
+- Translation of the meanings under the ayah, off until you choose one: Quran → "Translation under the ayah" → language → translation. Ten languages, with the translations that QuranEnc.com publishes for each. The size of the translation has its own setting.
+- The name of the translation, its version and QuranEnc.com are on the screen, and a new version replaces the old one by itself. Surahs read lately also show their translation without the internet. The recitation never waits for it.
+- ترجمة المعاني تحت الآية، مطفأة حتى تختار واحدة: القرآن ← «ترجمة المعاني تحت الآية» ← اللغة ← الترجمة. عشر لغات، وفي كل لغة الترجمات التي ينشرها موقع QuranEnc.com. ولحجم الترجمة خيار مستقل.
+- يظهر على الشاشة اسم الترجمة ورقم إصدارها ومصدرها، والإصدار الجديد يحلّ محل القديم وحده. السور التي قُرئت مؤخراً تظهر ترجمتها بلا إنترنت أيضاً، والتلاوة لا تنتظر الترجمة أبداً.
+
 ## 1.21.0
 - Notifications over another app, on TVs that allow it: some minutes before a prayer (same time as the bubble) and at the prayer time when the app does not open itself for the adhan. Each has its own switch in Adhan → before the adhan. Not shown while the app is on the screen, where the bubble and the adhan already say it.
 - "Try a TV notification" in the same page shows whether this TV allows it. Older models do not.
