@@ -665,6 +665,7 @@ public class MainActivity extends Activity {
         LogCloud.install(this);
         final Context statsCtx = getApplicationContext();
         AppLog.errorHook = () -> Stats.reportSoon(statsCtx);   // error details to the shared dashboard
+        AdbBridge.forgetHelper(this);
         handler.postDelayed(logCloudTick, 25_000L);
         handler.postDelayed(() -> azPrefetch(false), 90_000L);
         buildPreBadge();
@@ -5440,8 +5441,10 @@ public class MainActivity extends Activity {
         a.add(this::showHaSettings);
         l.add("🔌  اتصال ADB الذاتي:  " + (AdbShell.selfBlocked(this) ? "محظور" : "متاح"));
         a.add(this::showAdbDialog);
-        l.add("🌉  جسر ADB (للفاير ستيك):  " + bridgeState());
-        a.add(this::showBridge);
+        if (Platform.get(this) == Platform.FIRE_TV || AdbShell.selfBlocked(this) || AdbBridge.on(this)) {
+            l.add("🌉  جسر ADB:  " + bridgeState());
+            a.add(this::showBridge);
+        }
         l.add("🔒  مدير الجهاز (لإطفاء الشاشة):  " + (adminActive() ? "مفعّل" : "غير مفعّل"));
         a.add(this::showAdminDialog);
         l.add("⚙  فتح إعدادات الجهاز (أندرويد / Fire TV)");
@@ -11666,63 +11669,29 @@ public class MainActivity extends Activity {
         menu("التحديثات", l, a, this::backToGroup);
     }
 
-    // ---- ADB bridge: a Fire Stick reaches its own ADB through this app on another device
+    // ---- ADB bridge: how a Fire Stick reaches its own ADB (AdbLoop)
 
     private String bridgeState() {
         if (AdbBridge.on(this)) return AdbBridge.ready(this) ? "يعمل ✓" : "لا يعمل الآن ✗";
-        return AdbBridge.sharing(this) ? "هذا الجهاز يساعد" : "إيقاف";
+        return "إيقاف";
     }
 
     private void showBridge() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        if (Platform.get(this) == Platform.FIRE_TV || AdbShell.selfBlocked(this)) {
-            boolean loop = AdbBridge.loopOn(this);
-            l.add("⚡  بدون جهاز آخر (جرّبه أولاً):  " + onOff(loop));
-            a.add(() -> {
-                if (!loop) startLoop();
-                else {
-                    prefs.edit().putBoolean("br_loop", false).putBoolean("br_ok", false).apply();
-                    showBridge();
-                }
-            });
-            l.add("🔗  ربط بجهاز مساعد (رمز من 8 أرقام)");
-            a.add(this::pairBridge);
-            if (prefs.getString("br_code", "").length() == 8) {
-                l.add("🌉  استخدام الجهاز المساعد:  " + onOff(AdbBridge.helperOn(this)));
-                a.add(() -> {
-                    prefs.edit().putBoolean("br_use", !prefs.getBoolean("br_use", false)).apply();
-                    showBridge();
-                });
-            }
-            if (AdbBridge.on(this)) {
-                String err = prefs.getString("br_err", "");
-                l.add("🔍  فحص الآن:  " + (AdbBridge.ready(this) ? "آخر اتصال نجح ✓" : err.isEmpty() ? "لم يُجرَّب بعد" : err));
-                a.add(() -> testBridge(false));
-            }
-        } else {
-            l.add("🤝  مساعدة الفاير ستيك من هذا الجهاز:  " + onOff(AdbBridge.sharing(this)));
-            a.add(() -> {
-                boolean on = !AdbBridge.sharing(this);
-                SharedPreferences.Editor ed = prefs.edit().putBoolean("br_share", on);
-                if (on) ed.putBoolean("bg_keep", true);               // the helper has to answer with the screen off too
-                ed.apply();
-                if (on) KeepAlive.sync(this);
-                AdbBridge.sync(this);
-                if (on && !AdbBridge.relayRunning()) toast("تعذّر تشغيل الجسر — أعد تشغيل التطبيق");
+        boolean on = AdbBridge.on(this);
+        l.add("🌉  استخدام الجسر:  " + onOff(on));
+        a.add(() -> {
+            if (!on) startLoop();
+            else {
+                prefs.edit().putBoolean("br_loop", false).putBoolean("br_ok", false).apply();
                 showBridge();
-            });
-            if (AdbBridge.sharing(this)) {
-                String c = AdbBridge.shareCode(this);
-                l.add("🔢  رمز الربط:  \u2066" + c.substring(0, 4) + " " + c.substring(4) + "\u2069");
-                a.add(() -> bridgeHelp());
-                l.add("♻  رمز جديد (يلغي الربط القديم)");
-                a.add(() -> {
-                    AdbBridge.newShareCode(this);
-                    AdbBridge.sync(this);
-                    showBridge();
-                });
             }
+        });
+        if (on) {
+            String err = prefs.getString("br_err", "");
+            l.add("🔍  فحص الآن:  " + (AdbBridge.ready(this) ? "آخر اتصال نجح ✓" : err.isEmpty() ? "لم يُجرَّب بعد" : err));
+            a.add(() -> testBridge(false));
         }
         l.add("ℹ  كيف يعمل الجسر؟");
         a.add(this::bridgeHelp);
@@ -11731,15 +11700,13 @@ public class MainActivity extends Activity {
 
     private void bridgeHelp() {
         showInfo("جسر ADB",
-                "نظام Fire OS يمنع التطبيق من الاتصال بـ ADB على جهازه نفسه، ويسمح به من جهاز آخر في البيت. "
-                        + "لذلك توجد طريقتان:\n\n"
-                        + "⚡ بدون جهاز آخر: اتصال داخلي (VPN) يظهر للنظام كأنه من جهاز آخر، ولا يخرج منه شيء. جرّبها أولاً.\n\n"
-                        + "🔗 بجهاز مساعد: يمرّ الاتصال عبر Mawaqit Home على Google TV أو الجوال.\n"
-                        + "1) على الجهاز المساعد: افتح «جسر ADB» وفعّل «مساعدة الفاير ستيك»، فيظهر رمز الربط.\n"
-                        + "2) على الفاير ستيك: فعّل «تصحيح ADB» من خيارات المطوّر، ثم «ربط بجهاز مساعد» واكتب الرمز.\n"
+                "نظام Fire OS يمنع التطبيق من الاتصال بـ ADB على جهازه نفسه. "
+                        + "الجسر اتصال داخلي (VPN) يفتحه التطبيق لثوانٍ عند كل أمر، فيقبله النظام. لا يخرج منه أي شيء من الجهاز، ولا يحتاج جهازاً آخر.\n\n"
+                        + "1) فعّل «تصحيح ADB» من خيارات المطوّر.\n"
+                        + "2) شغّل الجسر ووافق على طلب اتصال VPN.\n"
                         + "3) وافق على نافذة «Allow USB debugging?» واختر «Always allow».\n\n"
-                        + "يفيد في تثبيت التحديثات وإطفاء الجهاز وتفعيل زر Home. ويجب أن يكون الجهاز المساعد شغّالاً وعلى نفس الشبكة. "
-                        + "الجهاز المساعد يعيد الاتصال فقط إلى الجهاز الذي طلبه، وبالرمز الصحيح.",
+                        + "إذا رفض الجهاز: أطفئ «تصحيح ADB»، أعد تشغيل الجهاز، ثم فعّله من جديد.\n\n"
+                        + "يفيد في تثبيت التحديثات وإطفاء الجهاز وتفعيل زر Home. لا يعمل مع برنامج VPN آخر في نفس الوقت.",
                 null, "حسناً", this::showBridge, null, null, null, null);
     }
 
@@ -11750,7 +11717,7 @@ public class MainActivity extends Activity {
                     null, "حسناً", this::showBridge, null, null, null, null);
             return;
         }
-        showInfo("⚡ بدون جهاز آخر",
+        showInfo("🌉 تشغيل الجسر",
                 "يفتح التطبيق اتصالاً داخلياً لثوانٍ عند كل أمر، فيقبله النظام. لا يخرج منه أي شيء من الجهاز.\n\n"
                         + "ستظهر نافذتان، وافق عليهما:\n"
                         + "1) طلب اتصال VPN (Connection request): اختر OK.\n"
@@ -11771,20 +11738,6 @@ public class MainActivity extends Activity {
     private void loopAllowed() {
         prefs.edit().putBoolean("br_loop", true).putBoolean("br_ok", false).putBoolean("br_paired", false).apply();
         testBridge(true);
-    }
-
-    private void pairBridge() {
-        promptText("رمز الربط من الجهاز المساعد", "8 أرقام", "", v -> {
-            String c = AdbRelay.cleanCode(v);
-            if (c.isEmpty()) {
-                toast("الرمز 8 أرقام");
-                showBridge();
-                return;
-            }
-            prefs.edit().putString("br_code", c).putBoolean("br_use", true).putBoolean("br_ok", false)
-                    .putBoolean("br_paired", false).apply();
-            testBridge(true);
-        });
     }
 
     /** pairing: the system's window may appear; then a second, silent connection proves that the permission is lasting. */
@@ -11838,7 +11791,6 @@ public class MainActivity extends Activity {
     private final Runnable logCloudTick = new Runnable() {
         @Override public void run() {
             LogCloud.uploadAsync(MainActivity.this, "periodic", null);
-            AdbBridge.sync(MainActivity.this);
             AdbBridge.retry(MainActivity.this);
             handler.postDelayed(this, 15 * 60_000L);
         }

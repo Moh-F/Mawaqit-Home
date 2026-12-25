@@ -95,7 +95,7 @@ public final class AdbShell {
         AppLog.info("ADB", "key reset");
     }
 
-    /** One command. A bridge connection is closed after it: the helper may fall asleep at any time. */
+    /** One command. A bridge connection is closed after it: its private VPN lives only as long. */
     private static Object[] exec(Context c, String cmd) throws Exception {
         MiniAdb a = connect(c);
         try {
