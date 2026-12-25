@@ -15,7 +15,8 @@ import java.util.Set;
  */
 final class BackupRules {
     private static final Set<String> SECRET = new HashSet<>(Arrays.asList(
-            "sync_token", "bg_pexels", "bg_pixabay", "alexa_url", "alexa_sleep_url", "ha_url"));
+            "sync_token", "bg_pexels", "bg_pixabay", "alexa_url", "alexa_sleep_url", "ha_url",
+            "br_code", "br_share_code"));
 
     private BackupRules() { }
 

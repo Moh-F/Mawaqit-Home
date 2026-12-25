@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
  * Lets the launcher talk to the device's OWN adb daemon (port 5555) so it can run shell commands
  * a normal app is not allowed to (install updates silently, put the device to sleep).
  * Needs "ADB debugging" on; the first connection shows an "Allow USB debugging?" prompt.
+ * Fire OS refuses connections from the device itself; there the way leads through {@link AdbBridge} when it is paired.
  */
 public final class AdbShell {
 
@@ -26,8 +27,13 @@ public final class AdbShell {
 
     private AdbShell() {}
 
-    /** True when this device's adbd hung up on every self-connection last time (e.g. Fire OS). */
+    /** True when shell commands cannot run here now: self-ADB is refused and no working bridge is paired. */
     public static boolean blocked(Context c) {
+        return selfBlocked(c) && !AdbBridge.ready(c);
+    }
+
+    /** True when this device's adbd hung up on every self-connection last time (e.g. Fire OS). */
+    static boolean selfBlocked(Context c) {
         return c.getSharedPreferences("cfg", Context.MODE_PRIVATE).getBoolean("adb_blocked", false);
     }
 
@@ -54,6 +60,7 @@ public final class AdbShell {
     private static synchronized MiniAdb connect(Context c) throws Exception {
         if (conn != null) return conn;
         MiniAdb.Keys keys = MiniAdb.loadKeys(c.getFilesDir());
+        if (selfBlocked(c) && AdbBridge.on(c)) return AdbBridge.connect(c, keys);
         Throwable last = null;
         for (int round = 1; round <= 2; round++) {
             for (String h : hosts()) {
@@ -74,6 +81,7 @@ public final class AdbShell {
         String why = String.valueOf(last);
         if (why.contains("Broken pipe") || why.contains("EOF") || why.contains("reset")) {
             c.getSharedPreferences("cfg", Context.MODE_PRIVATE).edit().putBoolean("adb_blocked", true).apply();
+            if (AdbBridge.on(c)) return AdbBridge.connect(c, keys);
         }
         throw new Exception(why, last);
     }
@@ -85,6 +93,16 @@ public final class AdbShell {
         new File(c.getFilesDir(), "adbkey").delete();
         new File(c.getFilesDir(), "adbkey.pub").delete();
         AppLog.info("ADB", "key reset");
+    }
+
+    /** One command. A bridge connection is closed after it: the helper may fall asleep at any time. */
+    private static Object[] exec(Context c, String cmd) throws Exception {
+        MiniAdb a = connect(c);
+        try {
+            return a.shell(cmd);
+        } finally {
+            if (a != conn) a.close();
+        }
     }
 
     private static synchronized void reset() {
@@ -100,7 +118,7 @@ public final class AdbShell {
         final Context app = c.getApplicationContext();
         java.util.concurrent.Future<String[]> f = EXEC.submit(() -> {
             try {
-                Object[] r = connect(app).shell(cmd);
+                Object[] r = exec(app, cmd);
                 return new String[]{((Integer) r[0]) == 0 ? "ok" : "fail", String.valueOf(r[1])};
             } catch (Throwable t) {
                 reset();
@@ -125,7 +143,7 @@ public final class AdbShell {
                 boolean connFail = false;
                 String out;
                 try {
-                    Object[] r = connect(app).shell(cmd);
+                    Object[] r = exec(app, cmd);
                     ok = ((Integer) r[0]) == 0;
                     out = (String) r[1];
                 } catch (Throwable t) {

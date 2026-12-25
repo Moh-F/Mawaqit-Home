@@ -1,8 +1,11 @@
-## 2.2.0
+## 2.3.0
 - New: an encrypted backup of your settings that stays after uninstalling
 - New: FA IPTV on the same device pauses for the adhan and then goes on (with its next version)
 - Better: prayer times only from your mosque's page; a link that leads to another mosque or site is refused
 - Better: the app reports freezes and sudden stops, so they are fixed sooner
+
+## 2.2.1
+- New: ADB bridge for the Fire Stick: the connection goes through Mawaqit Home on a Google TV or phone, to install updates, put the stick to sleep and switch on the Home button. Under "TV and device → ADB bridge".
 
 ## 2.1.405
 - New: a new look on first install and after a reset, fitted to every screen

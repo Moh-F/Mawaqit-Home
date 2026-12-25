@@ -90,20 +90,22 @@ final class WakeUtil {
      * while this app is asleep.
      */
     static void adbClaimInput(Context ctx) {
-        if (AdbShell.blocked(ctx)) return;
+        if (AdbShell.selfBlocked(ctx)) return;
         AdbShell.run(ctx, "settings put global hdmi_control_auto_wakeup_enabled 1; input keyevent 224; "
                 + "cmd hdmi_control onetouchplay; sleep 8; cmd hdmi_control onetouchplay; sleep 12; "
                 + "cmd hdmi_control onetouchplay; sleep 20; cmd hdmi_control onetouchplay", null);
     }
 
+    // These three ask selfBlocked, not blocked: over the ADB bridge a Fire Stick must not start claiming the TV input.
+
     /** One quick "switch the TV to me" (used right before the adhan). */
     static void adbOneTouchPlay(Context ctx) {
-        if (AdbShell.blocked(ctx)) return;
+        if (AdbShell.selfBlocked(ctx)) return;
         AdbShell.run(ctx, "input keyevent 224; cmd hdmi_control onetouchplay", null);
     }
 
     static void adbWake(Context ctx) {
-        if (AdbShell.blocked(ctx)) {
+        if (AdbShell.selfBlocked(ctx)) {
             AppLog.info("WAKE", "adb wake skipped: self-ADB is not available on this device");
             return;
         }
