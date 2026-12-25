@@ -4,6 +4,12 @@
 - "A certain app" after an event, and the apps of the strip, now work on TVs that do not show their app list to other apps (2017 models): the best-known apps are offered instead, with "Try opening it now". An app is opened with every id known for it until one works.
 - «تطبيق معيّن» بعد الحدث، وتطبيقات الشريط، تعمل الآن على التلفاز الذي لا يعرض قائمة تطبيقاته (موديلات 2017): تظهر أشهر التطبيقات بدلاً منها، مع «جرّب فتحه الآن».
 
+## 1.21.0
+- Notifications over another app, on TVs that allow it: some minutes before a prayer (same time as the bubble) and at the prayer time when the app does not open itself for the adhan. Each has its own switch in Adhan → before the adhan. Not shown while the app is on the screen, where the bubble and the adhan already say it.
+- "Try a TV notification" in the same page shows whether this TV allows it. Older models do not.
+- إشعارات فوق التطبيقات الأخرى، على التلفازات التي تسمح بها: قبل الصلاة بنفس مهلة الفقاعة، ووقت الصلاة إذا كان التطبيق لا يفتح وحده للأذان. لكل منهما خيار في الأذان ← قبل الأذان.
+- «تجربة إشعار التلفاز» في نفس الصفحة تبيّن هل يسمح هذا التلفاز بها. الموديلات الأقدم لا تسمح.
+
 ## 1.20.1
 - Choosing the mosque with the phone: on the first start the TV shows a QR code. The phone page (Arabic, German, English) finds the mosque's page by city or name, takes the link of the mosque's page and sends it to the TV, encrypted. The link can still be typed with the remote. Same place in the settings: "رابط صفحة المسجد".
 - Links of the mobile page and shared texts that contain the link are understood; a link that is no mosque page is refused.

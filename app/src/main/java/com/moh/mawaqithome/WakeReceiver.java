@@ -16,6 +16,7 @@ public class WakeReceiver extends BroadcastReceiver {
         AppLog.init(ctx);
         TimeCfg.apply(ctx);
         AppLog.info("WAKE", "alarm fired");
+        PrayerNotify.run(ctx);
         try {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             if (pm != null && !pm.isInteractive() && !SamsungTv.on(WakeScheduler.prefs(ctx))) {   // Samsung TV app: stay asleep
