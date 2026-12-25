@@ -642,8 +642,17 @@
             $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = '0%';
             ['plT0', 'plT1', 'plKT'].forEach(function (id) { $(id).textContent = ''; $(id)._n = null; });
             $('plCount').textContent = $('plNote').textContent = '';
+            $('plTr').textContent = $('plSrc').textContent = '';
             $('plCtr').className = 'off';
             UI.show(pl, true);
+        },
+
+        /** The translation of the ayah on the screen (none for the Bismillah before a surah) and the line that names it. */
+        showTr: function (q) {
+            var it = q.items[q.i], x = q.tr && it && it.n ? q.tr.a[it.n - 1] : null;
+            $('plTr').textContent = x ? x.t : '';
+            $('plTr').style.direction = q.tr ? q.tr.d : 'ltr';
+            $('plSrc').textContent = q.tr ? q.tr.t + '  •  ' + q.tr.v + '  •  QuranEnc.com' + (x && x.f ? '  •  ' + T('الحواشي على الموقع') : '') : '';
         },
 
         /** Surah line under the title, like the Android player: reciter • Meccan/Medinan • ayahs • from–to. */
@@ -655,17 +664,21 @@
             return r;
         },
 
-        /** Largest size (up to q_size) at which the whole ayah fits the middle of the screen, wrapped over its lines. */
+        /**
+         * Largest size (up to q_size) at which the whole ayah fits the middle of the screen, wrapped over its lines.
+         * Its translation gets half of that size (times q_tr_size), and both have to fit together.
+         */
         fitText: function () {
-            var el = $('plText'), box = $('plMid');
+            var el = $('plBox'), box = $('plMid'), ar = $('plText'), tr = $('plTr'), half = tr.textContent ? Store.get('q_tr_size') / 200 : 0;
             var max = Math.round(96 * Store.get('q_size') / 100), min = 24;
             var h = box.clientHeight, w = box.clientWidth;
-            if (!h || !w) { el.style.fontSize = Math.round(70 * Store.get('q_size') / 100) + 'px'; return; }
-            var fits = function (fs) { el.style.fontSize = fs + 'px'; return el.offsetHeight <= h && el.scrollWidth <= w + 2; };
+            var size = function (fs) { ar.style.fontSize = fs + 'px'; if (half) tr.style.fontSize = Math.max(18, Math.round(fs * half)) + 'px'; };
+            if (!h || !w) { size(Math.round(70 * Store.get('q_size') / 100)); return; }
+            var fits = function (fs) { size(fs); return el.offsetHeight <= h && el.scrollWidth <= w + 2; };
             if (fits(max)) return;
             var lo = min, hi = max;
             while (hi - lo > 1) { var m = (lo + hi) >> 1; if (fits(m)) lo = m; else hi = m; }
-            el.style.fontSize = lo + 'px';
+            size(lo);
         },
 
         /**
@@ -696,6 +709,11 @@
             P.openView(T('سورة {0}', D.SURAHS[s - 1]), P.quranMeta(q));
             if (item.v > 0) TV.volumeTo(item.v, 'quran');
             Log.info('QURAN', 'surah ' + s + ' ' + rec + (item.v > 0 ? ' at TV volume ' + item.v : ''));
+            App.quranTr(s, function (tr) {                              // the reading never waits for it
+                if (P.q !== q) return;
+                q.tr = tr;
+                if (q.items.length) { P.showTr(q); P.fitText(); }
+            });
             App.quranText(s, function (ayahs) {
                 if (P.q !== q) return;
                 if (!ayahs) { $('plInfo').textContent = T('تعذّر تحميل نص السورة — تحقق من الإنترنت'); later(function () { if (P.q === q) P.stop(true); }, 6000); return; }
@@ -812,6 +830,7 @@
             if (q.textOnly && it.c > 1) P.ctrShow(it.c);
             $('plNote').textContent = q.textOnly ? it.w || '' : '';
             paintWords($('plText'), q.words, -1, ayahMark(it));
+            P.showTr(q);
             P.fitText();
             q.seq = (q.seq || 0) + 1;
             var my = q.seq;

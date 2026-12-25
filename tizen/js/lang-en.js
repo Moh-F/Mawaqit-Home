@@ -469,7 +469,7 @@ I18N.add('en', {
     'يُنزَّل فور توفره (فحص كل نصف ساعة)، ويبدأ حين لا يستخدم أحد التطبيق ولا يقترب أذان أو قراءة': 'Downloaded as soon as it is out (checked every half hour); starts when nobody uses the app and no adhan or recitation is near',
     'الإعدادات والأوقات المحفوظة تبقى كما هي. إذا لم تعمل نسخة جديدة يرجع التطبيق وحده للنسخة المثبّتة.': 'Settings and saved times stay as they are. If a new version does not work, the app goes back to the installed one by itself.',
     'حول Mawaqit Home': 'About Mawaqit Home',
-    'Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار {0}\n\nالجهاز: {1}\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك فقط (المحتوى لأصحابه)، بدون أي مصدر بديل. الطقس: Open-Meteo (CC BY 4.0). نص القرآن: api.alquran.cloud، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. جميع الحقوق محفوظة.': 'Mawaqit Home for Samsung TVs (Tizen)  •  Version {0}\n\nDevice: {1}\n\nPrivacy: no analytics and no tracking. Settings and log stay on the TV, unless you link it to your own sync repository.\n\nTimes: only the Mawaqit page of your mosque (content belongs to its owners), no other source. Weather: Open-Meteo (CC BY 4.0). Quran text: api.alquran.cloud, recitations: everyayah.com. Adhkar: Islamic Pro - Azkar API (MIT). Fonts: Tajawal and Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. All rights reserved.',
+    'Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار {0}\n\nالجهاز: {1}\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك فقط (المحتوى لأصحابه)، بدون أي مصدر بديل. الطقس: Open-Meteo (CC BY 4.0). نص القرآن: api.alquran.cloud، وترجمة المعاني: QuranEnc.com، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. جميع الحقوق محفوظة.': 'Mawaqit Home for Samsung TVs (Tizen)  •  Version {0}\n\nDevice: {1}\n\nPrivacy: no analytics and no tracking. Settings and log stay on the TV, unless you link it to your own sync repository.\n\nTimes: only the Mawaqit page of your mosque (content belongs to its owners), no other source. Weather: Open-Meteo (CC BY 4.0). Quran text: api.alquran.cloud, translations: QuranEnc.com, recitations: everyayah.com. Adhkar: Islamic Pro - Azkar API (MIT). Fonts: Tajawal and Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. All rights reserved.',
     'تم التحديث إلى الإصدار {0}': 'Updated to version {0}',
     'لم يعمل الإصدار الجديد، ورجع التطبيق إلى {0}': 'The new version did not work; the app went back to {0}',
     'لا يوجد اتصال بالإنترنت — بانتظار الشبكة…': 'No internet connection — waiting for the network…',
@@ -889,5 +889,12 @@ I18N.add('en', {
     'لاحقاً': 'Later',
     'جاري قراءة أوقات مسجدك…': 'Reading your mosque\'s times…',
     'تم اختيار المسجد': 'Mosque chosen',
-    'تعذّرت قراءة أوقات هذه الصفحة. تأكد من الرابط ومن الإنترنت.': 'The times of this page could not be read. Check the link and the internet.'
+    'تعذّرت قراءة أوقات هذه الصفحة. تأكد من الرابط ومن الإنترنت.': 'The times of this page could not be read. Check the link and the internet.',
+    'الحواشي على الموقع': 'footnotes on the website',
+    'ترجمة المعاني': 'Translation',
+    'ترجمة المعاني تحت الآية': 'Translation under the ayah',
+    'من موقع QuranEnc.com': 'From QuranEnc.com',
+    'حجم خط الترجمة': 'Size of the translation',
+    'بالنسبة إلى حجم الآية': 'In proportion to the size of the ayah',
+    'تعذّر تحميل الترجمات — تحقق من الإنترنت': 'The translations could not be loaded — check the internet'
 });
