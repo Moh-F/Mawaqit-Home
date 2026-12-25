@@ -7,6 +7,8 @@
 - ختمة القرآن (الإعدادات ← القرآن الكريم ← «ختمة القرآن»): تختار المدة وأوقات القراءة، والتلفاز يقسّم القرآن كاملاً عليها. كل قراءة تكمل من الآية التي توقفت عندها، حتى بعد الرجوع أو الأذان أو إطفاء التلفاز، وتنتهي عند آخر صفحة من مصحف المدينة. وإذا وصلت لسورة جديدة تكمل وحدها.
 - تبدأ اليوم أو غداً أو مع أول رمضان. ما يفوت يُوزَّع على الباقي فتنتهي في موعدها، أو يبقى المقدار ثابتاً وتتأخر النهاية. قارئ وصوت خاصان بها، والانتقال لأي جزء أو سورة، وختمة جديدة بعد الانتهاء لمن يريد.
 - إذا جاء وقت قراءة أخرى أو أذكار أثناء ورد الختمة، ينتظر أحدهما الآخر.
+- This TV has a permanent code (Settings > TV and remote) by which the developer knows it when helping. It is sent with the statistics, and not when they are switched off.
+- لهذا التلفاز كود ثابت (الإعدادات ← التلفاز والريموت) يعرفه به المطوّر عند المساعدة. يُرسل مع الإحصاءات، ولا يُرسل إذا أُطفئت.
 
 ## 1.21.1
 - "A certain app" after an event, and the apps of the strip, now work on TVs that do not show their app list to other apps (2017 models): the best-known apps are offered instead, with "Try opening it now". An app is opened with every id known for it until one works.

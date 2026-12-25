@@ -140,7 +140,8 @@
             var del = [];
             for (var i = 0; i < localStorage.length; i++) {
                 var key = localStorage.key(i);
-                if (key.indexOf(PFX) === 0 && key.indexOf(PFX + 'cache.') !== 0) del.push(key);
+                if (key.indexOf(PFX) === 0 && key.indexOf(PFX + 'cache.') !== 0 &&
+                    key !== PFX + 'stats_id' && key !== PFX + 'dev_code') del.push(key);
             }
             del.forEach(function (x) { localStorage.removeItem(x); });
         } catch (e) { /* ignore */ }

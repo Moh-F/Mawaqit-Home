@@ -18,11 +18,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 
 /**
- * Anonymous usage statistics + remote control from the shared dashboard of all apps (Cloudflare, see the FA-IPTV
- * repository, folder dashboard/). Sends after start and every 12 h: random id, version, device type/model, Android
+ * Usage statistics without personal data + remote control from the shared dashboard of all apps (Cloudflare, see the FA-IPTV
+ * repository, folder dashboard/). Sends after start and every 12 h: random id and fingerprint (DeviceId), version, device type/model, Android
  * version, language, number of errors. Off with the setting "stats" (Maintenance → Links). The answer can carry a
  * message, a minimum version (update right away), feature switches or a block of this device.
  * Errors (message, stack trace, the last log lines before it, all passed through [Redact]) are sent to /v1/report a
@@ -66,7 +65,7 @@ final class Stats {
 
     private static JSONObject device(Context ctx, SharedPreferences p) throws Exception {
         return new JSONObject()
-                .put("app", APP).put("id", id(p))
+                .put("app", APP).put("id", DeviceId.id(ctx))
                 .put("ver", Updater.currentName(ctx)).put("build", Updater.currentCode(ctx))
                 .put("kind", Platform.isTv(ctx) ? "tv" : (ctx.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? "tablet" : "phone"))
                 .put("model", (Build.MANUFACTURER + " " + Build.MODEL).trim())
@@ -115,13 +114,12 @@ final class Stats {
         }
     }
 
-    static String id(SharedPreferences p) {
-        String id = p.getString("stats_id", "");
-        if (id.isEmpty()) {
-            id = UUID.randomUUID().toString().replace("-", "");
-            p.edit().putString("stats_id", id).apply();
-        }
-        return id;
+    private static JSONObject pingBody(Context ctx, SharedPreferences p) throws Exception {
+        String[] fp = DeviceId.fingerprints(ctx);
+        return device(ctx, p)                        // put(name, null) leaves the field out
+                .put("fp", fp[0]).put("fp2", fp[1])
+                .put("lang", Locale.getDefault().getLanguage())
+                .put("errors", AppLog.errorCount);
     }
 
     static void pingAsync(final Context ctx, final Cb cb) {
@@ -129,13 +127,16 @@ final class Stats {
         if (!enabled(p)) return;
         new Thread(() -> {
             try {
-                JSONObject b = device(ctx, p)
-                        .put("lang", Locale.getDefault().getLanguage())
-                        .put("errors", AppLog.errorCount);
-                String answer = post("/v1/ping", b);
+                String answer = post("/v1/ping", pingBody(ctx, p));
+                if (answer != null && new JSONObject(answer).optBoolean("newId")) {   // the id of another device, from a backup
+                    AppLog.info("STATS", "the id belongs to another device -> own id");
+                    DeviceId.renew(ctx);
+                    answer = post("/v1/ping", pingBody(ctx, p));
+                }
                 if (answer != null) {
                     AppLog.errorCount = 0;
                     JSONObject r = new JSONObject(answer);
+                    DeviceId.saveCode(ctx, r.optString("code"));
                     Map<String, Boolean> f = new HashMap<>();
                     JSONObject fo = r.optJSONObject("flags");
                     if (fo != null) for (Iterator<String> it = fo.keys(); it.hasNext(); ) { String k = it.next(); f.put(k, fo.optBoolean(k, true)); }
