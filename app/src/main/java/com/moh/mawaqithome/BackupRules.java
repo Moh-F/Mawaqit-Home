@@ -16,7 +16,8 @@ import java.util.Set;
 final class BackupRules {
     private static final Set<String> SECRET = new HashSet<>(Arrays.asList(
             "sync_token", "bg_pexels", "bg_pixabay", "alexa_url", "alexa_sleep_url", "ha_url",
-            "br_code", "br_share_code"));
+            "br_code", "br_share_code",
+            "stats_id"));                              // who this device is for the dashboard (DeviceId): never on another one
 
     private BackupRules() { }
 
