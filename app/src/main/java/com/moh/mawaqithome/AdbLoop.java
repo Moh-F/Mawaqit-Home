@@ -49,8 +49,8 @@ public class AdbLoop extends VpnService {
     }
 
     /**
-     * Opens a connection to the own adbd. all = false: only this app sees the VPN; true: all apps do, which some systems
-     * need for adbd's answers to find their way back. Blocking; {@link #end} must follow when the connection is done.
+     * Opens a connection to the own adbd. adbd's answers only find their way back when
+     * the VPN counts for it too. all = false: for this app and the shell user, under which adbd runs; true: for every app. Blocking; {@link #end} must follow when the connection is done.
      */
     static Socket open(Context c, int port, boolean all) throws IOException {
         end(c);
@@ -119,7 +119,7 @@ public class AdbLoop extends VpnService {
                 try {
                     Builder b = new Builder().setSession("Mawaqit Home ADB").setMtu(1500)
                             .addAddress(ME, 32).addRoute(PEER, 32);
-                    if (!everyApp) b.addAllowedApplication(getPackageName());
+                    if (!everyApp) b.addAllowedApplication(getPackageName()).addAllowedApplication("com.android.shell");
                     final ParcelFileDescriptor t = b.establish();
                     if (t == null) throw new IOException("not allowed");
                     tun = t;

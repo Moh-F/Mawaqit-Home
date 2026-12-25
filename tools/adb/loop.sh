@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # On a running emulator with app-test.apk (debug build): does the app get past a Fire OS style adbd (fakeadbd.go) with AdbLoop?
-# Checked twice: with the VPN for this app only, and for all apps.
+# Checked twice: with the VPN for this app and the shell user only, and for all apps.
 set -u
 PKG=com.moh.mawaqithome
 a() { timeout 60 adb "$@"; }
@@ -23,7 +23,7 @@ for way in 0 1; do
   echo "== way $way"
   a logcat -d | grep -aE 'MawaqitHome: (ADB|BRIDGE)|AndroidRuntime' | cut -c1-200 | tee way.txt
   name="own way:"; [ $way = 1 ] && name="own way, all apps:"
-  if grep -qF "$name: got CNXN" way.txt && grep -q 'echo connected -> ok connected' way.txt; then echo "OK: the command ran"; else echo "::error::way $way: the command did not run"; bad=1; fi
+  if grep -qF "$name got CNXN" way.txt && grep -q 'echo connected -> ok connected' way.txt; then echo "OK: the command ran"; else echo "::error::way $way: the command did not run"; bad=1; fi
   sleep 3
   a shell ip addr | grep -q '10.77.55' && { echo "::error::the VPN is still there"; bad=1; } || echo "OK: the VPN is gone"
 done
