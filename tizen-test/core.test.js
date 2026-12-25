@@ -27,6 +27,27 @@ var page = '<html><script>var x = 1;\n var confData = {"name":"Masjid {Test}","t
     + '"iqamaCalendar":[' + Array(12).fill('{"1":["+20","+10","15:20","+5","19:00"]}').join(',') + '],'
     + '"calendar":[' + Array(12).fill('{"1":["06:00","07:40","12:00","14:00","16:00","18:00"]}').join(',') + ']};\n</script></html>';
 
+t('after an event: old settings until one is chosen, then the chosen one', function () {
+    var A = C.AFTER;
+    ['adhan', 'iqama'].forEach(function (e) {
+        assert.strictEqual(C.afterMode(e, -1, true, 0), A.LAST);
+        assert.strictEqual(C.afterMode(e, -1, false, 1), A.HOME);
+    });
+    ['quran', 'azkar', 'sleep'].forEach(function (e) {
+        assert.strictEqual(C.afterMode(e, -1, true, 0), A.HOME);
+        assert.strictEqual(C.afterMode(e, -1, true, 1), A.LAST);
+        assert.strictEqual(C.afterMode(e, -1, false, 1), A.HOME);      // up to 1.14 adhan_return off also held these back
+    });
+    assert.strictEqual(C.afterMode('adhan', A.HOME, true, 1), A.HOME);
+    assert.strictEqual(C.afterMode('quran', A.APP, false, 0), A.APP);
+    assert.strictEqual(C.afterTarget(A.LAST, true, false, false), A.LAST);
+    assert.strictEqual(C.afterTarget(A.LAST, false, true, false), A.HOME);   // nothing was open before
+    assert.strictEqual(C.afterTarget(A.APP, false, true, false), A.APP);
+    assert.strictEqual(C.afterTarget(A.APP, true, false, false), A.HOME);
+    assert.strictEqual(C.afterTarget(A.APP, true, true, true), A.HOME);      // started by hand
+    assert.deepStrictEqual(['ms', 'sleep', 'after'].map(C.afterAzkarEvent), ['azkar', 'sleep', 'iqama']);
+});
+
 t('extractConfData handles braces in strings', function () {
     var c = C.extractConfData(page);
     assert.ok(c);
