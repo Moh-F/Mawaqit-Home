@@ -151,7 +151,7 @@ server.listen(0, async function () {
         if (/^(الإعدادات|الموقع|اسم المدينة)$/.test(p)) return;
         pages[p].forEach(function (r) { if (/^(حفظ|إلغاء|رجوع|تم|الافتراضي|بدون)$/.test(r)) return; (where[r] = where[r] || []).push(p); });
     });
-    ['صوت التلفاز وقت الأذان', 'الثواني في الفقاعة', 'بطاقة الطقس', 'بطاقة العدّادات', 'رابط صفحة المسجد (Mawaqit)', 'الرجوع لما كان يُعرض بعد الأذان', 'الرجوع لما كان يُعرض بعد الانتهاء', 'صلوات الأذكار المكتوبة', 'حالة أوقات الصلاة بأعلى الشاشة (● أونلاين)']
+    ['صوت التلفاز وقت الأذان', 'الثواني في الفقاعة', 'بطاقة الطقس', 'بطاقة العدّادات', 'رابط صفحة المسجد (Mawaqit)', 'بعد الإقامة والصلاة', 'بعد القراءة المجدولة', 'بعد أذكار الصباح والمساء', 'بعد أذكار النوم', 'صلوات الأذكار المكتوبة', 'حالة أوقات الصلاة بأعلى الشاشة (● أونلاين)']
         .forEach(function (r) { if ((where[r] || []).length !== 1) twice.push(r + ' = ' + (where[r] || []).join(' + ')); });
     check(!twice.length, 'every option is in one place only ' + twice.join(', '));
     await key(13);                                              // adhan settings
@@ -642,7 +642,8 @@ server.listen(0, async function () {
         Store.set('quran_items', []);
         var hid = 0, h = TV.hide; TV.hide = function () { hid++; };
         Player.stop(false);
-        Player.mode = 'quran'; Player.ret = true; Player.stop(true);
+        Store.set('after_quran', 2);
+        Player.mode = 'quran'; Player.ret = true; Player.ev = 'quran'; Player.evTest = false; Player.stop(true);
         var e = document.getElementById('notice'), r = {on: !e.classList.contains('hidden'), txt: e.textContent};
         return new Promise(function (ok) { setTimeout(function () { r.hid1 = hid; setTimeout(function () { r.hid2 = hid; TV.hide = h; ok(r); }, 1500); }, 1000); });
     });
@@ -666,6 +667,52 @@ server.listen(0, async function () {
     check(nb.none === false && nb.test === 'unsupported' && nb.got.some(function (x) { return /^صلاة .+ بعد .+\|الأذان الساعة \d\d:\d\d$/.test(x); })
         && nb.got.every(function (x) { return /^(صلاة .+ بعد .+\|الأذان الساعة |حان وقت صلاة .+\|)\d\d:\d\d$/.test(x); })
         && nb.got.filter(function (x, i) { return nb.got.indexOf(x) !== i; }).length === 0, 'TV banner over another app (' + JSON.stringify(nb) + ')');
+    // "a chosen app" after an event: picked from the TV's list, opened at the end; no list = said plainly, nothing saved
+    var pick = async function (list, down) {
+        await page.evaluate(function (l) {
+            TV.apps = function (ok) { ok(l); };
+            Store.set('after_azkar', -1); Store.set('after_azkar_app', null);
+            Menu.close();
+        }, list);
+        await key(403);
+        await goRow('الأذكار'); await key(13);
+        await goRow('بعد أذكار الصباح والمساء'); await key(13);
+        await goRow('تطبيق معيّن…');
+        if (down) await shot('14-after-choice');
+        await key(13);
+        for (var g = 0; g < down; g++) await key(40);
+        if (down) await shot('15-after-apps');
+    };
+    await pick([], 0);
+    var none = await page.evaluate(function () { return {txt: document.getElementById('menuList').textContent, m: Store.get('after_azkar'), a: Store.get('after_azkar_app')}; });
+    check(/قائمة التطبيقات متاحة على التلفاز فقط|لم يسمح التلفاز/.test(none.txt) && none.m === -1 && none.a === null, 'no app list: said plainly, nothing saved');
+    await pick([{id: 'b.B', name: 'Beta'}, {id: 'a.A', name: 'Alpha'}], 1);
+    await key(13);
+    var got = await page.evaluate(function () { return {m: Store.get('after_azkar'), a: Store.get('after_azkar_app'), txt: document.getElementById('menuList').textContent}; });
+    check(got.m === 3 && got.a && got.a.id === 'b.B' && /فتح Beta/.test(got.txt), 'app chosen for after the adhkar (' + JSON.stringify(got.a) + ')');
+    var op = async function (ev, test) {
+        return page.evaluate(function (x) {
+            Menu.close();
+            var opened = [], l = TV.launch, h = TV.hide, hid = 0;
+            TV.launch = function (id) { opened.push(id); }; TV.hide = function () { hid++; };
+            Player.stop(false);
+            Player.mode = 'azkar'; Player.ret = false; Player.ev = x[0]; Player.evTest = x[1]; Player.stop(true);
+            var txt = document.getElementById('notice').textContent;
+            return new Promise(function (ok) { setTimeout(function () { TV.launch = l; TV.hide = h; ok({opened: opened, hid: hid, txt: txt}); }, 2600); });
+        }, [ev, test]);
+    };
+    var o1 = await op('azkar', false), o2 = await op('sleep', false), o3 = await op('azkar', true);
+    check(o1.opened.join() === 'b.B' && /جارٍ فتح «Beta»/.test(o1.txt) && !o1.hid, 'chosen app opens after its event (' + JSON.stringify(o1) + ')');
+    check(!o2.opened.length && !o3.opened.length && !o2.hid && !o3.hid, 'not after another event, not after a manual try');
+    // the spoken adhkar after the iqama keep the return state of the adhan, though their text loads later
+    var ch = await page.evaluate(function () {
+        Player.stop(false);
+        Player.azkar({z: 'after', zt: 'x', text: true, p: 1, ret: true}, true);
+        var r = {ret: Player.ret, ev: Player.ev, test: Player.evTest};
+        Player.stop(false);
+        return r;
+    });
+    check(ch.ret === true && ch.ev === 'iqama' && ch.test === false, 'adhkar after the iqama go on with its return (' + JSON.stringify(ch) + ')');
 
     // a message from the developer (js/stats.js): waits while something plays, then shows once
     var dm = await page.evaluate(function () {

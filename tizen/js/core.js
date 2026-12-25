@@ -587,6 +587,28 @@
         return iq + Math.max(1, prayMin || 0) * 60000;
     }
 
+    // Where the screen goes when an event ends: "after_<event>" (events: adhan, iqama = iqama + prayer + its adhkar,
+    // quran, azkar = morning / evening, sleep). Same numbers as AfterEvent.java; 1 (last app only if it was playing)
+    // is Android only, a TV web app cannot tell whether another app was playing.
+    var AFTER = {HOME: 0, LAST: 2, APP: 3};
+
+    /** The mode in force: the chosen one, or (-1 = never chosen) what the settings before 1.20.0 did. */
+    function afterMode(ev, chosen, adhanReturn, quranAfter) {
+        if (chosen === AFTER.HOME || chosen === AFTER.LAST || chosen === AFTER.APP) return chosen;
+        var adhan = ev === 'adhan' || ev === 'iqama';
+        return adhanReturn && (adhan || quranAfter === 1) ? AFTER.LAST : AFTER.HOME;
+    }
+
+    /** What happens now. byAlarm: our alarm brought the app over another one; test: started by hand, no chosen app is opened. */
+    function afterTarget(mode, byAlarm, hasApp, test) {
+        if (mode === AFTER.LAST && byAlarm) return AFTER.LAST;
+        if (mode === AFTER.APP && hasApp && !test) return AFTER.APP;
+        return AFTER.HOME;
+    }
+
+    /** The event of an adhkar set. */
+    function afterAzkarEvent(z) { return z === 'after' ? 'iqama' : z === 'sleep' ? 'sleep' : 'azkar'; }
+
     /**
      * Frame table of an MP3 file: {sr, spf, off} (off[i] = byte where frame i starts, the last entry = end of the
      * sound), or null for anything else. The info frame of the encoder (Xing / Info / VBRI) holds no sound: left out.
@@ -650,6 +672,7 @@
     }
 
     var api = {
+        AFTER: AFTER, afterMode: afterMode, afterTarget: afterTarget, afterAzkarEvent: afterAzkarEvent,
         mp3Slice: mp3Slice, mp3Map: mp3Map, mp3Parts: mp3Parts, mp3Part: mp3Part,
         phaseTheme: phaseTheme, THEME_SKY: THEME_SKY, ramadanNow: ramadanNow, ramadanTimes: ramadanTimes,
         skyPhase: skyPhase, prayerSpan: prayerSpan,
