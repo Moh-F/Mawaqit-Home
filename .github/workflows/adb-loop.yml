@@ -1,5 +1,5 @@
 name: Own ADB
-# The way to this device's own adbd without a second device (AdbLoop), on emulators. API 25 = Fire OS 6, 28 = Fire OS 7.
+# The way to this device's own adbd without a second device (AdbLoop), on emulators, against a stand-in for Fire OS's adbd. API 25 = Fire OS 6, 28 = Fire OS 7.
 on:
   pull_request:
     paths:
