@@ -1,3 +1,1 @@
-- Neues Aussehen bei der Erstinstallation und nach dem Zurücksetzen, passend für jede Bildschirmgröße. Bestehende Installationen bleiben unverändert.
-- Keine Gebetszeiten und kein Adhan, bevor du deine Moschee gewählt hast.
-- Kleinere Sekunden in der Uhr des neuen Aussehens.
+- ADB-Brücke für den Fire TV Stick: Die Verbindung läuft über Mawaqit Home auf einem Google TV oder Handy, um Updates zu installieren, den Stick in den Ruhezustand zu versetzen und die Home-Taste zu aktivieren. Unter „TV und Gerät → ADB-Brücke“.
