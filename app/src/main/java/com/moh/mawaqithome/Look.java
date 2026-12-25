@@ -59,6 +59,7 @@ final class Look {
         ALL.put("cd_sep", true);
         ALL.put("cd_sep_len", 70);
         ALL.put("cd_alpha", 60);
+        ALL.put("ram_cd", true);                // the grid has a place for the countdown to Iftar
         // the strip lies on the page's own picture, so it fits every mosque's colours
         ALL.put("strip_style", 1);
         ALL.put("strip_alpha", 60);

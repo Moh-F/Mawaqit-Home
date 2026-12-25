@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
             "(function(){try{var c=(typeof confData!=='undefined')?confData:window.confData;"
                     + "if(!c||!c.calendar||c.calendar.length!==12)return null;"
                     + "return JSON.stringify({calendar:c.calendar,iqamaCalendar:c.iqamaCalendar||null,"
-                    + "name:c.name||'',jumua:c.jumua||''});}catch(e){return null;}})()";
+                    + "name:c.name||'',jumua:c.jumua||'',imsakNbMinBeforeFajr:c.imsakNbMinBeforeFajr||0});}catch(e){return null;}})()";
 
     /** The five times the mosque page itself shows (".prayers .time"), for the match check. */
     private static final String JS_PAGE_TIMES =
@@ -3343,7 +3343,7 @@ public class MainActivity extends Activity {
                 sizeH - stripH - stripLift(),
                 prefs.getBoolean("dev_name", true) || prefs.getBoolean("times_badge", true),
                 prefs.getBoolean("moon_show", true),
-                prefs.getBoolean("w_show", true) || prefs.getBoolean("cd_show", false),
+                prefs.getBoolean("w_show", true) || prefs.getBoolean("cd_show", false) || ramCard(),
                 prefs.getInt("po_cards", 25), prefs.getInt("po_text", 100));
     }
 
@@ -5350,7 +5350,54 @@ public class MainActivity extends Activity {
         a.add(this::showOccSettings);
         l.add("⏳  العدّادات (رمضان، العيد، الفجر والمغرب، أحداثي):  " + onOff(prefs.getBoolean("cd_show", false)));
         a.add(this::showCountdownSettings);
+        l.add("🌙  وضع رمضان (الإمساك والإفطار):  " + RAM_MODES[ramMode()] + (Ramadan.now(prefs, System.currentTimeMillis()) != null
+                ? "  •  مفعّل الآن" : ""));
+        a.add(this::showRamadan);
         menu("🗓 المناسبات والعدّادات", l, a, this::showLauncherSettings);
+    }
+
+    private static final String[] RAM_MODES = {"تلقائي في رمضان", "ظاهر دائماً (معاينة)", "متوقف"};
+
+    private int ramMode() {
+        return Math.max(0, Arrays.asList(Ramadan.MODES).indexOf(prefs.getString("ram_mode", "auto")));
+    }
+
+    /** Ramadan: Imsak and Iftar on the page, countdown to Iftar / Imsak. */
+    private void showRamadan() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        final Runnable back = this::showRamadan;
+        final Runnable changed = () -> {
+            ramUpdate(true);
+            cdRefreshNow();
+        };
+        l.add("🌙  وضع رمضان:  " + RAM_MODES[ramMode()]);
+        a.add(() -> choice("وضع رمضان (من مغرب آخر يوم في شعبان إلى مغرب آخر يوم في رمضان)", RAM_MODES, ramMode(), i -> {
+            prefs.edit().putString("ram_mode", Ramadan.MODES[i]).apply();
+            changed.run();
+            back.run();
+        }, back));
+        l.add("⏳  العدّ للإفطار والإمساك، حتى لو كانت بطاقة العدّادات متوقفة:  " + onOff(prefs.getBoolean("ram_cd", false)));
+        a.add(() -> {
+            prefs.edit().putBoolean("ram_cd", !prefs.getBoolean("ram_cd", false)).apply();
+            changed.run();
+            back.run();
+        });
+        int own = prefs.getInt("mq_imsak", 0);
+        l.add("⏱  الإمساك قبل الفجر بـ:  " + (own > 0 ? own + " د (يحدّده المسجد)" : prefs.getInt("ram_imsak", 10) + " د (المسجد لا يحدّده)"));
+        a.add(() -> {
+            if (own > 0) {
+                toast("المسجد يحدّد الإمساك في صفحته، فيُستخدم رقمه");
+                back.run();
+            } else numberDialog("الإمساك قبل الفجر بكم دقيقة؟", "ram_imsak", 10, 0, 30, " د", "مع الفجر", changed, back, back);
+        });
+        int[] t = WakeScheduler.loadFor(prefs, 0);
+        if (t != null) {
+            Ramadan r = Ramadan.of(t, null, Ramadan.lead(prefs), System.currentTimeMillis());
+            l.add("ℹ  اليوم:  الإمساك " + Ramadan.hm(r.imsak) + "   •   الإفطار " + Ramadan.hm(r.iftar));
+            a.add(back);
+        }
+        menu("🌙 وضع رمضان", l, a, this::showGroupEvents);
     }
 
     private void showGroupScreen() {
@@ -6086,18 +6133,44 @@ public class MainActivity extends Activity {
         return 0L;
     }
 
+    /** Ramadan mode right now (null = it is not on), looked up once a minute and after a change. */
+    private Ramadan ram;
+    private String ramKey = "";
+    private long ramMinute = -1L;
+
+    /** The countdown to Iftar / Imsak shows although the countdown card is off. */
+    private boolean ramCard() { return ram != null && prefs.getBoolean("ram_cd", false); }
+
+    private void ramUpdate(boolean force) {
+        long now = System.currentTimeMillis();
+        if (!force && now / 60_000L == ramMinute) return;
+        ramMinute = now / 60_000L;
+        ram = Ramadan.now(prefs, now);
+        String key = ram == null ? "" : ram.imsak + "/" + ram.iftar;
+        if (key.equals(ramKey)) return;
+        ramKey = key;
+        AppLog.info("RAMADAN", ram == null ? "mode off" : "mode on, imsak " + Ramadan.hm(ram.imsak) + ", iftar " + Ramadan.hm(ram.iftar));
+        if (pageOk) applyPageCss();
+    }
+
+    private String[] ramRow() {
+        return new String[]{ram.iftarNext ? "iftar" : "imsak", ram.iftarNext ? "🌙 باقي على الإفطار" : "🌙 باقي على الإمساك",
+                remaining(ram.at, false), "0"};
+    }
+
     /** {key, label, value, full?"1":"0"} for every row that should be shown now. */
     private List<String[]> cdRows() {
         List<String[]> r = new ArrayList<>();
         int adj = prefs.getInt("hijri_adj", 0);
         int hm = gregToHijri(Calendar.getInstance(), adj)[1];
+        if (ram != null && ram.at > 0) r.add(ramRow());
         if (prefs.getBoolean("cd_ramadan", true) && hm != 9)
             r.add(new String[]{"ram", "🌙 باقي على رمضان", remaining(nextHijri(9, 1), true), "1"});
         if (prefs.getBoolean("cd_fitr", true))
             r.add(new String[]{"fitr", "🎉 باقي على عيد الفطر", remaining(nextHijri(10, 1), true), "1"});
         if (prefs.getBoolean("cd_adha", true))
             r.add(new String[]{"adha", "🐑 باقي على عيد الأضحى", remaining(nextHijri(12, 10), true), "1"});
-        boolean showPray = !prefs.getBoolean("cd_pray_ramadan", true) || hm == 9;
+        boolean showPray = ram == null && (!prefs.getBoolean("cd_pray_ramadan", true) || hm == 9);
         if (showPray && prefs.getBoolean("cd_fajr", true) && nextPrayer(0) > 0)
             r.add(new String[]{"fajr", "🌅 باقي للفجر", remaining(nextPrayer(0), false), "0"});
         if (showPray && prefs.getBoolean("cd_maghrib", true) && nextPrayer(3) > 0)
@@ -6162,9 +6235,14 @@ public class MainActivity extends Activity {
 
     private void cdUpdate() {
         if (cdCard == null) return;
+        ramUpdate(false);
         List<String[]> rows = prefs.getBoolean("cd_show", false) ? cdRows() : new ArrayList<String[]>();
+        if (rows.isEmpty() && ramCard() && ram.at > 0) rows.add(ramRow());
         if (rows.isEmpty()) {
+            boolean was = cdCard.getVisibility() == View.VISIBLE;
             cdCard.setVisibility(View.GONE);
+            cdKeys = "";
+            if (was) positionCd();                                    // the others take its room
             return;
         }
         StringBuilder keys = new StringBuilder();
@@ -7328,7 +7406,7 @@ public class MainActivity extends Activity {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("ntf_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
-                || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("kh_") || k.startsWith("ha_last")
+                || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("kh_") || k.equals("ram_cd") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.startsWith("after_") || k.equals("strip_lift") || k.equals("ui_panel")
                 || k.equals(Look.KEY)) return true;
         switch (k) {
@@ -9923,6 +10001,13 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setTextDirection(View.TEXT_DIRECTION_RTL);
         adhanCard.addView(t);
+        if (idx == 3 && ram != null) {
+            TextView f = text(18, false);
+            f.setText("حان وقت الإفطار  •  تقبّل الله صيامكم");
+            f.setGravity(Gravity.CENTER);
+            f.setTextDirection(View.TEXT_DIRECTION_RTL);
+            adhanCard.addView(f);
+        }
         adhanBar = addEventBar(adhanCard);
         root.addView(adhanCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
@@ -12262,6 +12347,7 @@ public class MainActivity extends Activity {
                 css.append(g.css(sec));
             }
         }
+        if (ram != null) css.append(ram.css(portrait()));
         final boolean ownClock = pf > 0 || sec < 100;                   // our own copy of the clock's digits
         if (ownClock) css.append(".currentTime>div:not(#mh-ck){display:none!important}");
         if (sec < 100) css.append(".currentTime>div:nth-child(2):not(#mh-ck){font-size:").append(sec / 100f)

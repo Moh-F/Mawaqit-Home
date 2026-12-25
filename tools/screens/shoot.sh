@@ -56,6 +56,26 @@ states() {
     a exec-out screencap -p > "$OUT/$1-$v.png"
   done
 }
+# Ramadan mode switched on by hand, and a khatma reading over the last surahs up to the end of the Quran
+ramadan() {
+  sed 's#</map>#    <string name="ram_mode">on</string>\n</map>#' "$HERE/first.xml" > ram.xml
+  picture "$1-ramadan" ram.xml
+}
+khatma() {
+  sed 's#</map>#    <boolean name="kh_on" value="true" />\n    <int name="kh_pos" value="6224" />\n</map>#' "$HERE/first.xml" > kh.xml
+  picture "$1-khatma-before" kh.xml
+  now=$(a shell date +%s000 | tr -d '\r')
+  a shell am start -n $PKG/.MainActivity --el quran 9000100 --el quran_at "$now" --el quran_due "$now" > /dev/null
+  for _ in $(seq 40); do sleep 3; a logcat -d | grep -qa "KHATMA: goes on with surah 113" && break; done
+  sleep 12
+  a exec-out screencap -p > "$OUT/$1-khatma.png"
+  for _ in $(seq 40); do sleep 2; a logcat -d | grep -qa "KHATMA: finished" && break; done
+  sleep 2
+  a exec-out screencap -p > "$OUT/$1-khatma-end.png"
+  sleep 10
+  a logcat -d | grep -aE "MawaqitHome: (KHATMA|QURAN|RETURN|RAMADAN)|AndroidRuntime: " | tail -40 | cut -c1-200
+  a shell "run-as $PKG cat shared_prefs/cfg.xml" | grep -a 'name="kh_'
+}
 turned() {       # name, size: turns the running app without a restart
   a shell wm size "$2"; sleep 12
   a exec-out screencap -p > "$OUT/$1.png"
@@ -67,8 +87,8 @@ for s in $SIZES; do
   picture "$name" "$HERE/first.xml"
   [ "${OLD:-0}" = 1 ] && picture "old-$name" old.xml
   case $name in
-    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml ;;      # asks for the mosque
-    phone-up) states phone-up; picture phone-up-again "$HERE/first.xml"; turned phone-up-turned 2340x1080 ;;
+    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml; ramadan tv-1080p; khatma tv-1080p ;;      # asks for the mosque
+    phone-up) states phone-up; ramadan phone-up; khatma phone-up; picture phone-up-again "$HERE/first.xml"; turned phone-up-turned 2340x1080 ;;
     tablet-wide) states tablet-wide; picture tablet-wide-again "$HERE/first.xml"; turned tablet-wide-turned 1600x2560 ;;
   esac
 done
