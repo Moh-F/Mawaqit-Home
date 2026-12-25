@@ -67,6 +67,7 @@ for s in $SIZES; do
   picture "$name" "$HERE/first.xml"
   [ "${OLD:-0}" = 1 ] && picture "old-$name" old.xml
   case $name in
+    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml ;;      # asks for the mosque
     phone-up) states phone-up; picture phone-up-again "$HERE/first.xml"; turned phone-up-turned 2340x1080 ;;
     tablet-wide) states tablet-wide; picture tablet-wide-again "$HERE/first.xml"; turned tablet-wide-turned 1600x2560 ;;
   esac

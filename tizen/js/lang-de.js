@@ -282,8 +282,6 @@ I18N.add('de', {
     'موضع {0}': 'Position: {0}',
     'المسجد والخلفية': 'Moschee und Hintergrund',
     'رابط صفحة المسجد (Mawaqit)': 'Link zur Moschee-Seite (Mawaqit)',
-    'رابط صفحة المواقيت': 'Link zur Zeiten-Seite',
-    'الرابط لازم يبدأ بـ https://': 'Der Link muss mit https:// beginnen',
     'مثال: https://mawaqit.net/ar/اسم-المسجد': 'Beispiel: https://mawaqit.net/de/name-der-moschee',
     'الشاشة الرئيسية': 'Startbildschirm',
     'قد يمنع الموقع عرضها داخل التطبيق': 'Die Website lässt sich evtl. nicht in der App anzeigen',
@@ -761,5 +759,16 @@ I18N.add('de', {
     'يوم عاشوراء': 'Tag von Aschura',
     'باقي على العشر الأواخر': 'Bis zu den letzten zehn Nächten',
     'الليلة أولى ليالي العشر الأواخر — تحرَّوا ليلة القدر': 'Heute ist die erste der letzten zehn Nächte — sucht die Nacht der Bestimmung',
-    'العشر الأواخر': 'Letzte zehn Nächte'
+    'العشر الأواخر': 'Letzte zehn Nächte',
+    'أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.': 'Gebetszeiten und Adhan kommen nur von der Seite deiner Moschee auf mawaqit.net.',
+    '2. ابحث باسم مدينتك أو مسجدك، وافتح صفحته وانسخ رابطها.': '2. Suche nach deiner Stadt oder Moschee, öffne ihre Seite und kopiere den Link.',
+    '3. الصق الرابط واضغط «إرسال إلى التلفاز».': '3. Füge den Link ein und tippe auf „An den Fernseher senden“.',
+    'كتابة الرابط بالريموت': 'Link mit der Fernbedienung eingeben',
+    'رابط صفحة المسجد': 'Link zur Moschee-Seite',
+    'هذا ليس رابط صفحة مسجد على mawaqit.net': 'Das ist kein Link zu einer Moschee auf mawaqit.net',
+    'اختر مسجدك': 'Moschee wählen',
+    'لاحقاً': 'Später',
+    'جاري قراءة أوقات مسجدك…': 'Zeiten deiner Moschee werden gelesen…',
+    'تم اختيار المسجد': 'Moschee gewählt',
+    'تعذّرت قراءة أوقات هذه الصفحة. تأكد من الرابط ومن الإنترنت.': 'Die Zeiten dieser Seite konnten nicht gelesen werden. Prüfe den Link und das Internet.'
 });
