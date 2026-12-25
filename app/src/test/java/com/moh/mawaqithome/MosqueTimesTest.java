@@ -25,6 +25,19 @@ public class MosqueTimesTest {
     }
 
     @Test
+    public void mosqueLinkFromPastedText() {
+        String a = "https://mawaqit.net/ar/grande-mosquee-de-paris";
+        String[] good = {a, a + "?x=1", a + "/", "mawaqit.net/ar/grande-mosquee-de-paris", "http://www.mawaqit.net/ar/m/grande-mosquee-de-paris#t",
+                "https://mawaqit.net/ar/w/grande-mosquee-de-paris", "https://mawaqit.net/grande-mosquee-de-paris", "https://admin.mawaqit.net/ar/grande-mosquee-de-paris",
+                "مسجدنا: https://mawaqit.net/AR/Grande-Mosquee-de-Paris  شكراً"};
+        for (String s : good) org.junit.Assert.assertEquals(s, a, MosqueTimes.mosqueUrl(s));
+        org.junit.Assert.assertEquals("https://mawaqit.net/fr/m-b", "https://mawaqit.net/fr/mosque-b", MosqueTimes.mosqueUrl("https://mawaqit.net/fr/mosque-b"));
+        String[] bad = {null, "", "https://mawaqit.net/", "https://mawaqit.net/ar", "https://mawaqit.net/ar/backoffice/mosque",
+                "https://notmawaqit.net/ar/mosque-b", "https://mawaqit.net.evil.com/ar/mosque-b", "https://example.com/ar/mosque-b"};
+        for (String s : bad) org.junit.Assert.assertEquals(String.valueOf(s), "", MosqueTimes.mosqueUrl(s));
+    }
+
+    @Test
     public void parseHmRequiresACompleteValidTimeAndSupportsArabicDigits() {
         org.junit.Assert.assertEquals(330, MosqueTimes.parseHm("05:30"));
         org.junit.Assert.assertEquals(330, MosqueTimes.parseHm(" 5:30 "));

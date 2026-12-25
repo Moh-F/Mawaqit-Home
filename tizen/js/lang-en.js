@@ -282,8 +282,6 @@ I18N.add('en', {
     'موضع {0}': 'Position: {0}',
     'المسجد والخلفية': 'Mosque and background',
     'رابط صفحة المسجد (Mawaqit)': 'Link to the mosque page (Mawaqit)',
-    'رابط صفحة المواقيت': 'Link to the times page',
-    'الرابط لازم يبدأ بـ https://': 'The link must start with https://',
     'مثال: https://mawaqit.net/ar/اسم-المسجد': 'Example: https://mawaqit.net/en/mosque-name',
     'الشاشة الرئيسية': 'Home screen',
     'قد يمنع الموقع عرضها داخل التطبيق': 'The website may refuse to be shown inside the app',
@@ -876,5 +874,16 @@ I18N.add('en', {
     'surah|المسد': 'Al-Masad',
     'surah|الإخلاص': 'Al-Ikhlas',
     'surah|الفلق': 'Al-Falaq',
-    'surah|الناس': 'An-Nas'
+    'surah|الناس': 'An-Nas',
+    'أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.': 'Prayer times and the adhan come only from your mosque\'s page on mawaqit.net.',
+    '2. ابحث باسم مدينتك أو مسجدك، وافتح صفحته وانسخ رابطها.': '2. Search for your city or mosque, open its page and copy the link.',
+    '3. الصق الرابط واضغط «إرسال إلى التلفاز».': '3. Paste the link and tap “Send to the TV”.',
+    'كتابة الرابط بالريموت': 'Type the link with the remote',
+    'رابط صفحة المسجد': 'Link to the mosque page',
+    'هذا ليس رابط صفحة مسجد على mawaqit.net': 'This is not a link to a mosque on mawaqit.net',
+    'اختر مسجدك': 'Choose your mosque',
+    'لاحقاً': 'Later',
+    'جاري قراءة أوقات مسجدك…': 'Reading your mosque\'s times…',
+    'تم اختيار المسجد': 'Mosque chosen',
+    'تعذّرت قراءة أوقات هذه الصفحة. تأكد من الرابط ومن الإنترنت.': 'The times of this page could not be read. Check the link and the internet.'
 });

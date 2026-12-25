@@ -1260,13 +1260,7 @@
         var back = showMosque;
         Menu.open(T('المسجد والأوقات'), [
             {label: T('رابط صفحة المسجد (Mawaqit)'), go: true, value: function () { return Store.get('url').replace(/^https:\/\/(www\.)?mawaqit\.net\//, ''); },
-                act: function () {
-                    Menu.text(T('رابط صفحة المواقيت'), Store.get('url'), function (v) {
-                        if (/^https:\/\//.test(v)) { Store.set('url', v); Store.cachePut('conf', null); loadPage(); fetchPrayer(); }
-                        else UI.bubble(T('الرابط لازم يبدأ بـ https://'));
-                        back();
-                    }, back, T('مثال: https://mawaqit.net/ar/اسم-المسجد'));
-                }},
+                act: function () { pickMosque(back); }},
             {label: T('تحديث أوقات الصلاة الآن'), sub: T('من صفحة المسجد'), act: function () { loadPage(); fetchPrayer(); UI.bubble(T('جاري التحديث…')); }},
             page(T('أوقات اليوم والتنبيهات'), st.source, showStatus),
             tog(T('حالة أوقات الصلاة بأعلى الشاشة (● أونلاين)'), 'times_badge', timesBadge)
@@ -1622,6 +1616,56 @@
         }, 1000);
     }
 
+    /** Choosing the mosque: its link comes from the phone (QR code), or is typed with the remote. Opens by itself until one is chosen. */
+    function pickMosque(back) {
+        var box = $('qr'), title = T('اختر مسجدك');
+        var leave = function () { Sync.pairStop(); UI.show(box, false); };
+        var close = function () { leave(); if (back) back(); else Menu.close(); };
+        var p = Sync.mosqueStart(function (u) { leave(); Menu.close(); useMosque(u); },
+            function () { UI.show(box, false); if (Menu.isOpen()) close(); });
+        $('qrCode').innerHTML = '';
+        $('qrCode').appendChild(qrCanvas(p.url, 520));
+        UI.show(box, true);
+        Menu.open(title, [
+            {label: T('أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.'), info: true},
+            {label: T('1. امسح الرمز بكاميرا الجوال.'), info: true},
+            {label: T('2. ابحث باسم مدينتك أو مسجدك، وافتح صفحته وانسخ رابطها.'), info: true},
+            {label: T('3. الصق الرابط واضغط «إرسال إلى التلفاز».'), info: true},
+            {label: T('كتابة الرابط بالريموت'), go: true, act: function () {
+                leave();
+                Menu.text(T('رابط صفحة المسجد'), Store.get('url'), function (v) {
+                    var u = C.mosqueUrl(v);
+                    if (!u) { UI.bubble(T('هذا ليس رابط صفحة مسجد على mawaqit.net'), 5000); return; }
+                    if (back) back(); else Menu.close();
+                    useMosque(u);
+                }, function () { pickMosque(back); }, T('مثال: https://mawaqit.net/ar/اسم-المسجد'));
+            }},
+            {label: Store.get('url') ? T('إلغاء') : T('لاحقاً'), act: close}
+        ], close, 4);
+        var mine = Menu.token(), was = Store.get('url');
+        var watch = setInterval(function () {               // the menu went another way, or the mosque arrived through the sync
+            if (Sync.pairUrl() !== p.url) { clearInterval(watch); return; }
+            if (Menu.token() !== mine) { clearInterval(watch); leave(); }
+            else if (Store.get('url') !== was) { clearInterval(watch); close(); }
+        }, 500);
+    }
+
+    function useMosque(u) {
+        if (u !== Store.get('url')) { Store.set('url', u); Store.cachePut('conf', null); }
+        loadPage();
+        UI.bubble(T('جاري قراءة أوقات مسجدك…'), 0);
+        fetchPrayer(function () {
+            if (u !== Store.get('url')) return;
+            UI.bubble(st.pd ? '✓ ' + (st.pd.name || T('تم اختيار المسجد')) : T('تعذّرت قراءة أوقات هذه الصفحة. تأكد من الرابط ومن الإنترنت.'), 7000);
+            fetchWeather();
+        });
+    }
+
+    /** First start: the question comes by itself, but never over the adhan, a menu or a hidden app. */
+    function askMosque() {
+        if (!Store.get('url') && !document.hidden && !Menu.isOpen() && !Player.busy()) { applyStage(0); pickMosque(); }
+    }
+
     function qrCanvas(text, px) {
         var q = root.qrcode(0, 'M');
         q.addData(text);
@@ -1943,6 +1987,7 @@
         // never keep the splash longer than 12 s, even offline
         setTimeout(function () { UI.splash(100); }, 12000);
         setTimeout(resumeReading, 5000);
+        setTimeout(askMosque, 13000);                   // the splash is gone by then
         window.addEventListener('pagehide', function () { Player.closing(); });
         Sync.onApplied = afterSync;
         Sync.onCommand = runCommand;

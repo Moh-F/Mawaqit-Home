@@ -400,4 +400,15 @@ t('MP3 frame table: ID3 tag, encoder info frame and a cut-off end are not sound;
     assert.strictEqual(C.mp3Map(new Uint8Array(5000)), null);
 });
 
+t('mosque link from pasted text', function () {
+    var a = 'https://mawaqit.net/ar/grande-mosquee-de-paris';
+    [a, a + '?x=1', a + '/', 'mawaqit.net/ar/grande-mosquee-de-paris', 'http://www.mawaqit.net/ar/m/grande-mosquee-de-paris#t',
+        'https://mawaqit.net/ar/w/grande-mosquee-de-paris', 'https://mawaqit.net/grande-mosquee-de-paris', 'https://admin.mawaqit.net/ar/grande-mosquee-de-paris',
+        'مسجدنا: https://mawaqit.net/AR/Grande-Mosquee-de-Paris  شكراً'].forEach(function (s) { assert.strictEqual(C.mosqueUrl(s), a, s); });
+    assert.strictEqual(C.mosqueUrl('https://mawaqit.net/en/m/ljm'), 'https://mawaqit.net/en/ljm');
+    assert.strictEqual(C.mosqueUrl('https://mawaqit.net/fr/mosque-b'), 'https://mawaqit.net/fr/mosque-b');
+    [null, '', 'https://mawaqit.net/', 'https://mawaqit.net/ar', 'https://mawaqit.net/ar/backoffice/mosque', 'https://notmawaqit.net/ar/mosque-b',
+        'https://mawaqit.net.evil.com/ar/mosque-b', 'https://example.com/ar/mosque-b'].forEach(function (s) { assert.strictEqual(C.mosqueUrl(s), '', String(s)); });
+});
+
 console.log(n + ' tests passed');

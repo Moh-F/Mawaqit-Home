@@ -20,13 +20,15 @@ var server = http.createServer(function (q, r) {
     r.end(fs.readFileSync(p));
 });
 server.listen(0, async function () {
-    var base = 'http://127.0.0.1:' + server.address().port + '/index.html', failed = 0, asked = [], hold = null, down = {};
+    var base = 'http://127.0.0.1:' + server.address().port + '/index.html', failed = 0, asked = [], hold = null, down = {}, relay = {};
     var browser = await chromium.launch();
     var check = function (c, m) { console.log((c ? 'ok - ' : 'FAIL: ') + m); if (!c) failed++; };
     async function open(prep) {
         var cx = await browser.newContext({viewport: {width: 1920, height: 1080}}), p = await cx.newPage();
         await cx.route(function (u) { return u.hostname !== '127.0.0.1'; }, async function (route) {
             var u = route.request().url();
+            var rid = /\/v1\/relay\/([0-9a-f]+)/.exec(u), put = rid && relay[rid[1]];
+            if (rid) { delete relay[rid[1]]; return route.fulfill({status: put ? 200 : 404, headers: {'Access-Control-Allow-Origin': '*'}, body: put || ''}); }
             if (!/mawaqit\.net/.test(u)) return route.fulfill({status: 404, body: ''});
             asked.push(u);
             if (down[u]) return route.abort();
@@ -79,6 +81,52 @@ server.listen(0, async function () {
     s = await see(tv);
     check(s.dhuhr === null && s.stat === 'ts-none', 'new mosque not readable: no times rather than the old mosque\'s');
     down = {};
+
+    // the whole way: first start -> QR code -> the real phone page -> relay -> the TV reads that mosque
+    tv = await open({});
+    await tv.waitForFunction(function () { return Sync.pairUrl(); }, null, {timeout: 20000});
+    s = await tv.evaluate(function () { return {menu: document.getElementById('menu').textContent, qr: !document.getElementById('qr').classList.contains('hidden'), url: Sync.pairUrl()}; });
+    check(s.qr && /اختر مسجدك/.test(s.menu), 'first start: the question with the QR code comes by itself');
+    if (process.argv[2]) await tv.waitForTimeout(800), await tv.screenshot({path: process.argv[2].replace('.png', '-ask.png')});
+    var ph = await (await browser.newContext({viewport: {width: 390, height: 844}, locale: 'ar'})).newPage();
+    await ph.route('**/*', function (r) {
+        var u = r.request().url();
+        if (/\/v1\/relay\//.test(u)) { relay[u.split('/').pop()] = r.request().postData(); return r.fulfill({status: 200, headers: {'Access-Control-Allow-Origin': '*'}, body: '{}'}); }
+        return r.fulfill({contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../docs/mosque/index.html'))});
+    });
+    await ph.goto(s.url);
+    check(await ph.evaluate(function () { var u; window.open = function (x) { u = x; }; document.getElementById('q').value = 'Köln'; document.getElementById('go').click(); return u; })
+        === 'https://www.google.com/search?q=site%3Amawaqit.net%20K%C3%B6ln', 'phone page: the search is limited to mawaqit.net');
+    await ph.fill('#u', 'https://example.com/ar/mosque-b');
+    await ph.click('#b');
+    check(/ليس رابط/.test(await ph.textContent('#st')) && !Object.keys(relay).length, 'phone page: another site is refused');
+    if (process.argv[2]) await ph.screenshot({path: process.argv[2].replace('.png', '-phone.png')});
+    await ph.fill('#u', 'https://mawaqit.net/ar/m/mosque-b');
+    await ph.click('#b');
+    await until(tv, 742);
+    s = await see(tv);
+    check(s.url === B && await tv.evaluate(function () { return !Menu.isOpen() && document.getElementById('qr').classList.contains('hidden'); }), 'the TV has the mosque from the phone and the question is gone');
+    check(/✓/.test(await ph.textContent('#st')), 'phone page: says it was sent');
+
+    // the question in the other languages: every line translated, and all of it inside the menu
+    for (var l of [['de', /Moschee wählen/], ['en', /Choose your mosque/]]) {
+        tv = await open({lang: l[0]});
+        await tv.waitForFunction(function () { return Sync.pairUrl(); }, null, {timeout: 20000});
+        await tv.waitForTimeout(800);
+        s = await tv.evaluate(function () {
+            var m = document.getElementById('menu');
+            return {text: m.textContent, wide: [].some.call(m.querySelectorAll('*'), function (e) { return e.children.length === 0 && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline'; })};
+        });
+        check(l[1].test(s.text) && !/[\u0620-\u064A]/.test(s.text) && !s.wide, 'first start in ' + l[0] + ': the question is translated and nothing is cut');
+        if (process.argv[2]) await tv.screenshot({path: process.argv[2].replace('.png', '-ask-' + l[0] + '.png')});
+    }
+
+    // no answer, "later", then typed with the remote from the settings
+    tv = await open({});
+    await tv.waitForFunction(function () { return Sync.pairUrl(); }, null, {timeout: 20000});
+    await tv.keyboard.press('Escape');
+    await tv.waitForTimeout(700);
+    check(await tv.evaluate(function () { return !Menu.isOpen() && !Sync.pairing() && document.getElementById('qr').classList.contains('hidden'); }), 'Back: later, nothing keeps waiting');
 
     var used = await open({mig_11: true, mig_19: true});
     await until(used, 721);
