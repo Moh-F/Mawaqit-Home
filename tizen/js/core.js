@@ -127,6 +127,16 @@
     }
 
     /**
+     * The mosque's page in a text the user pasted (a link, or a shared message with one), or ''. The mobile (/m/) and
+     * widget (/w/) pages become the full page. Same rule as MosqueTimes.mosqueUrl (Android) and docs/mosque.
+     */
+    function mosqueUrl(text) {
+        var m = /(?:^|[^\w.\-])(?:(?:www|admin)\.)?mawaqit\.net\/(?:([a-z]{2})\/)?(?:[mw]\/)?([a-z0-9][a-z0-9\-]{2,})(?=$|[\s?#\/"'<>,;)])/i.exec(String(text || ''));
+        if (!m || /^backoffice$/i.test(m[2])) return '';
+        return 'https://mawaqit.net/' + (m[1] || 'ar').toLowerCase() + '/' + m[2].toLowerCase();
+    }
+
+    /**
      * Everything the app needs from Mawaqit's confData, for one date:
      * {times[5], shuruq, jumua, iqama[5] (absolute minutes or -1), name, lat, lon, hijriAdj}
      */
@@ -665,7 +675,7 @@
         skyPhase: skyPhase, prayerSpan: prayerSpan,
         DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, MW_KEY: MW_KEY,
         screenPayload: screenPayload, decodePayload: decodePayload, payloadKey: payloadKey, timesFromArray: timesFromArray,
-        parseConf: parseConf, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
+        parseConf: parseConf, mosqueUrl: mosqueUrl, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
         mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, openLead: openLead, secsLabel: secsLabel, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,
