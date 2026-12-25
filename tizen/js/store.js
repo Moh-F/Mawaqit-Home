@@ -244,14 +244,57 @@
             if (!hasTizen) { ok([]); return; }
             try {
                 tizen.application.getAppsInfo(function (list) {
-                    ok(list.filter(function (a) { return a.show !== false && a.id !== TV.appId(); })
-                        .map(function (a) { return {id: a.id, name: a.name, icon: a.iconPath}; }));
+                    var all = list.filter(function (a) { return a.id && a.name && a.id !== TV.appId(); });
+                    var shown = all.filter(function (a) { return a.show !== false; });
+                    Log.info('APPS', 'the TV lists ' + list.length + ' apps, ' + shown.length + ' to show');
+                    ok((shown.length ? shown : all).map(function (a) { return {id: a.id, name: a.name, icon: a.iconPath}; }));
                 }, function (e) { Log.err('APPS', e); ok([]); });
             } catch (e) { Log.err('APPS', e); ok([]); }
         },
-        launch: function (id, onFail) {
-            var fail = function (e) { Log.err('APPS', e); if (onFail) onFail(); };
-            try { tizen.application.launch(id, null, fail); } catch (e) { fail(e); }
+        /** For a TV that keeps its list to itself: well-known apps, those it admits to have first (has: true). U+200E keeps the plus of "Disney+" at its end in Arabic. */
+        knownApps: function () {
+            var l = MHData.TV_APPS.map(function (a) {
+                var has = a.ids.some(function (id) {
+                    try { return !!tizen.application.getAppInfo(id); } catch (e) { return false; }
+                });
+                return {id: a.ids[0], ids: a.ids, dial: a.dial, name: a.name.replace(/\+$/, '+\u200E'), has: has};
+            });
+            return l.filter(function (a) { return a.has; }).concat(l.filter(function (a) { return !a.has; }));
+        },
+        /**
+         * Opens an app: its id, or {id, ids?, dial?} from knownApps - then every id is tried, first through the system, then
+         * through the TV's own remote server on this TV (port 8001), until one opens. onFail once, when none did.
+         */
+        launch: function (app, onFail) {
+            var ids = app.ids || [app.id || app], ways = [], at = 0;
+            var here = 'http://127.0.0.1:8001/';
+            ids.forEach(function (id) { ways.push({s: id}); });
+            if (app.ids) {
+                ids.forEach(function (id) { if (/^\d+$/.test(id)) ways.push({u: here + 'api/v2/applications/' + id}); });
+                if (app.dial) ways.push({u: here + 'ws/apps/' + app.dial});
+            }
+            (function next() {
+                if (at >= ways.length) { Log.info('APPS', 'could not open ' + ids[0]); if (onFail) onFail(); return; }
+                var w = ways[at++], over = false;
+                var done = function (ok, e) {
+                    if (over) return;
+                    over = true;
+                    clearTimeout(timer);
+                    if (ok) { Log.info('APPS', 'opened with ' + (w.s || w.u)); return; }
+                    if (ways.length === 1) Log.err('APPS', e);
+                    next();
+                };
+                // no answer at all: go on, unless the other app is already in front
+                var timer = setTimeout(function () { done(document.hidden, 'no answer'); }, 5000);
+                try {
+                    if (w.s) { tizen.application.launch(w.s, function () { done(true); }, function (e) { done(false, e); }); return; }
+                    var x = new XMLHttpRequest();
+                    x.open('POST', w.u, true);
+                    x.onload = function () { done(x.status >= 200 && x.status < 300, 'http ' + x.status); };
+                    x.onerror = function () { done(false, 'no connection'); };
+                    x.send();
+                } catch (e) { done(false, e); }
+            })();
         },
         /** TV speaker volume 0-100 (tizen.tvaudiocontrol); null where not available. */
         volume: function () {
