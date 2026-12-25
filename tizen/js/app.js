@@ -1119,11 +1119,35 @@
             tog(T('تلاوة متصلة بلا سكوت بين الآيات'), 'q_wa', null, T('كل آية تبدأ بالضبط حيث تنتهي السابقة. أوقفه إذا ظهرت مشكلة في الصوت')),
             num(T('وصل الآيات'), 'q_join', 0, 800, 50, T(' ملّي ث'), back, null,
                 T('يحذف السكوت في آخر كل آية لتُسمع التلاوة متصلة. 0 = بدون حذف، زِده إذا بقي فاصل وأنقصه إذا انقطع آخر الآية')),
+            sec(T('ترجمة المعاني')),
+            {label: T('ترجمة المعاني تحت الآية'), go: true, sub: T('من موقع QuranEnc.com'), value: function () { return Store.get('q_tr') ? Store.get('q_tr_name') : T('بدون'); },
+                act: function () { pickTranslation(back); }},
+            num(T('حجم خط الترجمة'), 'q_tr_size', 60, 160, 5, '%', back, null, T('بالنسبة إلى حجم الآية')),
             sec(T('مظهر صفحة القراءة')),
             num(T('حجم خط الآيات (الأقصى)'), 'q_size', 50, 160, 5, '%', back, null, T('الآية تُعرض كاملة دائماً، ويصغر الخط للآيات الطويلة فقط')),
             num(T('تعتيم الشاشة الرئيسية خلف القراءة'), 'q_bg', 40, 100, 5, '%', back, null, T('100% = خلفية سوداء بالكامل')),
             tog(T('سطر «OK: إيقاف مؤقت • رجوع: إنهاء»'), 'q_hint')
         ], showSettings);
+    }
+
+    /** Language, then one of its translations. The names are those of the source, never translated. */
+    function pickTranslation(back) {
+        var here = function () { pickTranslation(back); };
+        Menu.choice(T('ترجمة المعاني تحت الآية'), [T('بدون')].concat(QTr.LANGS.map(function (l) { return l[1]; })),
+            Store.get('q_tr') ? 1 + QTr.LANGS.map(function (l) { return l[0]; }).indexOf(Store.get('q_tr_lang')) : 0, function (i) {
+                if (!i) { Store.set('q_tr', ''); back(); return; }
+                var lang = QTr.LANGS[i - 1], at = Menu.token();
+                UI.bubble(T('جاري التحميل…'), 0);
+                qtr.list(lang[0], function (l) {
+                    if (Menu.token() !== at) { UI.hideBubble(); return; }
+                    if (!l.length) { UI.bubble(T('تعذّر تحميل الترجمات — تحقق من الإنترنت'), 5000); return; }
+                    UI.hideBubble();
+                    Menu.choice(lang[1], l.map(function (x) { return x.t; }), l.map(function (x) { return x.k; }).indexOf(Store.get('q_tr')), function (j) {
+                        Store.set('q_tr_lang', lang[0]); Store.set('q_tr_name', l[j].t); Store.set('q_tr', l[j].k);
+                        back();
+                    }, here);
+                });
+            }, back);
     }
 
     /** The readings that start by themselves. */
@@ -1708,7 +1732,7 @@
     }
 
     function showAbout() {
-        Menu.info(T('حول Mawaqit Home'), T('Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار {0}\n\nالجهاز: {1}\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك فقط (المحتوى لأصحابه)، بدون أي مصدر بديل. الطقس: Open-Meteo (CC BY 4.0). نص القرآن: api.alquran.cloud، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. جميع الحقوق محفوظة.', VERSION, TV.model()), showSettings);
+        Menu.info(T('حول Mawaqit Home'), T('Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار {0}\n\nالجهاز: {1}\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك فقط (المحتوى لأصحابه)، بدون أي مصدر بديل. الطقس: Open-Meteo (CC BY 4.0). نص القرآن: api.alquran.cloud، وترجمة المعاني: QuranEnc.com، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. جميع الحقوق محفوظة.', VERSION, TV.model()), showSettings);
     }
 
     // ---------------------------------------------------------------- data helpers used by the player
@@ -1720,6 +1744,12 @@
             if (a && a.length) Store.cachePut('q' + s, a);
             ok(a && a.length ? a : null);
         }, function (e) { Log.err('QURAN', e); ok(null); });
+    }
+
+    var qtr = QTr.create(json, Store, function (s) { return D.AYAHS[s - 1]; }, Log, Date.now);
+    /** The chosen translation of a surah (js/translation.js), or null. */
+    function quranTr(s, ok) {
+        if (Store.get('q_tr')) qtr.sura({k: Store.get('q_tr'), l: Store.get('q_tr_lang'), t: Store.get('q_tr_name')}, s, ok); else ok(null);
     }
 
     var azSets = null;
@@ -1799,6 +1829,7 @@
         ramadan: function () { return MHCore.ramadanNow(Store.get('ram_mode'), st.pd && st.pd.times, App.hijriAdj()); },
         imsakMin: function () { return st.pd && st.pd.imsakMin ? st.pd.imsakMin : Store.get('ram_imsak'); },
         quranText: quranText,
+        quranTr: quranTr,
         afterAzkar: afterAzkar,
         azkarSet: azkarSet,
         onMenu: function (open) { if (open) { hideStrip(); applyStage(0); } },

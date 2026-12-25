@@ -74,6 +74,9 @@
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,
         q_bg: 88,                   // how dark the Quran / adhkar screen is over the home screen behind it (%)
+        q_tr: '',                   // translation under the ayah: key at QuranEnc.com ('' = none), its language and title
+        q_tr_lang: '', q_tr_name: '',
+        q_tr_size: 100,             // its size (%), beside the size of the ayah
         q_hint: true,               // "OK: pause / resume  •  Back: end the reading" line
         b_side: true,               // board: sunrise right of the clock, Jumuah left of it (else sunrise card + Jumuah under the name)
         photo_on: false,            // board: photo background that changes every photo_min minutes
@@ -149,7 +152,8 @@
         },
         cachePut: function (k, v) {
             try { localStorage.setItem(PFX + 'cache.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ }
-        }
+        },
+        cacheDrop: function (k) { localStorage.removeItem(PFX + 'cache.' + k); }
     };
 
     // ---------------------------------------------------------------- log (ring buffer; js/stats.js reports errors, cleaned)

@@ -256,6 +256,11 @@ body.anim.sside #strip { -webkit-animation: menuIn .25s ease-out; animation: men
 #plText .an { color: #F4C95D; font-size: .8em; white-space: nowrap; }
 #plText.plain .w { color: #fff; }
 #plText .w.an, #plText.plain .w.an { color: #F4C95D; font-size: .8em; white-space: nowrap; }
+/* translation of the meanings (js/translation.js), sized with the ayah by P.fitText, and its name, version and source */
+#plBox { width: 100%; }
+#plTr { font-family: 'Tajawal', sans-serif; line-height: 1.4; text-align: center; color: rgba(255, 255, 255, .88); padding: 6px 60px 0; white-space: pre-line; word-wrap: break-word; }
+#plTr:empty, #plSrc:empty { display: none; }
+#plSrc { direction: ltr; text-align: center; font-size: 20px; color: rgba(255, 255, 255, .6); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* dhikr shown as text: how many times, and when / source */
 #plExtra { text-align: center; margin-top: 6px; }
 #plExtra:empty, #plExtra.off { display: none; }
