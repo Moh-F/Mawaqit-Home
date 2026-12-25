@@ -49,18 +49,18 @@
     /** Friday dhuhr is "الجمعة" */
     function prayerName(idx, at) {
         var d = at ? new Date(at) : new Date();
-        if (idx === 1 && d.getDay() === 5) return 'الجمعة';
+        if (idx === 1 && d.getDay() === 5) return T('الجمعة');
         return D.PRAYERS[idx] || '';
     }
 
     function hijriText(adj) {
         var h = C.gregToHijri(new Date(), adj);
-        return h[2] + ' ' + D.HIJRI_MONTHS[Math.max(1, Math.min(12, h[1])) - 1] + ' ' + h[0] + ' هـ';
+        return T('{0} {1} {2} هـ', h[2], D.HIJRI_MONTHS[Math.max(1, Math.min(12, h[1])) - 1], h[0]);
     }
 
     function gregText() {
         var d = new Date();
-        return D.DAY_NAMES[d.getDay()] + '  ' + d.getDate() + ' ' + D.MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+        return T('{0}  {1} {2} {3}', D.DAY_NAMES[d.getDay()], d.getDate(), D.MONTHS[d.getMonth()], d.getFullYear());
     }
 
     // ---------------------------------------------------------------- weather icons (SVG: the TV may lack colour emoji)
@@ -115,10 +115,10 @@
             document.body.classList[on ? 'add' : 'remove']('tstat');
             if (!on) { el.className = 'off'; return; }
             el.className = 'ts-' + state;
-            el.innerHTML = state === 'online' ? '<b>●</b> أونلاين'
-                : state === 'choose' ? 'اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← الشاشة والبطاقات ← رابط صفحة المسجد'
-                : state === 'saved' ? '⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم'
-                : '⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ';
+            el.innerHTML = state === 'online' ? '<b>●</b> ' + T('أونلاين')
+                : state === 'choose' ? T('اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← الشاشة والبطاقات ← رابط صفحة المسجد')
+                : state === 'saved' ? T('⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم')
+                : T('⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ');
         },
 
         devName: function () {
@@ -136,21 +136,21 @@
             var days = '';
             for (var i = 0; i < Math.min(3, w.days.length); i++) {
                 var dd = w.days[i];
-                days += '<div class="w-day"><div>' + (i === 0 ? 'اليوم' : i === 1 ? 'غداً' : esc(D.DAY_NAMES[new Date(dd.date).getDay()]))
+                days += '<div class="w-day"><div>' + (i === 0 ? T('اليوم') : i === 1 ? T('غداً') : esc(D.DAY_NAMES[new Date(dd.date).getDay()]))
                     + '</div>' + wIcon(dd.code, true, true) + '<div class="mx"><span style="color:' + heat(dd.max) + '">' + dd.max
                     + '°</span> / ' + dd.min + '°</div>' + (dd.rain >= 0 ? '<div>☂ ' + dd.rain + '%</div>' : '') + '</div>';
             }
             var upd = '';
             if (Store.get('w_age') && w.at) {
                 var a = new Date(w.at), age = Math.round((Date.now() - w.at) / 60000);
-                upd = '<div class="w-age' + (age >= 30 ? ' old' : '') + '">آخر تحديث: '
+                upd = '<div class="w-age' + (age >= 30 ? ' old' : '') + '">' + T('آخر تحديث:') + ' '
                     + (a.toDateString() === new Date().toDateString() ? '' : '<span class="num">' + C.pad2(a.getDate()) + '.' + C.pad2(a.getMonth() + 1) + '.</span> ')
                     + '<span class="num">' + C.pad2(a.getHours()) + ':' + C.pad2(a.getMinutes()) + '</span></div>';
             }
             el.innerHTML = '<div class="w-city">' + esc(w.city || '') + '</div>'
                 + '<div class="w-now">' + wIcon(w.code, w.isDay) + '<span class="tmp" style="color:' + heat(w.temp) + '">' + w.temp + '°</span></div>'
-                + '<div class="w-sub">' + (w.feels !== null ? '<span>المحسوسة ' + w.feels + '°</span> ' : '') + '<span>رطوبة ' + w.hum + '%</span>'
-                + (w.wind !== null ? ' <span>رياح ' + w.wind + ' كم/س</span>' : '') + '</div>'
+                + '<div class="w-sub">' + (w.feels !== null ? '<span>' + T('المحسوسة {0}°', w.feels) + '</span> ' : '') + '<span>' + T('رطوبة {0}%', w.hum) + '</span>'
+                + (w.wind !== null ? ' <span>' + T('رياح {0} كم/س', w.wind) + '</span>' : '') + '</div>'
                 + '<div class="w-days">' + days + '</div>'
                 + upd;
         },
@@ -159,23 +159,23 @@
         cdRows: function (times) {
             var r = [], adj = App.hijriAdj(), now = Date.now();
             var hm = C.gregToHijri(new Date(), adj)[1];
-            if (Store.get('cd_ramadan') && hm !== 9) r.push(['باقي على رمضان', C.remaining(C.nextHijri(9, 1, adj), true)]);
-            if (Store.get('cd_fitr')) r.push(['باقي على عيد الفطر', C.remaining(C.nextHijri(10, 1, adj), true)]);
-            if (Store.get('cd_adha')) r.push(['باقي على عيد الأضحى', C.remaining(C.nextHijri(12, 10, adj), true)]);
+            if (Store.get('cd_ramadan') && hm !== 9) r.push([T('باقي على رمضان'), C.remaining(C.nextHijri(9, 1, adj), true)]);
+            if (Store.get('cd_fitr')) r.push([T('باقي على عيد الفطر'), C.remaining(C.nextHijri(10, 1, adj), true)]);
+            if (Store.get('cd_adha')) r.push([T('باقي على عيد الأضحى'), C.remaining(C.nextHijri(12, 10, adj), true)]);
             var tomorrowDate = new Date(now);
             tomorrowDate.setDate(tomorrowDate.getDate() + 1);
             var tomorrowPd = App.prayerForDate ? App.prayerForDate(tomorrowDate) : null;
             var tomorrowTimes = tomorrowPd && tomorrowPd.times;
             var ram = times && App.ramadan() ? C.ramadanTimes(times, App.imsakMin(), now, tomorrowTimes) : null;
-            if (ram && ram.at > now) r.unshift([ram.next === 'iftar' ? 'باقي على الإفطار' : 'باقي على الإمساك', C.remaining(ram.at, false)]);
+            if (ram && ram.at > now) r.unshift([ram.next === 'iftar' ? T('باقي على الإفطار') : T('باقي على الإمساك'), C.remaining(ram.at, false)]);
             var showPray = !ram && (!Store.get('cd_pray_ramadan') || hm === 9);
             if (times && showPray && Store.get('cd_fajr')) {
                 var fajrAt = C.nextPrayer(times, 0, now, tomorrowTimes);
-                if (fajrAt) r.push(['باقي للفجر', C.remaining(fajrAt, false)]);
+                if (fajrAt) r.push([T('باقي للفجر'), C.remaining(fajrAt, false)]);
             }
             if (times && showPray && Store.get('cd_maghrib')) {
                 var maghribAt = C.nextPrayer(times, 3, now, tomorrowTimes);
-                if (maghribAt) r.push(['باقي للمغرب', C.remaining(maghribAt, false)]);
+                if (maghribAt) r.push([T('باقي للمغرب'), C.remaining(maghribAt, false)]);
             }
             if (Store.get('occ_rows')) {
                 var win = Math.max(1, Store.get('occ_win')) * C.DAY;
@@ -186,7 +186,7 @@
                 });
                 if (Store.get('occ_white')) {
                     var tw = C.nextWhiteDays(adj);
-                    if (tw - now > 0 && tw - now <= 3 * C.DAY) r.push(['باقي على الأيام البيض', C.remaining(tw, true)]);
+                    if (tw - now > 0 && tw - now <= 3 * C.DAY) r.push([T('باقي على الأيام البيض'), C.remaining(tw, true)]);
                 }
             }
             (Store.get('cd_events') || []).forEach(function (e) {
@@ -279,7 +279,7 @@
             var rem = u ? u.at - Date.now() : 0;
             var lead = Store.get('adhan_pre_secs') * 1000;
             if (!u || rem <= lead || rem > Store.get('pre_min') * 60000) { show(el, false); return; }
-            var tm = Store.get('pre_secs') ? C.mmss(rem) : Math.ceil(rem / 60000) + ' د';
+            var tm = Store.get('pre_secs') ? C.mmss(rem) : T('{0} د', Math.ceil(rem / 60000));
             var circ = Store.get('pre_shape') !== 'pill', k = (circ ? 'c' : 'p') + Store.get('pre_size');
             if (el._k !== k) {                                  // shape / size changed: rebuild
                 el._k = k;
@@ -287,7 +287,7 @@
                 el.className = el.className.replace(/\b(circle|pill)\b/g, '').replace(/\s+$/, '') + (circ ? ' circle' : ' pill');
                 el.style.width = el.style.height = circ ? d + 'px' : '';
                 el.style.fontSize = circ ? Math.round(d * 0.2) + 'px' : Math.round(38 * d / 230) + 'px';
-                el.innerHTML = '<span class="n"></span><span class="a">بعد</span><span class="t num"></span>';
+                el.innerHTML = '<span class="n"></span><span class="a">' + T('بعد') + '</span><span class="t num"></span>';
                 el._n = el._t = null;
             }
             var nm = prayerName(u.idx, u.at);
@@ -307,7 +307,7 @@
                     + 's;animation-delay:' + (i % 9) * 0.7 + 's;' + (i % 5 === 0 ? 'width:4px;height:4px;' : '') + '"></i>';
             }
             var cards = '';
-            var keys = [['p0', 'الفجر'], ['sh', 'الشروق'], ['p1', 'الظهر'], ['p2', 'العصر'], ['p3', 'المغرب'], ['p4', 'العشاء']];
+            var keys = [['p0', T('الفجر')], ['sh', T('الشروق')], ['p1', T('الظهر')], ['p2', T('العصر')], ['p3', T('المغرب')], ['p4', T('العشاء')]];
             keys.forEach(function (k) {
                 cards += '<div class="b-p" id="b_' + k[0] + '"><div class="n">' + k[1] + '</div><div class="t">--:--</div><div class="i"></div><div class="tg"></div></div>';
             });
@@ -323,8 +323,8 @@
                 + '<circle class="rt" cx="80" cy="80" r="' + UI.RING_R + '"/><circle class="rf" id="bRingF" cx="80" cy="80" r="' + UI.RING_R
                 + '" transform="rotate(-90 80 80)" stroke-dasharray="' + UI.ringLen() + '"/></svg>'
                 + '<div class="b-rc"><div class="b-rn num" id="bRN"></div><div class="b-ru" id="bRU"></div></div></div>'
-                + '<div class="b-ntx"><div class="b-nl">الصلاة القادمة</div><div class="b-nn" id="bNN"></div>'
-                + '<div class="b-nt"><span class="w" id="bNW">بعد</span> <span class="v num" id="bNT"></span></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div></div>'
+                + '<div class="b-ntx"><div class="b-nl">' + T('الصلاة القادمة') + '</div><div class="b-nn" id="bNN"></div>'
+                + '<div class="b-nt"><span class="w" id="bNW">' + T('بعد') + '</span> <span class="v num" id="bNT"></span></div><div class="b-bar"><div class="b-fill" id="bFill"></div></div></div></div>'
                 + '<div class="b-ticker" id="bTick"></div>'
                 + '<div class="b-row" id="bRow">' + cards + '</div><div id="phCredit"></div>';
             UI.b = {phase: '', sky: 0, ph: 0, tick: 0, tickAt: 0, moonKey: '', day: -1};
@@ -387,8 +387,8 @@
             b.classList.add('fd-' + (UI.FONTS_D[fd] ? fd : 'tajawal'));
             b.classList[Store.get('anim_on') ? 'add' : 'remove']('anim');
         },
-        FONTS_N: {messiri: 'المسيري (أنيق)', reemkufi: 'ريم كوفي (كوفي)', cairo: 'القاهرة (حديث)', amiri: 'أميري (نسخ)', tajawal: 'تجوّل (الأصلي)'},
-        FONTS_D: {cairo: 'القاهرة', messiri: 'المسيري', reemkufi: 'ريم كوفي', tajawal: 'تجوّل (الأصلي)'},
+        FONTS_N: I18N.table({messiri: 'المسيري (أنيق)', reemkufi: 'ريم كوفي (كوفي)', cairo: 'القاهرة (حديث)', amiri: 'أميري (نسخ)', tajawal: 'تجوّل (الأصلي)'}, 'font'),
+        FONTS_D: I18N.table({cairo: 'القاهرة', messiri: 'المسيري', reemkufi: 'ريم كوفي', tajawal: 'تجوّل (الأصلي)'}, 'font'),
 
         setSky: function (ph) {
             var B = UI.b;
@@ -422,8 +422,8 @@
                     el.innerHTML = side && tm >= 0 ? '<span class="sn">' + esc(name) + '</span><span class="st num">' + num(C.hm(tm)) + '</span>' : '';
                     show(el, side && tm >= 0);
                 };
-                chip($('bSr'), 'الشروق', p ? p.shuruq : -1);
-                chip($('bJm'), 'الجمعة', p ? p.jumua : -1);
+                chip($('bSr'), T('الشروق'), p ? p.shuruq : -1);
+                chip($('bJm'), T('الجمعة'), p ? p.jumua : -1);
                 document.body.classList[side ? 'add' : 'remove']('b-sideon');
             }
             if (B.day !== d.getDate() || !B.dateSet) {
@@ -431,7 +431,7 @@
                 B.dateSet = true;
                 $('bDate').textContent = gregText();
                 $('bName').textContent = p && p.name ? p.name : 'Mawaqit Home';
-                $('bSub').textContent = p && p.jumua >= 0 && !side ? 'الجمعة ' + C.hm(p.jumua) : '';
+                $('bSub').textContent = p && p.jumua >= 0 && !side ? T('الجمعة {0}', C.hm(p.jumua)) : '';
             }
             $('bHijri').textContent = hijriText(App.hijriAdj());
             var age = C.moonAge(now), mk = age.toFixed(1);
@@ -445,7 +445,7 @@
             if (!t) {
                 $('bNN').textContent = '…';
                 $('bNW').style.display = 'none';
-                $('bNT').textContent = Store.get('url') ? 'بانتظار أوقات الصلاة' : 'اختر مسجدك أولاً';
+                $('bNT').textContent = Store.get('url') ? T('بانتظار أوقات الصلاة') : T('اختر مسجدك أولاً');
                 $('bNT')._n = null;
                 return;
             }
@@ -456,15 +456,15 @@
                     var c = $('b_' + id);
                     c.children[0].textContent = name;
                     c.children[1].textContent = tm >= 0 ? C.hm(tm) : '--:--';
-                    c.children[2].textContent = iq >= 0 ? 'الإقامة ' + C.hm(iq) : '';
+                    c.children[2].textContent = iq >= 0 ? T('الإقامة {0}', C.hm(iq)) : '';
                 };
                 var fri = d.getDay() === 5;
-                set('p0', 'الفجر', t[0], p.iqama[0]);
-                set('sh', 'الشروق', p.shuruq, -1);
-                set('p1', fri ? 'الجمعة' : 'الظهر', fri && p.jumua >= 0 ? p.jumua : t[1], fri ? -1 : p.iqama[1]);
-                set('p2', 'العصر', t[2], p.iqama[2]);
-                set('p3', 'المغرب', t[3], p.iqama[3]);
-                set('p4', 'العشاء', t[4], p.iqama[4]);
+                set('p0', T('الفجر'), t[0], p.iqama[0]);
+                set('sh', T('الشروق'), p.shuruq, -1);
+                set('p1', fri ? T('الجمعة') : T('الظهر'), fri && p.jumua >= 0 ? p.jumua : t[1], fri ? -1 : p.iqama[1]);
+                set('p2', T('العصر'), t[2], p.iqama[2]);
+                set('p3', T('المغرب'), t[3], p.iqama[3]);
+                set('p4', T('العشاء'), t[4], p.iqama[4]);
                 B.ram = null;
                 UI.show($('b_sh'), p.shuruq >= 0 && !side);
             }
@@ -487,8 +487,8 @@
             var rk = ram ? ram.imsak + '/' + ram.iftar : '';
             if (B.ram !== rk) {
                 B.ram = rk;
-                $('b_p0').children[3].textContent = ram ? 'الإمساك ' + C.hm(ram.imsak) : '';
-                $('b_p3').children[3].textContent = ram ? 'الإفطار ' + C.hm(ram.iftar) : '';
+                $('b_p0').children[3].textContent = ram ? T('الإمساك {0}', C.hm(ram.imsak)) : '';
+                $('b_p3').children[3].textContent = ram ? T('الإفطار {0}', C.hm(ram.iftar)) : '';
                 document.body.classList[ram ? 'add' : 'remove']('ramadan');
             }
             if (sp) {
@@ -501,9 +501,9 @@
                 $('bNext').className = 'b-next' + (rem < 10 * 60000 ? ' soon' : '') + (ring ? ' ring' : '');
                 if (ring) {
                     $('bRingF').style.strokeDashoffset = (UI.ringLen() * sp.frac).toFixed(1);    // the arc shrinks towards the adhan
-                    if (s >= 3600) { setNum($('bRN'), Math.floor(s / 3600) + ':' + C.pad2(Math.floor(s / 60) % 60)); $('bRU').textContent = 'ساعة'; }
-                    else if (s >= 60) { setNum($('bRN'), String(Math.ceil(s / 60))); $('bRU').textContent = 'دقيقة'; }
-                    else { setNum($('bRN'), String(s)); $('bRU').textContent = 'ثانية'; }
+                    if (s >= 3600) { setNum($('bRN'), Math.floor(s / 3600) + ':' + C.pad2(Math.floor(s / 60) % 60)); $('bRU').textContent = T('ساعة'); }
+                    else if (s >= 60) { setNum($('bRN'), String(Math.ceil(s / 60))); $('bRU').textContent = T('دقيقة'); }
+                    else { setNum($('bRN'), String(s)); $('bRU').textContent = T('ثانية'); }
                 }
             }
             // ticker: countdowns and occasions, one at a time
@@ -526,6 +526,13 @@
             }
         },
 
+        /** After a change of language: every text is built again. */
+        redraw: function () {
+            UI.b = null;
+            $('pre')._k = '';
+            UI.clock();
+        },
+
         bubbleTimer: 0,
         bubble: function (text, ms) {
             var el = $('bubble');
@@ -543,8 +550,8 @@
         },
 
         /** Widget corner positions (settings). */
-        POS: [['w-tl', 'أعلى اليسار'], ['w-tr', 'أعلى اليمين'], ['w-ml', 'وسط اليسار'], ['w-mr', 'وسط اليمين'],
-            ['w-bl', 'أسفل اليسار'], ['w-br', 'أسفل اليمين'], ['w-tc', 'أعلى الوسط'], ['w-bc', 'أسفل الوسط']],
+        POS: I18N.table([['w-tl', 'أعلى اليسار'], ['w-tr', 'أعلى اليمين'], ['w-ml', 'وسط اليسار'], ['w-mr', 'وسط اليمين'],
+            ['w-bl', 'أسفل اليسار'], ['w-br', 'أسفل اليمين'], ['w-tc', 'أعلى الوسط'], ['w-bc', 'أسفل الوسط']]),
         placeAll: function () {
             var def = {clock: 'w-tl', weather: 'w-tr', cd: 'w-ml', moon: 'w-bl', pre: Store.get('bg_mode') !== 'live' ? 'w-mr' : 'w-br'};
             Object.keys(def).forEach(function (id) {

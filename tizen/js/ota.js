@@ -155,27 +155,27 @@
 
     /** The button: look, download and start, with one press. say(text) shows the progress. */
     Ota.now = function (say) {
-        if (Ota.busy) { say('جاري البحث عن تحديث…'); return; }
+        if (Ota.busy) { say(T('جاري البحث عن تحديث…')); return; }
         LS.removeItem('mhota.bad');                      // asked for by hand: a version that failed before may try again
-        say('جاري البحث عن تحديث وتنزيله…', 0);
+        say(T('جاري البحث عن تحديث وتنزيله…'), 0);
         Ota.check(true, function (v) {
-            if (v && App.quiet(2, 1)) { say('جاري التحديث إلى ' + v + '…', 0); setTimeout(function () { Ota.restart(true); }, 1200); }
-            else if (v) { Ota.whenSafe = true; say('نُزّل الإصدار ' + v + '، وسيبدأ تلقائياً بعد الأذان أو القراءة', 6000); }
-            else if (Ota.error) say('تعذّر التحديث: تحقق من الإنترنت ثم أعد المحاولة', 6000);
-            else if (Ota.needsPc) say('الإصدار ' + Ota.needsPc + ' يحتاج تثبيتاً من الكمبيوتر هذه المرة', 8000);
-            else say('لديك أحدث إصدار (' + App.version + ')', 4000);
+            if (v && App.quiet(2, 1)) { say(T('جاري التحديث إلى {0}…', v), 0); setTimeout(function () { Ota.restart(true); }, 1200); }
+            else if (v) { Ota.whenSafe = true; say(T('نُزّل الإصدار {0}، وسيبدأ تلقائياً بعد الأذان أو القراءة', v), 6000); }
+            else if (Ota.error) say(T('تعذّر التحديث: تحقق من الإنترنت ثم أعد المحاولة'), 6000);
+            else if (Ota.needsPc) say(T('الإصدار {0} يحتاج تثبيتاً من الكمبيوتر هذه المرة', Ota.needsPc), 8000);
+            else say(T('لديك أحدث إصدار ({0})', App.version), 4000);
         });
     };
 
     /** What the settings row says. */
     Ota.status = function () {
-        if (!Ota.enabled()) return 'غير متاح في هذه النسخة';
-        if (Ota.busy) return 'جاري البحث…';
-        if (Ota.ready) return 'الإصدار ' + Ota.ready + ' جاهز';
-        if (Ota.available) return 'يتوفر الإصدار ' + Ota.available;
-        if (Ota.needsPc) return 'الإصدار ' + Ota.needsPc + ' يحتاج الكمبيوتر';
-        if (Ota.error) return 'تعذّر الفحص الأخير';
-        return Ota.checkedAt ? 'لديك أحدث إصدار' : 'لم يُفحص بعد';
+        if (!Ota.enabled()) return T('غير متاح في هذه النسخة');
+        if (Ota.busy) return T('جاري البحث…');
+        if (Ota.ready) return T('الإصدار {0} جاهز', Ota.ready);
+        if (Ota.available) return T('يتوفر الإصدار {0}', Ota.available);
+        if (Ota.needsPc) return T('الإصدار {0} يحتاج الكمبيوتر', Ota.needsPc);
+        if (Ota.error) return T('تعذّر الفحص الأخير');
+        return Ota.checkedAt ? T('لديك أحدث إصدار') : T('لم يُفحص بعد');
     };
 
     var startedAt = Date.now();

@@ -63,6 +63,7 @@ server.listen(0, async function () {
     await route(tvCtx);
     var tv = await tvCtx.newPage();
     tv.on('pageerror', function (e) { errors.push(String(e)); });
+    await tv.addInitScript(function () { if (!localStorage.getItem('mh.lang')) localStorage.setItem('mh.lang', '"ar"'); });
     await tv.goto(base + '/index.html');
     await tv.waitForFunction(function () { return document.getElementById('splash').classList.contains('gone'); }, null, {timeout: 20000});
     var key = async function (c) { await tv.evaluate(function (c) { document.dispatchEvent(new KeyboardEvent('keydown', {keyCode: c, bubbles: true})); }, c); await tv.waitForTimeout(150); };

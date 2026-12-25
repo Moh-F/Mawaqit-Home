@@ -11,7 +11,7 @@ ctx.localStorage = {getItem: function (k) { return mem.hasOwnProperty(k) ? mem[k
     removeItem: function (k) { delete mem[k]; }, key: function (i) { return Object.keys(mem)[i]; }, get length() { return Object.keys(mem).length; }};
 ctx.window = ctx;
 vm.createContext(ctx);
-['core.js', 'data.js', 'store.js', 'crypto.js', 'sync.js'].forEach(function (f) {
+['i18n.js', 'core.js', 'data.js', 'store.js', 'crypto.js', 'sync.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'tizen', 'js', f), 'utf8'), ctx, {filename: f});
 });
 var Store = ctx.Store, X = ctx.Sync._, D = Store.DEFAULTS;

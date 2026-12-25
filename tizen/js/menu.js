@@ -88,14 +88,14 @@
     function render() {
         if (!cur) return;
         title.textContent = cur.title;
-        crumb.textContent = trail.length ? trail.join('  ‹  ') : 'Mawaqit Home';
+        crumb.textContent = trail.length ? trail.join(I18N.rtl() ? '  ‹  ' : '  ›  ') : 'Mawaqit Home';
         mem[cur.title] = cur.sel;
         var inp = document.getElementById('menuInput');
         if (inp && cur.items[0] && cur.items[0].input !== undefined) cur.items[0].input = inp.value;    // keep what was typed
         var h = '';
         for (var i = 0; i < cur.items.length; i++) h += row(cur.items[i], i);
         list.innerHTML = h;
-        hint.innerHTML = hintHtml(cur.hint || 'OK: اختيار   •   رجوع: للخلف   •   الأحمر: إغلاق');
+        hint.innerHTML = hintHtml(cur.hint || T('OK: اختيار   •   رجوع: للخلف   •   الأحمر: إغلاق'));
         var el = list.children[cur.sel];
         if (el && !cur.scrollOnly) {
             var top = el.offsetTop, bottom = top + el.offsetHeight;
@@ -132,7 +132,7 @@
                 runs.forEach(function (r) {
                     var tr = 'transform ' + (secs * r.over / longest).toFixed(2) + 's linear';
                     r.m.style.webkitTransition = '-webkit-' + tr; r.m.style.transition = tr;
-                    r.m.style.transform = r.m.style.webkitTransform = 'translateX(' + r.over + 'px)';   // RTL: the hidden end is on the left
+                    r.m.style.transform = r.m.style.webkitTransform = 'translateX(' + (I18N.rtl() ? r.over : -r.over) + 'px)';   // the hidden end is on the left in RTL
                 });
                 mqT = setTimeout(step, secs * 1000 + 2200);
             }, 1500);
@@ -204,7 +204,7 @@
         choice: function (t, labels, selected, onPick, back) {
             Menu.open(t, labels.map(function (l, i) {
                 return {label: l, value: i === selected ? '✓' : '', act: function () { onPick(i); }};
-            }), back, selected, 'OK: اختيار   •   رجوع: للخلف');
+            }), back, selected, T('OK: اختيار   •   رجوع: للخلف'));
         },
 
         /** Number with left/right (and digits). */
@@ -214,10 +214,10 @@
             var typed = '';
             var save = function () { Store.set(key, v); if (after) after(v); back(); };
             Menu.open(t, [
-                {label: 'القيمة', sub: 'من ' + min + ' إلى ' + max + (unit || ''), value: function () { return v + (unit || ''); }, act: save},
-                {label: 'حفظ', act: save},
-                {label: 'إلغاء', act: back}
-            ], back, 0, 'يمين/يسار: تغيير   •   الأرقام: كتابة مباشرة   •   OK: حفظ   •   رجوع: إلغاء');
+                {label: T('القيمة'), sub: T('من {0} إلى {1}{2}', min, max, unit || ''), value: function () { return v + (unit || ''); }, act: save},
+                {label: T('حفظ'), act: save},
+                {label: T('إلغاء'), act: back}
+            ], back, 0, T('يمين/يسار: تغيير   •   الأرقام: كتابة مباشرة   •   OK: حفظ   •   رجوع: إلغاء'));
             cur.adjust = function (dir) { v = Math.max(min, Math.min(max, v + dir * (step || 1))); typed = ''; render(); };
             cur.digit = function (d) {
                 typed = (typed + d).slice(-4);
@@ -236,14 +236,14 @@
             var pad = MHCore.pad2;
             var save = function () { onOk(m); };
             Menu.open(t, [
-                {label: 'الوقت', value: function () { return MHCore.hm(m); }, act: save},
-                {label: 'الساعة', value: function () { return pad(hh()); }, act: save,
+                {label: T('الوقت'), value: function () { return MHCore.hm(m); }, act: save},
+                {label: I18N.ctx('hour', 'الساعة'), value: function () { return pad(hh()); }, act: save,
                     lr: function (d) { m = ((hh() + d + 24) % 24) * 60 + mm(); typed = ''; render(); }},
-                {label: 'الدقيقة', value: function () { return pad(mm()); }, act: save,
+                {label: T('الدقيقة'), value: function () { return pad(mm()); }, act: save,
                     lr: function (d) { m = hh() * 60 + (mm() + d + 60) % 60; typed = ''; render(); }},
-                {label: 'حفظ', act: save},
-                {label: 'إلغاء', act: back}
-            ], back, 1, 'يمين/يسار: تغيير   •   الأرقام: اكتب 2130 لـ 21:30   •   OK: حفظ   •   رجوع: إلغاء');
+                {label: T('حفظ'), act: save},
+                {label: T('إلغاء'), act: back}
+            ], back, 1, T('يمين/يسار: تغيير   •   الأرقام: اكتب 2130 لـ 21:30   •   OK: حفظ   •   رجوع: إلغاء'));
             cur.digit = function (d) {
                 typed = (typed + d).slice(-4);
                 var n = parseInt(typed, 10);
@@ -257,7 +257,7 @@
 
         /** Free text through the TV's on-screen keyboard. */
         text: function (t, initial, onOk, back, note) {
-            var items = [{input: initial || ''}, {label: 'حفظ', act: function () { done(); }}, {label: 'إلغاء', act: back}];
+            var items = [{input: initial || ''}, {label: T('حفظ'), act: function () { done(); }}, {label: T('إلغاء'), act: back}];
             if (note) items.push({label: note, info: true});
             function done() {
                 var inp = document.getElementById('menuInput');
@@ -265,7 +265,7 @@
                 if (inp) inp.blur();
                 onOk(v);
             }
-            Menu.open(t, items, back, 0, 'OK على الحقل: لوحة المفاتيح   •   الأسفل: حفظ');
+            Menu.open(t, items, back, 0, T('OK على الحقل: لوحة المفاتيح   •   الأسفل: حفظ'));
             var mine = cur;
             var wire = function () {
                 var inp = document.getElementById('menuInput');
@@ -285,7 +285,7 @@
 
         info: function (t, text, back, mono) {
             Menu.open(t, String(text).split('\n\n').map(function (p) { return {label: p, info: true, mono: !!mono}; })
-                .concat([{label: 'رجوع', act: back || Menu.close}]), back, 0, 'أعلى/أسفل: تمرير   •   OK أو رجوع: للخلف');
+                .concat([{label: T('رجوع'), act: back || Menu.close}]), back, 0, T('أعلى/أسفل: تمرير   •   OK أو رجوع: للخلف'));
             cur.sel = cur.items.length - 1;
             cur.scrollOnly = true;
             render();

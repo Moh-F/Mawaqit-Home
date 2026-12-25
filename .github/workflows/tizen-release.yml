@@ -67,6 +67,7 @@ jobs:
           node tizen-test/sync.test.js
           node tizen-test/ota.test.js
           node tizen-test/stats.test.js
+          node tizen-test/i18n.test.js
 
       - if: steps.ver.outputs.do == 'build'
         name: Check signing secrets exist
