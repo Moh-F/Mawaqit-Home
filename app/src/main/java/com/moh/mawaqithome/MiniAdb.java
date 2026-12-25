@@ -151,10 +151,31 @@ final class MiniAdb implements AutoCloseable {
         return m;
     }
 
+    /** This key is not (permanently) allowed on the device, and the system's window may not be shown now. */
+    static final class NotAllowed extends Exception {
+        NotAllowed() {
+            super("this ADB key is not allowed yet");
+        }
+    }
+
     static MiniAdb connect(String host, int port, Keys k) throws Exception {
         Socket s = new Socket();
         s.setTcpNoDelay(true);
         s.connect(new InetSocketAddress(host, port), 4000);
+        return login(s, host, k, true);
+    }
+
+    /**
+     * Logs in over a connection that is already open (the ADB bridge). mayAsk = false never brings up the system's
+     * "Allow USB debugging?" window. Afterwards a command may stay silent for 3 minutes (installing on a slow stick).
+     */
+    static MiniAdb over(Socket s, String label, Keys k, boolean mayAsk) throws Exception {
+        MiniAdb a = login(s, label, k, mayAsk);
+        s.setSoTimeout(180_000);
+        return a;
+    }
+
+    private static MiniAdb login(Socket s, String host, Keys k, boolean mayAsk) throws Exception {
         s.setSoTimeout(40000);                           // time to answer the TV's prompt
         MiniAdb a = new MiniAdb(s);
         try {
@@ -180,6 +201,7 @@ final class MiniAdb implements AutoCloseable {
                     sentSig = true;
                     AppLog.info("ADB", host + ": sent signature");
                 } else if (!sentKey) {
+                    if (!mayAsk) throw new NotAllowed();
                     a.send(A_AUTH, 3, 0, k.pubAdb);
                     sentKey = true;
                     AppLog.info("ADB", host + ": sent public key (accept the prompt on the TV)");

@@ -187,7 +187,8 @@ public final class Updater {
         String path = apk.getAbsolutePath();
         // Android 11+: the package manager may not read the app's own storage folder; a copy in /data/local/tmp works
         String tmp = "/data/local/tmp/mawaqithome_update.apk";
-        String cmd = "(cp '" + path + "' " + tmp + " && pm install -r " + tmp + " || pm install -r '" + path + "')"
+        // over the bridge the connection dies together with the old app: the shell must survive that to start the new one
+        String cmd = (AdbShell.selfBlocked(c) ? "trap '' HUP; " : "") + "(cp '" + path + "' " + tmp + " && pm install -r " + tmp + " || pm install -r '" + path + "')"
                 + " && rm -f " + tmp + " '" + path + "' && am start -n "
                 + c.getPackageName() + "/.MainActivity --ez postupdate true"
                 + (idleMs > 0 ? " --ez resume_saver true --el idle_ms " + idleMs : "");
