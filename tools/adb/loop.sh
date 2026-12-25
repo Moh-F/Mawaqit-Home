@@ -4,14 +4,13 @@
 set -u
 PKG=com.moh.mawaqithome
 a() { timeout 60 adb "$@"; }
-listening() { a shell 'cat /proc/net/tcp /proc/net/tcp6' | grep -qi ':15B3 .* 0A '; }      # 15B3 = 5555, 0A = LISTEN
+listening() { a shell 'cat /proc/net/tcp /proc/net/tcp6' | grep -i ':15B3 0*:0000 0A'; }      # 15B3 = 5555, 0A = LISTEN
 if ! listening; then
-  a root; sleep 3; a wait-for-device
-  a shell 'setprop service.adb.tcp.port 5555; stop adbd; start adbd' || true
-  sleep 5; a wait-for-device
+  a tcpip 5555; sleep 4
+  a shell true || { adb kill-server; adb start-server; timeout 60 adb wait-for-device; }
 fi
-listening && echo "adbd listens on 5555" || echo "::warning::adbd does not listen on 5555"
-a install -r -g app-test.apk > /dev/null || a install -r app-test.apk || exit 1
+listening && echo "adbd listens on 5555" || { echo "::error::adbd does not listen on 5555"; adb devices; a shell "getprop | grep -i adb"; exit 1; }
+a install -r -g app-test.apk || exit 1
 bad=0
 for way in 0 1; do
   a shell am force-stop $PKG; a shell pm clear $PKG > /dev/null

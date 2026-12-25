@@ -32,6 +32,7 @@ public class AdbLoop extends VpnService {
     private static volatile ParcelFileDescriptor tun;
     private static volatile String error;
     private static volatile boolean everyApp;
+    private static volatile long endedAt;
 
     /** Another app's VPN is on: starting ours would switch it off. */
     static boolean otherVpn(Context c) {
@@ -52,9 +53,11 @@ public class AdbLoop extends VpnService {
      * need for adbd's answers to find their way back. Blocking; {@link #end} must follow when the connection is done.
      */
     static Socket open(Context c, int port, boolean all) throws IOException {
+        end(c);
+        // our own last one takes a moment to disappear from the system's list
+        while (otherVpn(c) && endedAt > 0 && System.nanoTime() - endedAt < 5_000_000_000L) pause(200);
         if (otherVpn(c)) throw new IOException("another VPN is on");
         if (prepare(c) != null) throw new IOException("the VPN is not allowed");
-        end(c);
         synchronized (LOCK) {
             error = null;
             everyApp = all;
@@ -81,16 +84,20 @@ public class AdbLoop extends VpnService {
             } catch (IOException e) {
                 last = e;
                 s.close();
-                try {
-                    Thread.sleep(400);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
+                pause(400);
             }
         }
         end(c);
         throw last;
+    }
+
+    private static void pause(long ms) throws IOException {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted");
+        }
     }
 
     /** Switches the VPN off again. */
@@ -101,6 +108,7 @@ public class AdbLoop extends VpnService {
             tun = null;
         }
         if (t == null) return;
+        endedAt = System.nanoTime();
         c.stopService(new Intent(c, AdbLoop.class));
         // the packet thread closes the descriptor: closing it here could hit a number that is already used again
     }
