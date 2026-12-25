@@ -1,7 +1,7 @@
 /*
- * Mawaqit Home TV - anonymous usage statistics, messages from the developer and error reports, through the shared
+ * Mawaqit Home TV - usage statistics without personal data, messages from the developer and error reports, through the shared
  * dashboard (Moh-F/Apps-Dashboard), like Stats.java in the Android app.
- * Sends after start and every 12 h: random id, app version, TV model, Tizen version, number of errors. Errors (message,
+ * Sends after start and every 12 h: random id and fingerprint, app version, TV model, Tizen version, number of errors. Errors (message,
  * stack, the log lines before) follow a minute after they happen or at the next start. Never sent: the mosque, the place,
  * web addresses, the sync repository or its key; network errors stay in the log on the TV.
  * Off switch: "stats" in the TV section of the settings. Copyright (c) 2026 Moh-F. All rights reserved.
@@ -10,6 +10,7 @@
     'use strict';
     var BASE = 'https://apps-dashboard.moh-online83.workers.dev';
     var APP = 'mawaqit-home-tizen';
+    var SALT = 'mawaqit-home-tizen-lic-v1:', CODE = /^[A-Z]{1,4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
     var EVERY = 12 * 3600000, AGAIN = 3600000, MAX = 20, CTX = 15;
     var NET = /\bHTTP \d|\btimeout\b|network|لا اتصال|^image /i;                       // not an error of the app
     var PRIVATE = /\[(LOC|SYNC|PHOTO)\]|\[PRAYER\].*\d\d:\d\d \d\d:\d\d/;              // place, repository, times of the mosque
@@ -57,6 +58,24 @@
         return s;
     }
 
+    /**
+     * Who this TV is, also after the app was removed and installed again: SHA-256 of the TV's own ids, salted for this
+     * app. [first, second]; the second one keeps the TV known if the first ever changes. The product id (DUID) needs a
+     * privilege in config.xml and is there after a later installation; the Tizen id needs none.
+     */
+    function fingerprints() {
+        var duid = '', tid = '', out = [];
+        try { duid = webapis.productinfo.getDuid() || ''; } catch (e) { /* no privilege, or not a TV */ }
+        try { tid = tizen.systeminfo.getCapability('http://tizen.org/system/tizenid') || ''; } catch (e) { /* not on this TV */ }
+        if (duid) out.push(hash('duid:' + duid));
+        if (tid) out.push(hash('tid:' + tid));
+        return out;
+    }
+
+    function hash(s) {
+        return MHCrypto.sha256(MHCrypto.utf8(SALT + s)).map(function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    }
+
     function device() {
         if (!Store.get('stats_id')) Store.set('stats_id', newId());
         var os = 'browser';
@@ -92,22 +111,31 @@
 
     /** What to show for an answer of the dashboard, or null. A message is shown once (its id is kept in stats_seen). */
     function notice(o) {
-        if (o.blocked) return {title: 'Mawaqit Home', text: T('تم حظر هذا الجهاز من قبل المطوّر.\nID {0}', String(Store.get('stats_id')).substring(0, 8))};
+        if (o.blocked) return {title: 'Mawaqit Home', text: T('تم حظر هذا الجهاز من قبل المطوّر.\nID {0}', Stats.code() || String(Store.get('stats_id')).substring(0, 8))};
         var m = o.message, text = m && m.id && m.id !== Store.get('stats_seen') && (m[I18N.lang()] || m.en || m.ar || m.de);
         if (text) return {id: m.id, title: T('رسالة من المطوّر'), text: text};
         if (o.minBuild > build(version)) return {title: T('تحديث مطلوب'), text: T('هذه النسخة قديمة. ثبّت الإصدار الأحدث من Mawaqit Home على التلفاز.')};
         return null;
     }
 
-    function ping() {
+    function ping(again) {
         if (!Store.get('stats')) return;
         var b = device(), n = errors;
         b.lang = 'ar';
         b.errors = n;
+        var fp = fingerprints();
+        if (fp[0]) b.fp = fp[0];
+        if (fp[1]) b.fp2 = fp[1];
         post('/v1/ping', b, function (t) {
-            errors -= n;
             var o;
             try { o = JSON.parse(t); } catch (e) { return; }
+            if (o.newId) {                                           // the id of another TV: take an own one
+                if (again === true) return;
+                Store.set('stats_id', newId());
+                return ping(true);
+            }
+            errors -= n;
+            if (CODE.test(o.code || '')) Store.set('dev_code', o.code);
             var x = notice(o);
             if (x && Stats.show) Stats.show(x, function () { if (x.id) Store.set('stats_seen', x.id); });
         });
@@ -129,6 +157,8 @@
         /** show(notice, shown): set by app.js, puts the notice on the screen when nothing plays */
         show: null,
         trial: trial,
+        /** the permanent code of this TV (MHT-XXXX-XXXX), given by the dashboard; '' before the first contact */
+        code: function () { return Store.get('dev_code') || ''; },
         start: function (v) {
             version = v;
             setTimeout(round, 25000);

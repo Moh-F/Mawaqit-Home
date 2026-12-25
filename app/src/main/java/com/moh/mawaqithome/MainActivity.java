@@ -761,7 +761,7 @@ public class MainActivity extends Activity {
             Stats.pingAsync(MainActivity.this, (msg, warn, minBuild, blocked) -> runOnUiThread(() -> {
                 if (isFinishing()) return;
                 if (blocked) {
-                    dialog("⛔ Mawaqit Home").setMessage("تم حظر هذا الجهاز من قبل المطوّر.\nID " + Stats.id(prefs).substring(0, 8))
+                    dialog("⛔ Mawaqit Home").setMessage("تم حظر هذا الجهاز من قبل المطوّر.\n" + deviceCode())
                             .setPositiveButton("حسناً", null).show();
                 } else if (msg != null) {
                     dialog(warn ? "⚠ رسالة من المطوّر" : "رسالة من المطوّر").setMessage(msg).setPositiveButton("حسناً", null).show();
@@ -5481,7 +5481,7 @@ public class MainActivity extends Activity {
         curScreen = "maint";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📊  لوحة الحالة (الإنترنت، الصفحة، الأوقات)");
+        l.add("📊  لوحة الحالة (كود الجهاز، الإنترنت، الصفحة، الأوقات)");
         a.add(this::showStatus);
         l.add("🔄  التحديثات:  " + (pendingInfo != null ? "⬆ " + pendingInfo.name + " متاح" : Updater.currentName(this)));
         a.add(this::showUpdateSettings);
@@ -5543,6 +5543,7 @@ public class MainActivity extends Activity {
         sb.append("\n");
         int as = prefs.getInt("adb_state", 0);
         sb.append("🔌 ADB الذاتي: ").append(as == 0 ? "لم يُجرَّب بعد" : as == 1 ? "يعمل ✓" : "غير متصل ✗").append("\n");
+        sb.append("🔖 كود الجهاز: ").append(deviceCode()).append('\n');
         sb.append("🔄 الإصدار: ").append(Updater.currentName(this));
         if (pendingInfo != null) sb.append("   ⬆ متاح: ").append(pendingInfo.name);
         sb.append("\n");
@@ -5557,6 +5558,12 @@ public class MainActivity extends Activity {
         File f = AppLog.file();
         sb.append("📋 السجل: ").append(f != null ? (f.length() / 1024) + " KB" : "—");
         return sb.toString();
+    }
+
+    /** The permanent code of this device (DeviceId), left to right inside Arabic text. */
+    private String deviceCode() {
+        String c = DeviceId.code(this);
+        return c.isEmpty() ? "يظهر بعد أول اتصال بالإنترنت" : "\u2066" + c + "\u2069";
     }
 
     private void showStatus() {
@@ -11863,7 +11870,7 @@ public class MainActivity extends Activity {
             toast("جارٍ الرفع…");
             LogCloud.uploadAsync(this, "manual", () -> runOnUiThread(() -> toast("السجل أونلاين: " + prefs.getString("log_cloud_last", "—"))));
         });
-        l.add("📊  إحصاءات مجهولة وتقارير الأخطاء (بدون بيانات شخصية):  " + onOff(prefs.getBoolean("stats", true)));
+        l.add("📊  إحصاءات وتقارير الأخطاء مع كود الجهاز (بدون اسم أو مسجد أو مكان):  " + onOff(prefs.getBoolean("stats", true)));
         a.add(() -> {
             prefs.edit().putBoolean("stats", !prefs.getBoolean("stats", true)).apply();
             showLinks();

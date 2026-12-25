@@ -900,7 +900,8 @@
                 lr: hasVol ? function (d) { var v = TV.volume(); if (v !== null) TV.setVolume(v + d); Menu.refresh(); } : undefined,
                 act: hasVol ? function () { TV.setMute(!TV.muted()); } : undefined},
             sec(T('المطوّر')),
-            tog(T('إحصاءات مجهولة وتقارير الأخطاء'), 'stats', null, T('رقم عشوائي وإصدار التطبيق وموديل التلفاز والأخطاء فقط. لا يُرسل المسجد ولا المكان ولا الروابط'))
+            {label: T('كود هذا الجهاز'), sub: T('كود ثابت لهذا التلفاز، يعرفه به المطوّر عند المساعدة'), value: function () { return Stats.code() || '—'; }},
+            tog(T('إحصاءات وتقارير الأخطاء'), 'stats', null, T('كود الجهاز وإصدار التطبيق وموديل التلفاز والأخطاء فقط. لا يُرسل المسجد ولا المكان ولا الروابط'))
         ];
         Menu.open(T('التلفاز والريموت'), items, showSettings);
     }
