@@ -38,6 +38,7 @@ server.listen(0, async function () {
         await p.addInitScript(function (o) {
             if (localStorage.getItem('t')) return;
             localStorage.setItem('t', 1);
+            localStorage.setItem('mh.lang', '"ar"');
             for (var k in o) localStorage.setItem('mh.' + k, JSON.stringify(o[k]));
         }, prep);
         await p.goto(base);
