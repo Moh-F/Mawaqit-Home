@@ -586,7 +586,7 @@ I18N.add('de', {
     '{0} {1} {2} هـ': '{0}. {1} {2} n. H.',
     '{0}  {1} {2} {3}': '{0}, {1}. {2} {3}',
     'أونلاين': 'Online',
-    'اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← الشاشة والبطاقات ← رابط صفحة المسجد': 'Moschee wählen: Einstellungen > Bildschirm und Karten > Link zur Moschee-Seite',
+    'اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: الإعدادات ← المسجد والأوقات ← رابط صفحة المسجد': 'Moschee wählen: Einstellungen > Moschee und Zeiten > Link zur Moschee-Seite',
     '⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم': '⚠ Moschee-Seite nicht lesbar — der Adhan folgt den gespeicherten Moschee-Zeiten für heute',
     '⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ': '⚠ Keine richtigen Gebetszeiten von der Moschee-Seite — kein Adhan, bis sie lesbar ist',
     'اليوم': 'Heute',
