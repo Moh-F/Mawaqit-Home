@@ -16,7 +16,6 @@ import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Enumeration;
-import java.util.GregorianCalendar;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.IntentFilter;
@@ -6027,38 +6026,9 @@ public class MainActivity extends Activity {
         return al == 0 ? Gravity.RIGHT : al == 2 ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL;
     }
 
-    /** Tabular Islamic calendar (civil). Returns {year, month 1-12, day} for a local date. */
-    private int[] gregToHijri(Calendar c, int adjDays) {
-        Calendar d = (Calendar) c.clone();
-        d.add(Calendar.DAY_OF_YEAR, adjDays);
-        GregorianCalendar u0 = new GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"));
-        u0.clear();
-        u0.set(d.get(Calendar.YEAR), d.get(Calendar.MONTH), d.get(Calendar.DAY_OF_MONTH), 0, 0, 0);
-        long epochDay = u0.getTimeInMillis() / 86_400_000L;
-        long jd = epochDay + 2440588L;
-        long l = jd - 1948440L + 10632L;
-        long n = (l - 1) / 10631L;
-        l = l - 10631L * n + 354L;
-        long j = ((10985L - l) / 5316L) * ((50L * l) / 17719L) + (l / 5670L) * ((43L * l) / 15238L);
-        l = l - ((30L - j) / 15L) * ((17719L * j) / 50L) - (j / 16L) * ((15238L * j) / 43L) + 29L;
-        long m = (24L * l) / 709L;
-        long dd = l - (709L * m) / 24L;
-        long y = 30L * n + j - 30L;
-        return new int[]{(int) y, (int) m, (int) dd};
-    }
+    private int[] gregToHijri(Calendar c, int adjDays) { return Hijri.of(c, adjDays); }
 
-    /** Local midnight (millis) of a Hijri date. */
-    private long hijriToMillis(int y, int m, int d, int adjDays) {
-        long jdn = d + (long) Math.ceil(29.5 * (m - 1)) + (y - 1) * 354L + (3L + 11L * y) / 30L + 1948440L - 1L;
-        long epochDay = jdn - 2440588L;
-        GregorianCalendar u = new GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"));
-        u.setTimeInMillis(epochDay * 86_400_000L);
-        Calendar c = Calendar.getInstance();
-        c.clear();
-        c.set(u.get(Calendar.YEAR), u.get(Calendar.MONTH), u.get(Calendar.DAY_OF_MONTH), 0, 0, 0);
-        c.add(Calendar.DAY_OF_YEAR, -adjDays);
-        return c.getTimeInMillis();
-    }
+    private long hijriToMillis(int y, int m, int d, int adjDays) { return Hijri.millis(y, m, d, adjDays); }
 
     private String hijriToday() {
         int[] h = gregToHijri(Calendar.getInstance(), prefs.getInt("hijri_adj", 0));
@@ -6067,14 +6037,7 @@ public class MainActivity extends Activity {
 
     /** Next 1st/10th of a Hijri month strictly in the future (millis). */
     private long nextHijri(int month, int day) {
-        int adj = prefs.getInt("hijri_adj", 0);
-        int[] h = gregToHijri(Calendar.getInstance(), adj);
-        long now = System.currentTimeMillis();
-        for (int y = h[0]; y <= h[0] + 2; y++) {
-            long t = hijriToMillis(y, month, day, adj);
-            if (t > now) return t;
-        }
-        return now;
+        return Hijri.next(month, day, prefs.getInt("hijri_adj", 0), System.currentTimeMillis());
     }
 
     private String remaining(long target, boolean full) {
@@ -6872,7 +6835,7 @@ public class MainActivity extends Activity {
 
     /** "قراءة سورة الكهف" / "أذكار الصباح". */
     static String readingName(JSONObject o) {
-        return o.has("z") ? o.optString("zt", "الأذكار")
+        return o.has("z") ? o.optString("zt", "الأذكار") : o.has("kh") ? "قراءة ورد الختمة"
                 : "قراءة سورة " + SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1];
     }
 
@@ -6926,7 +6889,7 @@ public class MainActivity extends Activity {
         }
         JSONObject o = qNoteAt > 0 ? QuranSched.find(prefs, qNoteId) : null;
         boolean show = o != null && !quranRunning && !adhanRunning && now < qNoteAt + 60_000L
-                && o.optBoolean("on", true) && (o.has("z") || prefs.getBoolean("quran_on", true)) && soundMode() == 0;
+                && o.optBoolean("on", true) && (o.has("z") || o.has("kh") || prefs.getBoolean("quran_on", true)) && soundMode() == 0;
         if (!show) {
             if (qNoteAt > 0 && (quranRunning || now >= qNoteAt + 60_000L)) qNoteAt = 0;
             if (notice.isShown()) notice.hide();
@@ -7365,7 +7328,7 @@ public class MainActivity extends Activity {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("ntf_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
-                || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
+                || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("kh_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.startsWith("after_") || k.equals("strip_lift") || k.equals("ui_panel")
                 || k.equals(Look.KEY)) return true;
         switch (k) {
@@ -7686,7 +7649,10 @@ public class MainActivity extends Activity {
     }
 
     private void startAzkar(final JSONObject o, final boolean test) {
-        if (quranRunning) return;
+        if (quranRunning) {
+            if (!test && qKhatma) startLater(o);
+            return;
+        }
         if (adhanRunning) {
             if (quranRetry++ < 40) handler.postDelayed(() -> startAzkar(o, test), 20_000L);
             return;
@@ -7714,7 +7680,7 @@ public class MainActivity extends Activity {
         qNoteAt = 0;
         if (notice != null && retNoteUntil == 0) notice.hide();
         azPaused = false;
-        quranReturn = !resumed && !test && HomeWatch.previousIsRealApp();
+        quranReturn = fromApp(test);
         qAfterTest = test;
         qAfter = AfterEvent.ofAzkar(o.optString("z", "ms"));
         qStartAt = qStallAt = SystemClock.elapsedRealtime();
@@ -8620,8 +8586,12 @@ public class MainActivity extends Activity {
             startAzkar(o, test);
             return;
         }
-        if (quranRunning) return;
-        if (!test && !prefs.getBoolean("quran_on", true)) return;
+        final boolean kh = o.has("kh");
+        if (quranRunning) {
+            if (!test && (kh || qKhatma)) startLater(o);
+            return;
+        }
+        if (!test && !kh && !prefs.getBoolean("quran_on", true)) return;
         if (adhanRunning) {                                           // adhan first, then the reading
             if (quranRetry++ < 40) handler.postDelayed(() -> startQuran(o, test), 20_000L);
             return;
@@ -8637,8 +8607,16 @@ public class MainActivity extends Activity {
             if (key.equals(prefs.getString("quran_last", ""))) return;
             prefs.edit().putString("quran_last", key).apply();
         }
-        final int surah = Math.max(1, Math.min(114, o.optInt("s", 1)));
+        int[] part = {Math.max(1, Math.min(114, o.optInt("s", 1))), o.optInt("a", 0), o.optInt("b", 0)};
         String r = o.optString("r", "");
+        if (kh) {                                                     // where the khatma stands, up to the end of today's part
+            Khatma.Plan plan = Khatma.plan(prefs, o, System.currentTimeMillis());
+            int pos = Khatma.pos(prefs);
+            qKhatmaTo = plan.to;
+            part = Khatma.part(pos, plan.to);
+            r = prefs.getString("kh_r", "");
+            AppLog.info("KHATMA", "reading of " + plan.pages + " page(s) from page " + Khatma.pageOf(pos));
+        }
         if (r.isEmpty()) r = quranDefaultReciter();
         final List<String> bases = new ArrayList<>();
         if (quranBase(r).isEmpty()) {
@@ -8649,14 +8627,15 @@ public class MainActivity extends Activity {
         for (String alt : QuranPlayer.altFolders(r)) bases.add("https://everyayah.com/data/" + alt + "/");
         quranReciterShown = QuranPlayer.reciterName(r);
         quranRunning = true;
+        qKhatma = kh;
         qNoteAt = 0;
         if (notice != null && retNoteUntil == 0) notice.hide();
-        quranReturn = !resumed && !test && HomeWatch.previousIsRealApp();
+        quranReturn = fromApp(test);
         qAfterTest = test;
         qAfter = AfterEvent.QURAN;
         qStartAt = qStallAt = SystemClock.elapsedRealtime();
         qStallKey = "";
-        AppLog.info("QURAN", "start surah " + surah + " " + o.optInt("a") + "-" + o.optInt("b") + " reciter " + r
+        AppLog.info("QURAN", "start surah " + part[0] + " " + part[1] + "-" + part[2] + " reciter " + r
                 + " fromApp=" + quranReturn);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
@@ -8671,22 +8650,32 @@ public class MainActivity extends Activity {
         if (railOpen) closeRail(false);
         if (sizeH > 0) applyStage(0, false);
         pauseNativeVideo();
+        setSurah(part);
+        try {
+            HaHook.send(this, "quran_start", -1, new JSONObject().put("surah", qSurah).put("surah_ar", SURAHS[qSurah - 1]));
+        } catch (Exception ignored) {
+        }
+        buildQuranView("سورة " + SURAHS[qSurah - 1]);
+        int tvq = prefs.getInt("tvvol_quran", 0);
+        float vol = tvq > 0 ? 1f : prefs.getInt("quran_vol", 70) / 100f;
+        TvVolume.apply(this, tvq, "quran");
+        playSurah(bases, vol);
+    }
+
+    /** part = {surah, from ayah, to ayah} (0 = from the start / to the end). */
+    private void setSurah(int[] part) {
         qLastIdx = -1;
         qLastDur = 0;
         qDoneMs = 0;
         qDoneLetters = 0;
-        qSurah = surah;
-        qFrom = o.optInt("a", 0);
-        qTo = o.optInt("b", 0);
-        try {
-            HaHook.send(this, "quran_start", -1, new JSONObject().put("surah", surah).put("surah_ar", SURAHS[surah - 1]));
-        } catch (Exception ignored) {
-        }
-        buildQuranView("سورة " + SURAHS[surah - 1]);
-        int tvq = prefs.getInt("tvvol_quran", 0);
-        float vol = tvq > 0 ? 1f : prefs.getInt("quran_vol", 70) / 100f;
-        TvVolume.apply(this, tvq, "quran");
-        quranPlayer = new QuranPlayer(this, surah, o.optInt("a", 0), o.optInt("b", 0), bases, vol, new QuranPlayer.Cb() {
+        qSurah = part[0];
+        qFrom = part[1];
+        qTo = part[2];
+    }
+
+    /** Reads the surah of {@link #setSurah} on the open reading screen. */
+    private void playSurah(final List<String> bases, final float vol) {
+        quranPlayer = new QuranPlayer(this, qSurah, qFrom, qTo, bases, vol, new QuranPlayer.Cb() {
             @Override
             public void onAyah(int ayah, String text, boolean bismillah, int index, int total) {
                 if (!quranRunning || qAyah == null) return;
@@ -8699,6 +8688,7 @@ public class MainActivity extends Activity {
                 qAyahNo = ayah;
                 qBism = bismillah;
                 qAyahText = text;
+                if (qKhatma) prefs.edit().putInt("kh_pos", Khatma.posOf(qSurah, Math.max(1, ayah))).apply();
                 setAyahWords(text);
                 paintAyah(-1);
                 fitAyah();
@@ -8710,7 +8700,8 @@ public class MainActivity extends Activity {
             @Override
             public void onDone() {
                 AppLog.info("QURAN", "finished");
-                stopQuran(true);
+                if (qKhatma) khatmaSurahDone(bases, vol);
+                else stopQuran(true);
             }
 
             @Override
@@ -8721,6 +8712,90 @@ public class MainActivity extends Activity {
         });
         quranPlayer.start();
     }
+
+    /** A surah of a khatma reading is over: the next one follows on the same screen, or the reading ends. */
+    private void khatmaSurahDone(List<String> bases, float vol) {
+        int pos = Khatma.posOf(qSurah, qTo) + 1;
+        if (pos > Khatma.LAST) {
+            Khatma.finished(prefs, System.currentTimeMillis());
+            QuranSched.schedule(this);
+            handler.removeCallbacks(qTick);
+            qBism = true;                                             // no ayah number behind this text
+            qAyahText = "تمّت ختمة القرآن، تقبّل الله";
+            setAyahWords(qAyahText);
+            paintAyah(-1);
+            fitAyah();
+            if (qInfo != null) qInfo.setText("");
+            final QuranPlayer done = quranPlayer;
+            handler.postDelayed(() -> {
+                if (quranRunning && quranPlayer == done) stopQuran(true);
+            }, 7000L);
+            return;
+        }
+        prefs.edit().putInt("kh_pos", pos).apply();
+        if (pos > qKhatmaTo) {
+            stopQuran(true);
+            return;
+        }
+        quranPlayer.stop();
+        setSurah(Khatma.part(pos, qKhatmaTo));
+        if (qTitle != null) qTitle.setText(surahTitle("سورة " + SURAHS[qSurah - 1]));
+        qStallAt = SystemClock.elapsedRealtime();
+        AppLog.info("KHATMA", "goes on with surah " + qSurah + " " + qFrom + "-" + qTo);
+        playSurah(bases, vol);
+    }
+
+    private static String surahTitle(String t) { return "۞  " + t + "  ۞"; }
+
+    // A khatma reading and another reading or adhkar that are due while one of them plays wait for each other.
+
+    /** The reading on screen belongs to the khatma, and its last place. */
+    private boolean qKhatma;
+    private int qKhatmaTo;
+    private final List<JSONObject> quranLate = new ArrayList<>();
+    private boolean lateFromApp;
+
+    /** Another app is behind the reading that starts now (also when it follows one that covered that app). */
+    private boolean fromApp(boolean test) {
+        boolean r = !test && (lateFromApp || !resumed && HomeWatch.previousIsRealApp());
+        lateFromApp = false;
+        return r;
+    }
+
+    /** Starts the item when the reading on screen is over, up to an hour later. */
+    private void startLater(JSONObject o) {
+        for (JSONObject x : quranLate) if (x.optLong("id") == o.optLong("id")) return;
+        try {
+            o.put("until", System.currentTimeMillis() + 3_600_000L);
+        } catch (Exception ignored) {
+        }
+        quranLate.add(o);
+        AppLog.info("QURAN", "item " + o.optLong("id") + " waits, something else is playing");
+        handler.removeCallbacks(quranLateRun);
+        handler.postDelayed(quranLateRun, 5000L);
+    }
+
+    private final Runnable quranLateRun = new Runnable() {
+        @Override public void run() {
+            handler.removeCallbacks(this);
+            long now = System.currentTimeMillis();
+            for (Iterator<JSONObject> it = quranLate.iterator(); it.hasNext(); )
+                if (it.next().optLong("until") < now) it.remove();
+            if (destroyed || quranLate.isEmpty()) {
+                lateFromApp = false;
+                return;
+            }
+            if (!quranRunning && !adhanRunning && annView == null && iqView == null && quranPending == null
+                    && !WakeScheduler.inWindow(prefs)) {
+                JSONObject o = quranLate.remove(0);
+                AppLog.info("QURAN", "item " + o.optLong("id") + " starts late");
+                if (resumed) startQuran(o, false);
+                else sendBroadcast(new Intent(MainActivity.this, QuranReceiver.class).putExtra("id", o.optLong("id"))
+                        .putExtra("due", now));                       // brings the launcher to the front first
+            }
+            if (!quranLate.isEmpty()) handler.postDelayed(this, 5000L);
+        }
+    };
 
     private int qSurah, qFrom, qTo;
     private Typeface qTfCache;
@@ -8755,6 +8830,8 @@ public class MainActivity extends Activity {
                 if (a > 1 || b < quranPlayer.surahAyahs) sb.append("   •   من ").append(arDigits(a)).append(" إلى ").append(arDigits(b));
             }
         }
+        if (qKhatma) sb.append("   •   الختمة: صفحة ").append(arDigits(Khatma.pageOf(Khatma.pos(prefs))))
+                .append(" من ").append(arDigits(Khatma.PAGES));
         return sb.toString();
     }
 
@@ -8785,7 +8862,7 @@ public class MainActivity extends Activity {
         qTitle.setGravity(Gravity.CENTER);
         qTitle.setTextDirection(View.TEXT_DIRECTION_RTL);
         qTitle.setIncludeFontPadding(false);
-        qTitle.setText("۞  " + title + "  ۞");
+        qTitle.setText(surahTitle(title));
         col.addView(qTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -8945,6 +9022,7 @@ public class MainActivity extends Activity {
     private void stopQuran(boolean returnToApp) {
         if (!quranRunning) return;
         quranRunning = false;
+        qKhatma = false;
         TvVolume.restore(this, "quran end");
         handler.removeCallbacks(qTick);
         if (azkarMode) {
@@ -8962,7 +9040,11 @@ public class MainActivity extends Activity {
         // FLAG_KEEP_SCREEN_ON stays: the launcher runs its own saver (dim → black → sleep). Clearing it let the
         // device's screensaver start over the launcher 10 min after each adhan / Quran (stuck on the Mawaqit logo).
         resumeNativeVideo();
-        if (returnToApp) leaveAfter(qAfter, quranReturn, qAfterTest);
+        if (returnToApp && !quranLate.isEmpty() && !WakeScheduler.inWindow(prefs)) {   // the one that waited comes first
+            lateFromApp = quranReturn;
+            handler.removeCallbacks(quranLateRun);
+            handler.postDelayed(quranLateRun, 1500L);
+        } else if (returnToApp) leaveAfter(qAfter, quranReturn, qAfterTest);
         else {
             if (sizeH > 0) applyStage(0, false);                      // the launcher's main page
             handler.postDelayed(() -> WakeUtil.resumeMedia(this), 400L);
@@ -9077,17 +9159,197 @@ public class MainActivity extends Activity {
         final int n = QuranSched.items(prefs).length();
         l.add("🗓  القراءة المجدولة:  " + (!prefs.getBoolean("quran_on", true) ? "إيقاف" : n == 0 ? "لا قراءات بعد" : "تشغيل  •  العدد " + n));
         a.add(this::showQuranSchedule);
+        l.add("📗  ختمة القرآن:  " + (prefs.getBoolean("kh_on", false) ? "الصفحة " + Khatma.pageOf(Khatma.pos(prefs)) + " من " + Khatma.PAGES
+                : prefs.getLong("kh_last", 0L) > 0L ? "اكتملت آخر ختمة " + dayText(prefs.getLong("kh_last", 0L)) : "إيقاف"));
+        a.add(this::showKhatma);
         l.add("🎙  القارئ ومستوى الصوت:  " + QuranPlayer.reciterName(quranDefaultReciter()));
         a.add(this::showQuranVoice);
         l.add("🎨  مظهر صفحة القرآن (تتبّع الكلمات، شريط التقدم، الألوان…)");
         a.add(this::showQuranLook);
         long nx = prefs.getLong("next_quran", 0L);
         JSONObject ni = QuranSched.find(prefs, prefs.getLong("next_quran_id", -1L));
-        l.add("ℹ  القراءة القادمة:  " + (!prefs.getBoolean("quran_on", true) || nx == 0L || ni == null ? "—"
-                : "سورة " + SURAHS[Math.max(1, Math.min(114, ni.optInt("s", 1))) - 1] + "  "
+        l.add("ℹ  القراءة القادمة:  " + (nx == 0L || ni == null || !ni.has("z") && !ni.has("kh") && !prefs.getBoolean("quran_on", true) ? "—"
+                : (ni.has("kh") ? "ورد الختمة" : ni.has("z") ? ni.optString("zt")
+                : "سورة " + SURAHS[Math.max(1, Math.min(114, ni.optInt("s", 1))) - 1]) + "  "
                 + new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(nx))));
         a.add(this::showQuranSettings);
         menu("📖 القرآن الكريم", l, a, this::showLauncherSettings);
+    }
+
+    private static String placeText(int pos) {
+        int[] x = Khatma.at(pos);
+        return "سورة " + SURAHS[x[0] - 1] + "، الآية " + x[1];
+    }
+
+    private static String dayText(long ms) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(ms);
+        return DAY_NAMES[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)];
+    }
+
+    private static final int[] KH_DAYS = {7, 10, 15, 29, 30, 60, 90, 180, 365};
+    private static final String[] KH_DAY_NAMES = {"أسبوع", "10 أيام", "15 يوماً", "29 يوماً (رمضان)", "30 يوماً", "شهران",
+            "3 أشهر", "6 أشهر", "سنة", "عدد آخر…"};
+
+    /** Switched on, or started over: the days count from today, unless it waits for Ramadan. */
+    private void khatmaBegin() {
+        if (!prefs.getBoolean("kh_ram", false) && (Khatma.pos(prefs) == 1 || !prefs.contains("kh_start")))
+            prefs.edit().putLong("kh_start", Khatma.midnight(System.currentTimeMillis())).apply();
+        QuranSched.schedule(this);
+    }
+
+    private void khatmaPlace(int pos, Runnable back) {
+        prefs.edit().putInt("kh_pos", pos).apply();
+        back.run();
+    }
+
+    /** Everything about the khatma, inside the Quran tab. */
+    private void showKhatma() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        final Runnable back = this::showKhatma;
+        final Runnable planned = () -> {
+            QuranSched.schedule(this);
+            back.run();
+        };
+        final int pos = Khatma.pos(prefs), days = Khatma.days(prefs), n = Khatma.times(prefs).length();
+        final long now = System.currentTimeMillis(), start = Khatma.start(prefs, now);
+        final boolean ram = prefs.getBoolean("kh_ram", false);
+        l.add("ℹ  الموضع:  " + placeText(pos) + "   •   الجزء " + Khatma.juzOf(pos) + "   •   الصفحة " + Khatma.pageOf(pos) + " من " + Khatma.PAGES);
+        a.add(back);
+        if (n > 0) {
+            Khatma.Plan p = Khatma.plan(prefs, null, now);
+            l.add("ℹ  الورد القادم:  " + p.pages + " صفحة (حوالي " + p.pages * Khatma.MIN_PER_PAGE + " دقيقة)   •   "
+                    + (start > now ? "تبدأ " + dayText(start) + " و" : "") + "تنتهي " + dayText(p.end)
+                    + (p.late ? "   •   بعد الموعد بسبب قراءات فاتت" : ""));
+            a.add(back);
+        }
+        int done = prefs.getInt("kh_done", 0);
+        if (done > 0) {
+            l.add("ℹ  ختمات مكتملة:  " + done);
+            a.add(back);
+        }
+        l.add("📗  تشغيل الختمة (تبدأ القراءات وحدها في أوقاتها):  " + onOff(prefs.getBoolean("kh_on", false)));
+        a.add(() -> {
+            boolean on = !prefs.getBoolean("kh_on", false);
+            prefs.edit().putBoolean("kh_on", on).apply();
+            if (on) khatmaBegin();
+            else QuranSched.schedule(this);
+            back.run();
+        });
+        l.add("▶  اقرأ الورد التالي الآن (يُحسب من الختمة)");
+        a.add(() -> {
+            pendingReturn = null;
+            try {
+                startQuran(new JSONObject().put("kh", true), true);
+            } catch (Exception ignored) {
+            }
+        });
+        l.add("📅  مدة الختمة:  " + days + " يوم");
+        a.add(() -> choice("مدة الختمة", KH_DAY_NAMES, Arrays.binarySearch(KH_DAYS, days), i -> {
+            if (i == KH_DAYS.length) {
+                numberDialog("عدد الأيام", "kh_days", 30, 1, 1000, " يوم", null, null, planned, back);
+                return;
+            }
+            prefs.edit().putInt("kh_days", KH_DAYS[i]).apply();
+            planned.run();
+        }, back));
+        l.add("🌙  تبدأ الختمة:  " + (ram ? "مع أول رمضان (حسب التاريخ الهجري في التطبيق)" : dayText(start)));
+        a.add(() -> choice("تبدأ الختمة", new String[]{"اليوم", "غداً", "مع أول رمضان"}, ram ? 2 : -1, i -> {
+            SharedPreferences.Editor e = prefs.edit().putBoolean("kh_ram", i == 2);
+            if (i < 2) e.putLong("kh_start", Khatma.dayAfter(System.currentTimeMillis(), i));
+            e.apply();
+            planned.run();
+        }, back));
+        l.add("⏰  أوقات القراءة:  " + (n == 0 ? "لا أوقات بعد" : khatmaTimesText()));
+        a.add(this::showKhatmaTimes);
+        l.add("↻  تعويض ما فات (الإيقاف: المقدار ثابت وتتأخر النهاية):  " + onOff(prefs.getBoolean("kh_catch", true)));
+        a.add(() -> {
+            prefs.edit().putBoolean("kh_catch", !prefs.getBoolean("kh_catch", true)).apply();
+            back.run();
+        });
+        l.add("🔁  ابدأ ختمة جديدة بعد الانتهاء:  " + onOff(prefs.getBoolean("kh_rep", false)));
+        a.add(() -> {
+            prefs.edit().putBoolean("kh_rep", !prefs.getBoolean("kh_rep", false)).apply();
+            back.run();
+        });
+        String r = prefs.getString("kh_r", "");
+        l.add("🎙  القارئ:  " + (r.isEmpty() ? "الافتراضي (" + QuranPlayer.reciterName(quranDefaultReciter()) + ")" : QuranPlayer.reciterName(r)));
+        a.add(() -> pickQuranReciter(true, k -> {
+            prefs.edit().putString("kh_r", k).apply();
+            back.run();
+        }, back));
+        l.add("📖  أكمل من جزء…");
+        a.add(() -> {
+            String[] j = new String[30];
+            for (int i = 0; i < 30; i++) j[i] = "الجزء " + (i + 1) + "  •  " + placeText(Khatma.juzStart(i + 1));
+            choice("أكمل من جزء…", j, Khatma.juzOf(pos) - 1, i -> khatmaPlace(Khatma.juzStart(i + 1), back), back);
+        });
+        l.add("📖  أكمل من سورة وآية…");
+        a.add(() -> pickQuranSurah(s -> {
+            int[] x = Khatma.at(pos);
+            prefs.edit().putInt("kh_tmp", s == x[0] ? x[1] : 1).apply();
+            numberDialog("سورة " + SURAHS[s - 1] + ": من الآية رقم", "kh_tmp", 1, 1, Khatma.AYAHS[s - 1], "", null, null,
+                    () -> khatmaPlace(Khatma.posOf(s, prefs.getInt("kh_tmp", 1)), back), back);
+        }, back));
+        l.add("⏮  ابدأ من أول المصحف");
+        a.add(() -> choice("الموضع يرجع إلى الفاتحة وتبدأ المدة من اليوم", new String[]{"إلغاء", "نعم، من البداية"}, -1, i -> {
+            if (i == 1) {
+                prefs.edit().putInt("kh_pos", 1).apply();
+                khatmaBegin();
+            }
+            back.run();
+        }, back));
+        menu("📗 ختمة القرآن", l, a, this::showQuranSettings);
+    }
+
+    private String khatmaTimesText() {
+        StringBuilder sb = new StringBuilder();
+        JSONArray t = Khatma.times(prefs);
+        for (int i = 0; i < t.length(); i++) sb.append(i > 0 ? "   •   " : "").append(whenLabel(t.optJSONObject(i)));
+        return sb.toString();
+    }
+
+    /** The times of day the khatma is read at. */
+    private void showKhatmaTimes() {
+        final List<String> l = new ArrayList<>();
+        final List<Runnable> a = new ArrayList<>();
+        final Runnable back = this::showKhatmaTimes;
+        final JSONArray t = Khatma.times(prefs);
+        int[] m = Khatma.minutes(prefs);
+        for (int i = 0; i < m.length; i++) {
+            final int at = i;
+            JSONObject o = t.optJSONObject(i);
+            l.add("⏰  " + whenLabel(o) + (m[i] >= 0 && !"fix".equals(o.optString("t")) ? ":  اليوم " + hm((m[i] + 1440) % 1440) : ""));
+            a.add(() -> choice("وقت قراءة الختمة", new String[]{"تغيير الوقت", "حذف هذا الوقت"}, -1, k -> {
+                if (k == 0) {
+                    pickQuranWhen((ty, h, p) -> saveKhatmaTime(t, at, ty, h, p), back);
+                    return;
+                }
+                JSONArray out = new JSONArray();
+                for (int x = 0; x < t.length(); x++) if (x != at) out.put(t.opt(x));
+                saveKhatmaTimes(out);
+            }, back));
+        }
+        if (t.length() < Khatma.MAX_TIMES) {
+            l.add("➕  إضافة وقت");
+            a.add(() -> pickQuranWhen((ty, h, p) -> saveKhatmaTime(t, t.length(), ty, h, p), back));
+        }
+        menu("⏰ أوقات القراءة", l, a, this::showKhatma);
+    }
+
+    private void saveKhatmaTime(JSONArray t, int at, String type, int h, int prayer) {
+        try {
+            t.put(at, new JSONObject().put("t", type).put("p", prayer).put("h", h));
+        } catch (Exception ignored) {
+        }
+        saveKhatmaTimes(t);
+    }
+
+    private void saveKhatmaTimes(JSONArray t) {
+        prefs.edit().putString("kh_times", t.toString()).apply();
+        QuranSched.schedule(this);
+        showKhatmaTimes();
     }
 
     /** The readings that start by themselves. */
@@ -9386,6 +9648,7 @@ public class MainActivity extends Activity {
             if (now - Math.max(qat, qdue) <= 5 * 60_000L) {
                 JSONObject qo = QuranSched.find(prefs, qid);
                 if (qo != null) {
+                    for (JSONObject x : QuranSched.dueWith(prefs, qo, qdue)) startLater(x);
                     if (qdue > now + 500L) quranAt(qo, qdue);   // opened q_open_secs early: read at the exact time
                     else startQuran(qo, false);
                 }
