@@ -346,6 +346,8 @@ public class MainActivity extends Activity {
     // health
     /** The launcher is resumed (main thread only); read by {@link SaverDream} before it pauses the shared JS timers. */
     static boolean inFront;
+    /** The launcher exists, on screen or behind another app. */
+    private static boolean alive;
     private boolean pageOk = false, errorThisLoad = false, resumed = false;
     /** Until this time (elapsedRealtime) no "no internet" notice: Wi-Fi needs a few seconds after standby. */
     private long netGraceUntil = 0L;
@@ -667,6 +669,7 @@ public class MainActivity extends Activity {
         handler.postDelayed(() -> azPrefetch(false), 90_000L);
         buildPreBadge();
         notice = new NoticeBar(this, root, tf(true));
+        alive = true;
         initTts();
         sync = new RemoteSync(this, prefs, syncHost);
         if (RemoteSync.configured(prefs)) sync.start();
@@ -859,6 +862,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        alive = false;
         if (adhanRunning) AdhanPrep.launcherPlaying = false;
         if (adhanRunning || iqView != null) AdhanLink.end(this, "launcher closed");
         try {
@@ -2736,6 +2740,9 @@ public class MainActivity extends Activity {
                         askInstall();
                     } else if (prefs.getInt("upd_notified", 0) != info.code) {
                         prefs.edit().putInt("upd_notified", info.code).apply();
+                        if (!resumed && Notify.on(MainActivity.this, Notify.UPDATE) && Notify.post(MainActivity.this,
+                                Notify.ID_UPDATE, "تحديث متاح لـ Mawaqit Home", info.name, Notify.openApp(MainActivity.this)
+                                        .putExtra("ntf_update", true).putExtra("ntf_time", System.currentTimeMillis()), 0L, 0L)) return;
                         showBubble("⬆ تحديث متاح: " + info.name + " — ⚙ ← إعدادات Mawaqit Home ← التحديثات",
                                 12000L);
                     }
@@ -6859,14 +6866,50 @@ public class MainActivity extends Activity {
     private int quranNoticeSecs() { return Math.max(1, Math.min(600, prefs.getInt("q_open_secs", 20))); }
 
     private CharSequence quranNoticeText(JSONObject o, long rem) {
-        String what = o.has("z") ? "سوف تبدأ " + o.optString("zt", "الأذكار")
-                : "سوف تبدأ قراءة سورة " + SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1];
+        String what = "سوف تبدأ " + readingName(o);
         long sec = Math.max(0L, (rem + 999L) / 1000L);
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(what + " بعد قليل   ");
         int t0 = sb.length();
         sb.append("\u202A").append(tabDigits(String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60))).append("\u202C");
         sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFF4C95D), t0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return sb;
+    }
+
+    /** "قراءة سورة الكهف" / "أذكار الصباح". */
+    static String readingName(JSONObject o) {
+        return o.has("z") ? o.optString("zt", "الأذكار")
+                : "قراءة سورة " + SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1];
+    }
+
+    /** A scheduled reading that stays silent because the phone is: say so, and a tap plays it. */
+    private void notifyMissedReading(JSONObject o, String key) {
+        if (!Notify.on(this, key)) return;
+        Notify.post(this, Notify.ID_READING, "حان موعد " + readingName(o), "لم تبدأ وحدها لأن الجوال على الصامت. اضغط للاستماع.",
+                Notify.openApp(this).putExtra("ntf_listen", o.optLong("id")).putExtra("ntf_time", System.currentTimeMillis()),
+                0L, 3 * 3_600_000L);
+    }
+
+    /** The launcher runs behind another app and its circle before the prayer shows over that app. */
+    static boolean circleOverApps(Context c) {
+        return alive && WakeScheduler.prefs(c).getBoolean("pre_on", true) && WakeUtil.canOverlay(c);
+    }
+
+    /** What a tap on a notification asks for. */
+    private void openFromNotification(Intent in) {
+        long at = in.getLongExtra("ntf_time", 0L);
+        if (at == 0L) return;
+        in.removeExtra("ntf_time");
+        if (at == prefs.getLong("ntf_tapped", 0L)) return;             // the same intent again after a restart of the app
+        prefs.edit().putLong("ntf_tapped", at).apply();
+        if (in.getBooleanExtra("ntf_update", false)) {
+            handler.postDelayed(() -> {
+                if (pendingInfo != null) askInstall();
+                else checkUpdate(true);
+            }, 800L);
+            return;
+        }
+        final JSONObject o = QuranSched.find(prefs, in.getLongExtra("ntf_listen", -1L));
+        if (o != null) handler.postDelayed(() -> startQuran(o, true), 800L);
     }
 
     /** Runs every second: the notice from (start - lead) until the reading starts (or 60 s after its time). */
@@ -7201,6 +7244,16 @@ public class MainActivity extends Activity {
         menu("🎨 مظهر تنبيه الصلاة", l, a, this::showPreSettings);
     }
 
+    /** One switch of the notifications: each lives with its own subject. */
+    private void notifyRow(List<String> l, List<Runnable> a, String name, String key, Runnable back) {
+        l.add(name + ":  " + onOff(Notify.on(this, key)));
+        a.add(() -> {
+            prefs.edit().putBoolean(key, !Notify.on(this, key)).apply();
+            PrayerNotify.schedule(this);
+            back.run();
+        });
+    }
+
     private void showPreSettings() {
         styleLive = null;
         final List<String> l = new ArrayList<>();
@@ -7217,7 +7270,12 @@ public class MainActivity extends Activity {
             showPreSettings();
         });
         l.add("⏱  يظهر قبل الصلاة بـ:  " + prefs.getInt("pre_min", 10) + " دقيقة");
-        a.add(() -> numberDialog("يظهر الدائرة قبل الصلاة بكم دقيقة", "pre_min", 10, 1, 120, " د", null, null, back, back));
+        a.add(() -> numberDialog("التنبيه قبل الصلاة بكم دقيقة", "pre_min", 10, 1, 120, " د", null, null, () -> {
+            PrayerNotify.schedule(this);
+            showPreSettings();
+        }, back));
+        notifyRow(l, a, "🔔  إشعار قبل الصلاة (والتطبيق غير ظاهر)", Notify.BEFORE, back);
+        notifyRow(l, a, "🕌  إشعار «حان وقت الصلاة» (إن كان الأذان لا يُرفع على هذا الجهاز)", Notify.AT, back);
         l.add("🕒  إعلان «سيُرفع الآن أذان…» قبل الأذان بـ:  " + (prefs.getInt("adhan_pre_secs", 3) == 0 ? "معطّل"
                 : prefs.getInt("adhan_pre_secs", 3) + " ثوانٍ"));
         a.add(() -> numberDialog("مدّة الإعلان قبل الأذان (0 = بدون إعلان)", "adhan_pre_secs", 3, 0, 10, " ث", "معطّل", null,
@@ -7273,6 +7331,7 @@ public class MainActivity extends Activity {
                         int m = 0;
                         for (int k = 0; k < 5; k++) if (on[k]) m |= 1 << k;
                         prefs.edit().putInt("pre_mask", m).apply();
+                        PrayerNotify.schedule(this);
                         showPreSettings();
                     }).setNegativeButton("إلغاء", (d, w) -> showPreSettings()).show();
         });
@@ -7310,7 +7369,7 @@ public class MainActivity extends Activity {
     private boolean syncExcluded(String k) {
         if (k.startsWith("sync_") || k.startsWith("adb_") || k.startsWith("ip_") || k.startsWith("next_")
                 || k.startsWith("upd_") || k.startsWith("pg_") || k.startsWith("tv_mode") || k.startsWith("alexa_")
-                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
+                || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("ntf_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.startsWith("after_") || k.equals("strip_lift") || k.equals("ui_panel")
                 || k.equals(Look.KEY)) return true;
@@ -7640,6 +7699,7 @@ public class MainActivity extends Activity {
         quranRetry = 0;
         if (!test && soundMode() != 0) {
             AppLog.info("AZKAR", "not played: phone is silent / vibrate / do-not-disturb");
+            notifyMissedReading(o, Notify.AZKAR);
             return;
         }
         if (!test) {
@@ -7835,6 +7895,7 @@ public class MainActivity extends Activity {
             if (prefs.getBoolean("iq_azk", false)) azPrefetch(false);
             showAzkarSettings();
         });
+        if (!isTvDevice(this)) notifyRow(l, a, "🔔  إشعار إذا لم تبدأ الأذكار لأن الجوال صامت", Notify.AZKAR, back);
         l.add("🔁  تكرار الصوت حسب العدد، حتى:  " + prefs.getInt("azk_rep", 3) + " مرات");
         a.add(() -> numberDialog("أقصى عدد لتكرار صوت الذكر (العدد الكامل يظهر مكتوباً)", "azk_rep", 3, 1, 100, "", null, null, back, back));
         l.add("⏸  استراحة بين الأذكار:  " + prefs.getInt("azk_gap", 1) + " ث");
@@ -8166,7 +8227,9 @@ public class MainActivity extends Activity {
             if (prefs.getString("occ_shown_" + x[0], "").equals(key)) continue;
             prefs.edit().putString("occ_shown_" + x[0], key).apply();
             AppLog.info("OCC", "reminder " + x[0]);
-            showBubble("🌙 " + x[1], 90_000L);
+            if (resumed || !Notify.on(this, Notify.OCCASION)
+                    || !Notify.post(this, Notify.ID_OCCASION, "🌙 تذكير", x[1], Notify.openApp(this), 0L, 6 * 3_600_000L))
+                showBubble("🌙 " + x[1], 90_000L);
             return;                                                         // one at a time; the next one in a minute
         }
     }
@@ -8180,6 +8243,7 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("occ_rem", !prefs.getBoolean("occ_rem", true)).apply();
             showOccSettings();
         });
+        notifyRow(l, a, "🔔  التذكير كإشعار إذا كان التطبيق غير ظاهر", Notify.OCCASION, back);
         l.add("⏳  عدّادات المناسبات في بطاقة العدّادات:  " + onOff(prefs.getBoolean("occ_rows", true)));
         a.add(() -> {
             prefs.edit().putBoolean("occ_rows", !prefs.getBoolean("occ_rows", true)).apply();
@@ -8215,7 +8279,7 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Quran
 
-    private static final String[] SURAHS = {"الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف",
+    static final String[] SURAHS = {"الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف",
             "الأنفال", "التوبة", "يونس", "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم",
             "طه", "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
             "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر", "فصلت", "الشورى",
@@ -8570,6 +8634,7 @@ public class MainActivity extends Activity {
         quranRetry = 0;
         if (!test && soundMode() != 0) {
             AppLog.info("QURAN", "not played: phone is silent / vibrate / do-not-disturb");
+            notifyMissedReading(o, Notify.QURAN);
             return;
         }
         if (!test) {
@@ -9060,6 +9125,7 @@ public class MainActivity extends Activity {
                     QuranSched.schedule(this);
                     showQuranSchedule();
                 }, back));
+        if (!isTvDevice(this)) notifyRow(l, a, "🔔  إشعار إذا لم تبدأ القراءة لأن الجوال صامت", Notify.QURAN, back);
         afterRow(l, a, "بعد القرآن المجدول", AfterEvent.QURAN, back);
         menu("🗓 القراءة المجدولة", l, a, this::showQuranSettings);
     }
@@ -9315,6 +9381,7 @@ public class MainActivity extends Activity {
             handler.removeCallbacks(guardTick);
             handler.postDelayed(guardTick, 1_500L);
         }
+        openFromNotification(in);
         long qid = in.getLongExtra("quran", -1L);
         if (qid >= 0) {
             long qat = in.getLongExtra("quran_at", 0L);
@@ -10374,6 +10441,19 @@ public class MainActivity extends Activity {
         l.add("🪟  الظهور فوق التطبيقات (الدائرة فوق اليوتيوب + تشغيل الأذان من الخلفية):  "
                 + (WakeUtil.canOverlay(this) ? "مفعّل ✓" : "غير مفعّل ✗"));
         a.add(this::askOverlayPermission);
+        if (!isTvDevice(this) || !WakeUtil.canOverlay(this)) {       // a TV with that permission uses our own banner
+            l.add("🔔  إذن الإشعارات من النظام:  " + (Notify.allowed(this) ? "مسموح ✓" : "ممنوع ✗ (اضغط للسماح)"));
+            a.add(() -> {
+                if (!Notify.openSystemSettings(this)) toast("هذا الجهاز لا يعرض هذه الشاشة");
+            });
+        }
+        l.add("▶  تجربة إشعار بعد 10 ثوانٍ (اخرج من التطبيق الآن)");
+        a.add(() -> {
+            toast("اخرج الآن إلى تطبيق آخر");
+            final Context app = getApplicationContext();
+            new Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Notify.post(app, Notify.ID_TEST,
+                    "إشعار تجريبي", "الإشعارات تعمل على هذا الجهاز ✓", Notify.openApp(app), 0L, 60_000L), 10_000L);
+        });
         l.add("🔕  احترام وضع الصامت وعدم الإزعاج (للجوال):  " + onOff(prefs.getBoolean("respect_ringer", true)));
         a.add(() -> {
             prefs.edit().putBoolean("respect_ringer", !prefs.getBoolean("respect_ringer", true)).apply();
@@ -11592,6 +11672,7 @@ public class MainActivity extends Activity {
                     if (i > 0) handler.postDelayed(() -> checkUpdate(false), 3000L);
                     showUpdateSettings();
                 }, this::showUpdateSettings));
+        notifyRow(l, a, "🔔  إشعار بالتحديث (والتطبيق غير ظاهر)", Notify.UPDATE, this::showUpdateSettings);
         l.add("📦  مستودع التحديثات:  " + prefs.getString("upd_repo", Updater.DEFAULT_REPO));
         a.add(() -> promptText("مستودع GitHub (owner/repo)", Updater.DEFAULT_REPO,
                 prefs.getString("upd_repo", Updater.DEFAULT_REPO), v -> {

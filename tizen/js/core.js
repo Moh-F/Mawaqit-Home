@@ -292,6 +292,19 @@
         return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
     }
 
+    /** Which banner a prayer needs now: 'before' (within lead ms of it), 'at' (its first minute) or ''. done = {before, at}: given for. */
+    function bannerDue(now, target, lead, done) {
+        if (!target) return '';
+        if (now >= target) return now < target + 60000 && done.at !== target ? 'at' : '';
+        return now >= target - lead && done.before !== target ? 'before' : '';
+    }
+
+    /** "10 دقائق" with the right Arabic form, whole minutes rounded up. */
+    function minsLabel(ms) {
+        var m = Math.max(1, Math.ceil(ms / 60000));
+        return m === 1 ? T('دقيقة واحدة') : m === 2 ? T('دقيقتين') : m <= 10 ? T('{0} دقائق', m) : T('{0} دقيقة', m);
+    }
+
     /** Lead (ms) before a scheduled Quran / adhkar item at which the app comes to the front: 1 s .. 10 min, default 20 s. */
     function openLead(secs) {
         var s = secs === null || secs === undefined || secs === '' ? NaN : Math.round(+secs);
@@ -691,7 +704,7 @@
         screenPayload: screenPayload, decodePayload: decodePayload, payloadKey: payloadKey, timesFromArray: timesFromArray,
         parseConf: parseConf, samePage: samePage, mosqueUrl: mosqueUrl, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
-        mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, openLead: openLead, secsLabel: secsLabel, moonAge: moonAge,
+        mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, openLead: openLead, bannerDue: bannerDue, minsLabel: minsLabel, secsLabel: secsLabel, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,
         weatherKind: weatherKind, cityName: cityName, letters: letters, bare: bare, dropBasmala: dropBasmala, readEst: readEst, hms: hms, textSecs: textSecs, dhikrSecs: dhikrSecs, prayerEnd: prayerEnd
     };

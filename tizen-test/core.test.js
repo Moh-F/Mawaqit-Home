@@ -363,6 +363,18 @@ t('times are taken only from the configured mosque page', function () {
     assert.strictEqual(C.samePage('https://mawaqit.net/', 'https://mawaqit.net/'), false);
 });
 
+t('prayer banner: once before and once at the prayer, minutes in Arabic', function () {
+    var T = 1e12, L = 600000, no = {before: 0, at: 0};
+    assert.strictEqual(C.bannerDue(T - L - 1, T, L, no), '');
+    assert.strictEqual(C.bannerDue(T - L, T, L, no), 'before');
+    assert.strictEqual(C.bannerDue(T - 5, T, L, {before: T, at: 0}), '');
+    assert.strictEqual(C.bannerDue(T, T, L, no), 'at');
+    assert.strictEqual(C.bannerDue(T, T, L, {before: 0, at: T}), '');
+    assert.strictEqual(C.bannerDue(T + 60000, T, L, no), '');
+    assert.strictEqual(C.bannerDue(T, 0, L, no), '');
+    assert.strictEqual([500, 119000, 599000, 660000].map(C.minsLabel).join(), 'دقيقة واحدة,دقيقتين,10 دقائق,11 دقيقة');
+});
+
 t('MP3 in parts: every frame once, each part an MP3 of its own with its frame count', function () {
     var b = new Uint8Array(require('fs').readFileSync(require('path').join(__dirname, '../tizen/audio/Makkah.mp3')));
     var m = C.mp3Map(b), all = m.off.length - 1, n = C.mp3Parts(m, 15), sum = 0;
