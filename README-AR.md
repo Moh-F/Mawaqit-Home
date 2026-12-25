@@ -58,13 +58,11 @@ adb shell dpm set-active-admin com.moh.mawaqithome/.AdminReceiver
 - لإلغاء الصلاحية: `adb shell dpm remove-active-admin com.moh.mawaqithome/.AdminReceiver`
 
 ## 5) نسخ احتياطي واستعادة
-⚙ ← «نسخ احتياطي» يحفظ المفضلة والترتيب والمخفي والإعدادات بملف:
-`/sdcard/Android/data/com.moh.mawaqithome/files/mawaqit-home-backup.json`
-```
-adb pull /sdcard/Android/data/com.moh.mawaqithome/files/mawaqit-home-backup.json
-adb push mawaqit-home-backup.json /sdcard/Android/data/com.moh.mawaqithome/files/
-```
-(ثم ⚙ ← «استعادة» على الجهاز الجديد).
+⚙ ← «النسخ الاحتياطي» يحفظ كل الإعدادات في ملف مشفّر داخل `Download/MohApps`، فيبقى حتى لو حذفت التطبيق.
+- في أول مرة ينشئ التطبيق رمزاً من 16 خانة. احفظه خارج الجهاز، فبدونه لا يُفتح الملف. يمكن استخدام الرمز نفسه في كل التطبيقات.
+- بعد وجود الرمز تُحفظ نسخة كل يوم، وتبقى آخر 7 نسخ.
+- «استعادة نسخة» تقرأ النسخ المحفوظة، والنسخ القديمة غير المشفّرة أيضاً.
+- «تنزيل النسخة أو رفعها من الجوال» ينقلها بين الأجهزة بلا كومبيوتر.
 
 ## 6) اختبار اختصارات الإعدادات يدوياً (إن فتح اختصار الإعدادات الرئيسية بدل صفحته)
 ```

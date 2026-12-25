@@ -3,7 +3,8 @@ name: Build APK
 # over the published version on an emulator and published as the prerelease trial-vX.Y.Z-bN, which only the owner's test
 # devices are offered (scripts/trial.sh). Merging it approves it: exactly that file becomes the release "latest", which the
 # in-app updater reads. Without a trial of the merged code nothing is published, and a merge with the same
-# VERSION_NAME publishes nothing either. The Samsung TV app is released by tizen-release.yml.
+# VERSION_NAME publishes nothing either. Other changes may reach main while a trial is being tried: the tried file is still
+# the one that is published, and those changes come with the next version. The Samsung TV app is released by tizen-release.yml.
 # The build number (versionCode) is 300 + the run number of this workflow: never rename this file.
 on:
   push:
@@ -33,6 +34,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
 
       - name: Version
         id: ver
@@ -43,11 +45,19 @@ jobs:
             echo "Version $VER is already published - nothing to do"; exit 0
           fi
           SOURCE=$(scripts/trial.sh source); TRIAL=""; FROM=""; BUILD=$((300 + GITHUB_RUN_NUMBER))
+          # main without this pull request is the first parent, both for a squash merge and for the test merge of a pull request
+          DONE=$(scripts/trial.sh find "$SOURCE" "$VER")
+          [ -n "$DONE" ] || DONE=$(scripts/trial.sh keep "$(git rev-parse HEAD^1)" "$VER")
+          PUBLISHED=$(gh release view latest --json body --jq .body | tr -d ' \r' | sed -n 's/^versionCode=//p')
+          if [ -n "$DONE" ] && [ "${DONE##*-b}" -le "${PUBLISHED:-0}" ]; then
+            echo "$DONE is older than the published build $PUBLISHED, so it cannot be installed over it"; DONE=""
+          fi
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ -n "$DONE" ]; then echo "This pull request has not changed the app since $DONE - that trial stays the one to approve"; exit 0; fi
             TRIAL="trial-v$VER-b$BUILD"; echo "do=build" >> "$GITHUB_OUTPUT"
           else
             if [ "$GITHUB_REF" != refs/heads/main ]; then echo "::error::Versions are published from main only"; exit 1; fi
-            FROM=$(scripts/trial.sh find "$SOURCE" "$VER")
+            FROM=$DONE
             if [ -z "$FROM" ]; then
               echo "::error::Version $VER was not tried in exactly this state, so it is not published. Open a pull request with a new VERSION_NAME."; exit 1
             fi

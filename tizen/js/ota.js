@@ -44,6 +44,17 @@
         return {best: best, pc: pc ? pc.version : ''};
     }
 
+    /**
+     * The dashboard's answer about a trial build (only test devices get one) as an entry of the release list, or null: a
+     * trial is then found, checked and started exactly like a published version. Pure.
+     */
+    function trialRelease(answer) {
+        try {
+            var o = JSON.parse(answer);
+            return o.trial === true && versionBuild(o.version) && Array.isArray(o.assets) ? {tag_name: 'tizen-v' + o.version, assets: o.assets} : null;
+        } catch (e) { return null; }
+    }
+
     /** Checks a downloaded file; returns what the loader needs to know about it, or throws. Pure. */
     function validate(o, want, shell) {
         if (!o || typeof o.js !== 'string' || typeof o.css !== 'string' || typeof o.html !== 'string') throw new Error('bad update file');
@@ -105,8 +116,16 @@
             done(v);
         }
         get('https://api.github.com/repos/' + REPO + '/releases?per_page=50', 20000, function (t) {
-            var r;
-            try { r = pick(JSON.parse(t), Ota.current(), boot.shell, parse('mhota.bad') || []); } catch (e) { end('', 'bad answer from GitHub'); return; }
+            var list;
+            try { list = JSON.parse(t); } catch (e) { end('', 'bad answer from GitHub'); return; }
+            Stats.trial(function (answer) {
+                var x = trialRelease(answer);
+                choose(x ? list.concat(x) : list);
+            });
+        }, function (e) { end('', e.message); });
+
+        function choose(list) {
+            var r = pick(list, Ota.current(), boot.shell, parse('mhota.bad') || []);
             Ota.needsPc = r.pc && (!r.best || versionBuild(r.pc) > r.best.build) ? r.pc : '';
             Ota.available = r.best ? r.best.version : '';
             if (!r.best) { Ota.ready = ''; end(''); return; }
@@ -124,7 +143,7 @@
                 Log.info('OTA', 'v' + meta.version + ' downloaded');
                 end(meta.version);
             }, function (e) { end('', e.message); });
-        }, function (e) { end('', e.message); });
+        }
     };
 
     /** Start the downloaded version now. */
@@ -192,6 +211,6 @@
         return f;
     };
 
-    Ota._ = {pick: pick, validate: validate, versionBuild: versionBuild};
+    Ota._ = {pick: pick, trialRelease: trialRelease, validate: validate, versionBuild: versionBuild};
     root.Ota = Ota;
 })(this);

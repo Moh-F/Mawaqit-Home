@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- encrypted settings backup in Download/MohApps, which stays after uninstalling -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <!-- background network: foreground service + Wi-Fi lock, and the "don't put to sleep" prompt -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -109,6 +111,12 @@
         <receiver
             android:name=".AdhanReceiver"
             android:exported="false" />
+
+        <!-- "An adhan is on" for the owner's other apps on this device (FA IPTV pauses); read-only, no private data -->
+        <provider
+            android:name=".AdhanLink"
+            android:authorities="com.moh.mawaqithome.adhan"
+            android:exported="true" />
 
         <!-- One minute before: loads the adhan silently and checks that it is ready -->
         <receiver
