@@ -8497,7 +8497,7 @@ public class MainActivity extends Activity {
     }
 
     private void trackWords(int pos, int dur) {
-        if (!prefs.getBoolean("q_track", true) || dur <= 0 || qWords.length == 0) return;
+        if (!prefs.getBoolean("q_track", true) && !qRolls || dur <= 0 || qWords.length == 0) return;
         int all = qCum[qCum.length - 1];
         float f = Math.max(0f, Math.min(1f, (float) pos / dur + prefs.getInt("q_lead", 0) / 100f));
         int w = 0;
@@ -8542,6 +8542,7 @@ public class MainActivity extends Activity {
             sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         qAyah.setText(sb);
+        if (qRolls) qAyah.post(this::followAyah);
     }
 
     private static final float TR_LINES = 0.85f;          // the fonts leave room for Arabic marks, too much for other letters
@@ -8595,7 +8596,8 @@ public class MainActivity extends Activity {
 
     /**
      * Largest text size at which the whole ayah fits the middle area (never under the header or the footer).
-     * Its translation gets 45% of that size (times q_tr_size), and both have to fit together.
+     * Its translation gets 45% of that size (times q_tr_size), and both have to fit together. A long ayah on a small
+     * phone does not fit even at the smallest size: then each has a window of its own that follows the reading.
      */
     private void fitAyah() {
         if (qAyah == null || qMid == null) return;
@@ -8613,19 +8615,55 @@ public class MainActivity extends Activity {
         android.text.TextPaint tt = tr ? new android.text.TextPaint(qTrText.getPaint()) : null;
         float part = 0.45f * prefs.getInt(QuranTr.SIZE, 100) / 100f, trMin = fs(9);
         float size = max;
-        while (size > min) {
+        int need, ayahH;
+        while (true) {
+            size = Math.max(min, size);
             tp.setTextSize(size);
-            int need = textHeight(txt, tp, w, 1.45f);
+            need = ayahH = textHeight(txt, tp, w, 1.45f);
             if (tr) {
                 tt.setTextSize(Math.max(trMin, size * part));
                 need += textHeight(qTrText.getText(), tt, w, TR_LINES);
             }
-            if (need <= h) break;
+            if (need <= h || size <= min) break;
             size *= 0.93f;
         }
-        size = Math.max(min, size);
         qAyah.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
         if (tr) qTrText.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(trMin, size * part));
+        qRolls = need > h;
+        int pad = qAyah.getPaddingTop() + qAyah.getPaddingBottom();
+        int top = !tr ? h : Math.max(h - (need - ayahH), Math.min(ayahH, h * 55 / 100));     // no more than either one needs
+        setHeight(qAyah, qRolls ? top + pad : ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (tr) setHeight(qTrText, qRolls ? h - top + qTrText.getPaddingTop() + qTrText.getPaddingBottom() : ViewGroup.LayoutParams.WRAP_CONTENT);
+        qAyah.post(this::followAyah);
+    }
+
+    /** The ayah (or its translation) is longer than its place on the screen. */
+    private boolean qRolls;
+
+    private static void setHeight(View v, int h) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp.height == h) return;
+        lp.height = h;
+        v.setLayoutParams(lp);
+    }
+
+    /** Keeps the word being read, and the same part of the translation, in the upper half of its window. */
+    private void followAyah() {
+        if (qAyah == null || qTrText == null) return;
+        int at = 0, all = 1;
+        for (int i = 0; i < qWords.length; i++) {
+            if (i < qWordShown) at += qWords[i].length() + 1;
+            all += qWords[i].length() + 1;
+        }
+        android.text.Layout l = qAyah.getLayout();
+        if (l != null) roll(qAyah, l.getLineTop(l.getLineForOffset(Math.min(at, l.getText().length()))));
+        l = qTrText.getLayout();
+        if (l != null) roll(qTrText, (int) ((long) l.getHeight() * at / all));
+    }
+
+    private void roll(TextView v, int y) {
+        int see = v.getHeight() - v.getPaddingTop() - v.getPaddingBottom();
+        v.scrollTo(0, qRolls ? Math.max(0, Math.min(v.getLayout().getHeight() - see, y - see / 3)) : 0);
     }
     private boolean quranRunning;
     /** Another app was on screen when the reading started; which "after" setting applies; started by hand. */

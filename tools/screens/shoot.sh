@@ -59,7 +59,7 @@ states() {
 # the Quran screen with a translation from QuranEnc.com: a short surah, and the longest ayah
 quran() {
   now='$(date +%s)000'
-  for x in "1 short 2" "2 long 15"; do          # item, name, seconds until its sound has started
+  for x in "1 short 2" "2 long 60"; do          # item, name, seconds to wait (long: in the middle of the ayah)
     set -- "$1" $x
     sed 's#</map>#    <string name="q_tr">german_bubenheim</string>\n    <string name="q_tr_lang">de</string>\n    <string name="quran_items">[{\&quot;id\&quot;:1,\&quot;s\&quot;:108,\&quot;a\&quot;:2,\&quot;b\&quot;:3},{\&quot;id\&quot;:2,\&quot;s\&quot;:2,\&quot;a\&quot;:282,\&quot;b\&quot;:282}]</string>\n</map>#' "$HERE/first.xml" > quran.xml
     picture "$1-quran-$3" quran.xml

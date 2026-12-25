@@ -100,6 +100,9 @@ server.listen(0, async function () {
     s = await see();
     check(s.n === 282 && s.tr.length > 1000 && s.fits && s.ar >= 24 && s.trs >= 18, 'the longest ayah and its translation fit together ' + JSON.stringify({ar: s.ar, tr: s.trs}));
     await shot('tr-long');
+    await p.evaluate(function () { Store.set('q_tr_size', 160); Player.fitText(); });
+    s = await see();
+    check(s.fits, 'also at the largest size of the translation ' + JSON.stringify({ar: s.ar, tr: s.trs}));
     await p.evaluate(function () { Player.stop(false); });
 
     down = true;
