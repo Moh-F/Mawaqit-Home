@@ -67,6 +67,7 @@
         stats: true,                // anonymous statistics + error reports to the dashboard (js/stats.js, same key as Android)
         fav_apps: [],
         sounds_click: false,
+        lang: 'auto',               // language of the interface: 'auto' = the TV's, or ar / de / en (js/i18n.js)
         ota_auto: true,             // download and start new versions silently (js/ota.js); off: only "تحديث الآن"
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,

@@ -27,7 +27,7 @@ jobs:
           python3 -c "import xml.dom.minidom as m; m.parse('tizen/config.xml')"
 
       - name: Unit tests
-        run: node tizen-test/core.test.js && node tizen-test/sync.test.js && node tizen-test/ota.test.js && node tizen-test/stats.test.js
+        run: node tizen-test/core.test.js && node tizen-test/sync.test.js && node tizen-test/ota.test.js && node tizen-test/stats.test.js && node tizen-test/i18n.test.js
 
       # The .wgt must be signed with YOUR Samsung certificate on your PC (see tizen/README-AR.md).
       # This zip is the ready project folder, to download and build without cloning.

@@ -339,7 +339,7 @@ t('prayer banner: once before and once at the prayer, minutes in Arabic', functi
     assert.strictEqual(C.bannerDue(T, T, L, {before: 0, at: T}), '');
     assert.strictEqual(C.bannerDue(T + 60000, T, L, no), '');
     assert.strictEqual(C.bannerDue(T, 0, L, no), '');
-    assert.strictEqual([500, 119000, 599000, 660000].map(C.minsLabel).join(), 'دقيقة,دقيقتين,10 دقائق,11 دقيقة');
+    assert.strictEqual([500, 119000, 599000, 660000].map(C.minsLabel).join(), 'دقيقة واحدة,دقيقتين,10 دقائق,11 دقيقة');
 });
 
 t('MP3 in parts: every frame once, each part an MP3 of its own with its frame count', function () {

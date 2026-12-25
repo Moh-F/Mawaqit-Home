@@ -14,7 +14,7 @@ var ctx = {console: {log: function () {}}, JSON: JSON, Uint8Array: Uint8Array, E
     }};
 ctx.window = ctx;
 vm.createContext(ctx);
-['core.js', 'store.js', 'stats.js'].forEach(function (f) {
+['i18n.js', 'lang-en.js', 'lang-de.js', 'core.js', 'store.js', 'stats.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'tizen', 'js', f), 'utf8'), ctx, {filename: f});
 });
 var Log = ctx.Log, Store = ctx.Store, S = ctx.Stats._;
@@ -72,6 +72,11 @@ t('ping: message once, block, old version', function () {
     assert.strictEqual(S.notice({minBuild: 11301}), null);
     assert.ok(/قديمة/.test(S.notice({minBuild: 11400}).text));
     assert.ok(/حظر/.test(S.notice({blocked: true}).text));
+    ctx.I18N.use('de');                               // the message in the language of the TV, else in English
+    assert.strictEqual(S.notice({message: {id: 'm2', ar: 'مرحبا', en: 'hi', de: 'hallo'}}).text, 'hallo');
+    assert.strictEqual(S.notice({message: {id: 'm2', ar: 'مرحبا', en: 'hi'}}).text, 'hi');
+    assert.strictEqual(S.notice({message: {id: 'm2', ar: 'مرحبا'}}).text, 'مرحبا');
+    ctx.I18N.use('ar');
 });
 
 t('nothing is sent when switched off, and the id is not part of a backup', function () {

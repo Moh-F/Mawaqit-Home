@@ -53,7 +53,7 @@ server.listen(0, async function () {
             return route.fulfill({status: 404, headers: H, body: ''});
         });
         await page.addInitScript(function (p) { if (!localStorage.getItem('t')) { localStorage.setItem('t', 1); for (var k in p) localStorage.setItem('mh.' + k, JSON.stringify(p[k])); } },
-            Object.assign({url: 'https://mawaqit.net/ar/test-mosque', azk_m_on: false, azk_e_on: false, azk_after_on: false}, prep || {}));
+            Object.assign({lang: 'ar', url: 'https://mawaqit.net/ar/test-mosque', azk_m_on: false, azk_e_on: false, azk_after_on: false}, prep || {}));
         await page.goto(url);
         await page.waitForFunction(function () { return window.App && App.prayerData && App.prayerData(); }, null, {timeout: 20000});
         return page;

@@ -1,18 +1,24 @@
 # Mawaqit Home for Samsung TV
 
-## 1.17.0
+## 1.19.0
 - Notifications over another app, on TVs that allow it: some minutes before a prayer (same time as the bubble) and at the prayer time when the app does not open itself for the adhan. Each has its own switch in Adhan → before the adhan. Not shown while the app is on the screen, where the bubble and the adhan already say it.
 - "Try a TV notification" in the same page shows whether this TV allows it. Older models do not.
 - إشعارات فوق التطبيقات الأخرى، على التلفازات التي تسمح بها: قبل الصلاة بنفس مهلة الفقاعة، ووقت الصلاة إذا كان التطبيق لا يفتح وحده للأذان. لكل منهما خيار في الأذان ← قبل الأذان.
 - «تجربة إشعار التلفاز» في نفس الصفحة تبيّن هل يسمح هذا التلفاز بها. الموديلات الأقدم لا تسمح.
-
-## 1.15.0
 - Settings: the adhan, the iqama and the Quran each have a tab of their own, and everything about one of them is inside its tab only. The long adhan list is split into short pages: sound and volume, before the adhan, the du'a, opening the app, after the adhan. The scheduled readings have their own page in the Quran tab.
 - The adhkar after the prayer moved from the iqama to the adhkar tab. New tab for the mosque and its times. The position of the weather card is with the weather, that of the countdown card with the countdowns. Rows that appeared in two places now appear once.
 - Every option and its saved value stays as it was.
 - الإعدادات: صار للأذان تبويب، وللإقامة تبويب، وللقرآن تبويب، وكل ما يخص واحداً منها داخل تبويبه فقط. قائمة الأذان الطويلة صارت صفحات قصيرة: الصوت ومستواه، قبل الأذان، الدعاء، فتح التطبيق، بعد الأذان. وللقراءات المجدولة صفحة داخل تبويب القرآن.
 - الأذكار بعد الصلاة انتقلت من الإقامة إلى تبويب الأذكار. تبويب جديد للمسجد والأوقات. موضع بطاقة الطقس مع الطقس، وموضع العدّادات مع العدّادات. وما كان مكرراً في مكانين صار في مكان واحد.
 - كل الخيارات وقيمها المحفوظة بقيت كما هي.
+
+## 1.18.0
+- The app now speaks Arabic, German and English: menus, prayer board, dates, weather, messages. Settings > Look and fonts > Language; the screen changes at once. In German and English everything runs from left to right.
+- A TV that already uses the app stays Arabic. A new installation follows the language of the TV (English if it is another one).
+- The Quran, adhkar, du'a and the spoken sentence before the adhan stay Arabic. The language is set on each TV and is not synced.
+- التطبيق الآن بالعربية والألمانية والإنجليزية: القوائم ولوحة الأوقات والتواريخ والطقس والرسائل. الإعدادات ← المظهر والخطوط ← اللغة، وتتبدّل الشاشة فوراً. في الألمانية والإنجليزية كل شيء من اليسار لليمين.
+- التلفاز الذي يستخدم التطبيق الآن يبقى على العربية. التثبيت الجديد يتبع لغة التلفاز (وإلا الإنجليزية).
+- القرآن والأذكار والدعاء والجملة المنطوقة قبل الأذان تبقى عربية. اللغة لكل تلفاز وحده ولا تُزامن.
 
 ## 1.14.3
 - Fix: a long surah (al-Baqarah) stopped after about 50 minutes. Every ayah was decoded whole in the TV's memory, and the two-minute ayah 102 comes right there. Long ayahs are now decoded in pieces of about 15 seconds, joined without a seam, so memory stays low from the first ayah to the last.
