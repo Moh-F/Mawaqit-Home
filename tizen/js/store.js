@@ -24,7 +24,7 @@
         adhan_dua_secs: 20,
         adhan_dua_lead: 4,
         adhan_wait: 3,
-        adhan_return: true,         // before 1.16.0; still decides for an event whose after_* is -1
+        adhan_return: true,         // before 1.20.0; still decides for an event whose after_* is -1
         adhan_autoopen: true,       // bring the app to the front for the adhan (Tizen alarm)
         autoopen_secs: 10,          // seconds before the adhan the alarm brings the app to the front (Moh: 10)
         q_open_secs: 20,            // seconds before a scheduled Quran / adhkar item the app comes to the front (Moh: 1 s .. 10 min)
@@ -58,7 +58,7 @@
         quran_on: true, quran_items: [], q_reciter: 'Alafasy_128kbps', q_size: 100,
         q_wa: true,                 // Quran through Web Audio: ayahs scheduled back to back on the audio clock (no gap)
                 q_join: 200,                // ms cut from the end of each ayah file so the ayahs run on as one recitation
-        quran_after: 0,             // before 1.16.0 (0 stay in the app, 1 previous app); the same fallback
+        quran_after: 0,             // before 1.20.0 (0 stay in the app, 1 previous app); the same fallback
         // what happens when an event ends (MHCore.AFTER): -1 not chosen yet, 0 home screen, 2 last app, 3 the app {id, name}
         after_adhan: -1, after_iqama: -1, after_quran: -1, after_azkar: -1, after_sleep: -1,
         after_adhan_app: null, after_iqama_app: null, after_quran_app: null, after_azkar_app: null, after_sleep_app: null,
@@ -69,6 +69,7 @@
         stats: true,                // anonymous statistics + error reports to the dashboard (js/stats.js, same key as Android)
         fav_apps: [],
         sounds_click: false,
+        lang: 'auto',               // language of the interface: 'auto' = the TV's, or ar / de / en (js/i18n.js)
         ota_auto: true,             // download and start new versions silently (js/ota.js); off: only "تحديث الآن"
         pos_clock: '', pos_weather: '', pos_cd: '', pos_moon: '', pos_pre: '',
         q_now_s: 18,

@@ -74,7 +74,7 @@ server.listen(0, async function () {
     var mode = function () { return page.evaluate(function () { return Player.mode; }); };
     var check = function (c, msg) { if (!c) { errors.push('FAIL: ' + msg); console.log('FAIL: ' + msg); } else console.log('ok - ' + msg); };
 
-    await page.addInitScript(function () { if (!localStorage.getItem('mh.url')) localStorage.setItem('mh.url', '"https://mawaqit.net/ar/test-mosque"'); });
+    await page.addInitScript(function () { if (!localStorage.getItem('mh.url')) localStorage.setItem('mh.url', '"https://mawaqit.net/ar/test-mosque"'); if (!localStorage.getItem('mh.lang')) localStorage.setItem('mh.lang', '"ar"'); });
     await page.goto(base + 'index.html');
     await page.waitForFunction(function () { return document.getElementById('splash').classList.contains('gone'); }, null, {timeout: 15000});
     await page.waitForTimeout(800);
@@ -151,7 +151,7 @@ server.listen(0, async function () {
         if (/^(الإعدادات|الموقع|اسم المدينة)$/.test(p)) return;
         pages[p].forEach(function (r) { if (/^(حفظ|إلغاء|رجوع|تم|الافتراضي|بدون)$/.test(r)) return; (where[r] = where[r] || []).push(p); });
     });
-    ['صوت التلفاز وقت الأذان', 'الثواني في الفقاعة', 'بطاقة الطقس', 'بطاقة العدّادات', 'رابط صفحة المسجد (Mawaqit)', 'بعد الصلاة وأذكارها', 'بعد القراءة المجدولة', 'بعد أذكار الصباح والمساء', 'بعد أذكار النوم', 'صلوات الأذكار المكتوبة', 'حالة أوقات الصلاة بأعلى الشاشة (● أونلاين)']
+    ['صوت التلفاز وقت الأذان', 'الثواني في الفقاعة', 'بطاقة الطقس', 'بطاقة العدّادات', 'رابط صفحة المسجد (Mawaqit)', 'بعد الإقامة والصلاة', 'بعد القراءة المجدولة', 'بعد أذكار الصباح والمساء', 'بعد أذكار النوم', 'صلوات الأذكار المكتوبة', 'حالة أوقات الصلاة بأعلى الشاشة (● أونلاين)']
         .forEach(function (r) { if ((where[r] || []).length !== 1) twice.push(r + ' = ' + (where[r] || []).join(' + ')); });
     check(!twice.length, 'every option is in one place only ' + twice.join(', '));
     await key(13);                                              // adhan settings
