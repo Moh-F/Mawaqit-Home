@@ -1,1 +1,5 @@
-- ADB-Brücke für den Fire TV Stick: Die Verbindung läuft über Mawaqit Home auf einem Google TV oder Handy, um Updates zu installieren, den Stick in den Ruhezustand zu versetzen und die Home-Taste zu aktivieren. Unter „TV und Gerät → ADB-Brücke“.
+- ADB auf dem Fire TV Stick ohne zweites Gerät: „TV und Gerät → ADB-Brücke“. Der Weg über ein Hilfsgerät entfällt.
+- Eigene Einstellungsseiten für Adhan, Iqama, Koran und Adhkar.
+- Wähle, was nach Adhan, Iqama, Lesung und Adhkar passiert.
+- Mitteilungen zu Gebet und Lesung, wenn die App nicht sichtbar ist.
+- Moschee beim ersten Start mit dem Handy auswählen.

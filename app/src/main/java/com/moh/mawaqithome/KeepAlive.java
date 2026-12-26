@@ -96,7 +96,6 @@ public class KeepAlive extends Service {
         } catch (Exception e) {
             AppLog.error("KEEP", "wifi lock failed", e);
         }
-        AdbBridge.sync(this);
         AppLog.info("KEEP", "background network service on (battery exempt: " + batteryExempt(this) + ")");
     }
 

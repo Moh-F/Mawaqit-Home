@@ -158,32 +158,41 @@ final class MiniAdb implements AutoCloseable {
         }
     }
 
+    /** adbd accepted the connection and closed it without a word. */
+    static final class HungUp extends Exception {
+        HungUp() {
+            super("adbd hung up without an answer");
+        }
+    }
+
     static MiniAdb connect(String host, int port, Keys k) throws Exception {
         Socket s = new Socket();
         s.setTcpNoDelay(true);
         s.connect(new InetSocketAddress(host, port), 4000);
-        return login(s, host, k, true);
+        return login(s, host, k, true, false);
     }
 
     /**
      * Logs in over a connection that is already open (the ADB bridge). mayAsk = false never brings up the system's
-     * "Allow USB debugging?" window. Afterwards a command may stay silent for 3 minutes (installing on a slow stick).
+     * "Allow USB debugging?" window; likePc = greets like today's adb on a computer. Afterwards a command may stay silent for 3 minutes (installing on a slow stick).
      */
-    static MiniAdb over(Socket s, String label, Keys k, boolean mayAsk) throws Exception {
-        MiniAdb a = login(s, label, k, mayAsk);
+    static MiniAdb over(Socket s, String label, Keys k, boolean mayAsk, boolean likePc) throws Exception {
+        MiniAdb a = login(s, label, k, mayAsk, likePc);
         s.setSoTimeout(180_000);
         return a;
     }
 
-    private static MiniAdb login(Socket s, String host, Keys k, boolean mayAsk) throws Exception {
+    private static MiniAdb login(Socket s, String host, Keys k, boolean mayAsk, boolean likePc) throws Exception {
         s.setSoTimeout(40000);                           // time to answer the TV's prompt
         MiniAdb a = new MiniAdb(s);
+        boolean heard = false, sentSig = false, sentKey = false;
         try {
-            a.send(A_CNXN, VERSION, MAXDATA, "host::\0".getBytes());
+            if (likePc) a.send(A_CNXN, 0x01000001, 1 << 18, "host::features=cmd,shell_v2".getBytes());
+            else a.send(A_CNXN, VERSION, MAXDATA, "host::\0".getBytes());
             AppLog.info("ADB", host + ": sent CNXN");
-            boolean sentSig = false, sentKey = false;
             while (true) {
                 Msg m = a.recv();
+                heard = true;
                 AppLog.info("ADB", host + ": got " + m.name() + " a0=" + m.a0 + " len=" + m.data.length);
                 if (m.cmd == A_CNXN) {
                     AppLog.info("ADB", host + ": device banner " + new String(m.data).trim());
@@ -211,9 +220,14 @@ final class MiniAdb implements AutoCloseable {
             }
         } catch (Exception e) {
             a.close();
+            if (!heard && !(e instanceof java.net.SocketTimeoutException)) throw new HungUp();
+            if (sentKey && e instanceof java.net.SocketTimeoutException) throw new NotAllowed();      // nobody answered the window
             throw e;
         }
     }
+
+    /** Runs once after the connection is closed. */
+    Runnable onClose;
 
     private int nextLocal = 0;
 
@@ -254,10 +268,25 @@ final class MiniAdb implements AutoCloseable {
         return new Object[]{rc, txt.trim()};
     }
 
+    /**
+     * Says goodbye first and waits (up to 2 s) until adbd has closed its end. An adbd that never hears of the end keeps
+     * the dead connection, and the one on Fire OS then serves nobody else.
+     */
     @Override public void close() {
+        try {
+            sock.shutdownOutput();
+            sock.setSoTimeout(1000);
+            byte[] rest = new byte[4096];
+            long until = System.nanoTime() + 2_000_000_000L;
+            while (System.nanoTime() < until && in.read(rest) >= 0) { }
+        } catch (Exception ignored) {
+        }
         try {
             sock.close();
         } catch (Exception ignored) {
         }
+        Runnable r = onClose;
+        onClose = null;
+        if (r != null) r.run();
     }
 }
