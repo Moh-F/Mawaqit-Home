@@ -27,5 +27,10 @@ for way in 0 1; do
   sleep 3
   a shell ip addr | grep -q '10.77.55' && { echo "::error::the VPN is still there"; bad=1; } || echo "OK: the VPN is gone"
 done
+sleep 5
 cat server.txt
+echo "== the stand-in's sockets after the app is done"
+a shell "cat /proc/net/tcp /proc/net/tcp6" | grep -i ':15B3' | grep -v ' 0A ' || true
+o=$(grep -c '^open' server.txt); c=$(grep -c '^closed .* cleanly' server.txt)
+[ "$o" -gt 0 ] && [ "$o" = "$c" ] && echo "OK: all $o connections were closed cleanly" || { echo "::error::$o connections, only $c closed cleanly"; bad=1; }
 exit $bad

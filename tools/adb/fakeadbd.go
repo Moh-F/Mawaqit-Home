@@ -11,8 +11,11 @@ import (
 	"io"
 	"net"
 	"os"
+	"sync/atomic"
 	"time"
 )
+
+var count int32
 
 func packet(cmd string, a0, a1 uint32, data []byte) []byte {
 	b := make([]byte, 24, 24+len(data))
@@ -41,9 +44,20 @@ func serve(c *net.TCPConn) {
 	peer := c.RemoteAddr().(*net.TCPAddr).IP
 	cut := local(peer)
 	fmt.Println("caller", peer, "local:", cut)
+	n := atomic.AddInt32(&count, 1)
+	end := "hung up on"
+	if !cut {
+		fmt.Println("open", n)
+		// a caller that vanishes without a goodbye keeps the real adbd busy with a dead connection
+		defer func() { fmt.Println("closed", n, end) }()
+	}
 	h := make([]byte, 24)
 	for {
 		if _, err := io.ReadFull(c, h); err != nil {
+			end = "cleanly"
+			if err != io.EOF {
+				end = "broken: " + err.Error()
+			}
 			return
 		}
 		data := make([]byte, binary.LittleEndian.Uint32(h[12:]))
