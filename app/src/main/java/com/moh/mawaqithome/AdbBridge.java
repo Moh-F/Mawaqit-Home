@@ -91,7 +91,7 @@ final class AdbBridge {
 
     private static String explain(Exception e) {
         if (e instanceof MiniAdb.NotAllowed) return "لم تتم الموافقة الدائمة على نافذة «Allow USB debugging?». أوقف الجسر وشغّله من جديد واختر «Always allow».";
-        if (e instanceof MiniAdb.HungUp) return "الفاير ستيك أغلق الاتصال قبل أن يعرض نافذة الموافقة. أطفئ «تصحيح ADB»، أعد تشغيل الجهاز، فعّله من جديد ثم أعد المحاولة.";
+        if (e instanceof MiniAdb.HungUp) return "الفاير ستيك أغلق الاتصال قبل أن يعرض نافذة الموافقة. أطفئ «تصحيح ADB» 5 ثوانٍ، فعّله من جديد ثم أعد المحاولة. إذا بقي يرفض، أعد تشغيل الجهاز وكرّر ذلك.";
         if (String.valueOf(e.getMessage()).contains("VPN")) return "لم يفتح الاتصال الداخلي. إذا كان على الجهاز برنامج VPN يعمل فأوقفه ثم أعد المحاولة.";
         return "لم يصل رد من الجهاز. تأكد أن «تصحيح ADB» مفعّل في خيارات المطوّر ثم أعد المحاولة.";
     }

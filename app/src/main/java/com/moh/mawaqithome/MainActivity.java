@@ -11712,7 +11712,7 @@ public class MainActivity extends Activity {
                         + "1) فعّل «تصحيح ADB» من خيارات المطوّر.\n"
                         + "2) شغّل الجسر ووافق على طلب اتصال VPN.\n"
                         + "3) وافق على نافذة «Allow USB debugging?» واختر «Always allow».\n\n"
-                        + "إذا رفض الجهاز: أطفئ «تصحيح ADB»، أعد تشغيل الجهاز، ثم فعّله من جديد.\n\n"
+                        + "إذا رفض الجهاز: أطفئ «تصحيح ADB» 5 ثوانٍ ثم فعّله من جديد. إذا بقي يرفض، أعد تشغيل الجهاز وكرّر ذلك.\n\n"
                         + "يفيد في تثبيت التحديثات وإطفاء الجهاز وتفعيل زر Home. لا يعمل مع برنامج VPN آخر في نفس الوقت.",
                 null, "حسناً", this::showBridge, null, null, null, null);
     }
@@ -11797,9 +11797,31 @@ public class MainActivity extends Activity {
 
     /** How busy the whole device is (1, 5 and 15 minutes; newer Android versions do not tell) and whether the bridge is on. */
     private void logLoad() {
-        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/loadavg"))) {
-            AppLog.info("LOAD", r.readLine() + " | bridge " + (AdbBridge.on(this) ? "on" : "off"));
+        String load = procLine("/proc/loadavg", "");
+        if (load == null) return;
+        android.os.Debug.MemoryInfo own = new android.os.Debug.MemoryInfo();
+        android.os.Debug.getMemoryInfo(own);
+        AppLog.info("LOAD", load + " | memory free " + procMb("MemAvailable:") + " MB, swap free " + procMb("SwapFree:")
+                + " MB, this app " + own.getTotalPss() / 1024 + " MB | " + procLine("/proc/stat", "processes ")
+                + " | up " + android.os.SystemClock.elapsedRealtime() / 60_000L + " min | bridge "
+                + (AdbBridge.on(this) ? "on" : "off"));
+    }
+
+    /** The first line of a /proc file that starts with this, null when there is none or Android keeps it to itself. */
+    private static String procLine(String file, String start) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(file))) {
+            for (String l; (l = r.readLine()) != null; ) if (l.startsWith(start)) return l;
         } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static String procMb(String key) {
+        String l = procLine("/proc/meminfo", key);
+        try {
+            return String.valueOf(Long.parseLong(l.replaceAll("\\D", "")) / 1024);
+        } catch (Exception e) {
+            return "?";
         }
     }
 
