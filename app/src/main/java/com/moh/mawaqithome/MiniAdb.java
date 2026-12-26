@@ -268,7 +268,19 @@ final class MiniAdb implements AutoCloseable {
         return new Object[]{rc, txt.trim()};
     }
 
+    /**
+     * Says goodbye first and waits (up to 2 s) until adbd has closed its end. An adbd that never hears of the end keeps
+     * the dead connection, and the one on Fire OS then serves nobody else.
+     */
     @Override public void close() {
+        try {
+            sock.shutdownOutput();
+            sock.setSoTimeout(1000);
+            byte[] rest = new byte[4096];
+            long until = System.nanoTime() + 2_000_000_000L;
+            while (System.nanoTime() < until && in.read(rest) >= 0) { }
+        } catch (Exception ignored) {
+        }
         try {
             sock.close();
         } catch (Exception ignored) {

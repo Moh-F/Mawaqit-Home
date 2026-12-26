@@ -100,8 +100,14 @@ public class AdbLoop extends VpnService {
         }
     }
 
-    /** Switches the VPN off again. */
+    /** Switches the VPN off again, a moment later: the last packets of the closed connection still go through it. */
     static void end(Context c) {
+        if (tun != null) {
+            try {
+                pause(500);
+            } catch (IOException ignored) {                               // interrupted: end it now
+            }
+        }
         ParcelFileDescriptor t;
         synchronized (LOCK) {
             t = tun;

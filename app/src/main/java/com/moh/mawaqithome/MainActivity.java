@@ -11795,8 +11795,17 @@ public class MainActivity extends Activity {
                 }).setNegativeButton("إغلاق", null).show();
     }
 
+    /** How busy the whole device is (1, 5 and 15 minutes; newer Android versions do not tell) and whether the bridge is on. */
+    private void logLoad() {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/loadavg"))) {
+            AppLog.info("LOAD", r.readLine() + " | bridge " + (AdbBridge.on(this) ? "on" : "off"));
+        } catch (Exception ignored) {
+        }
+    }
+
     private final Runnable logCloudTick = new Runnable() {
         @Override public void run() {
+            logLoad();
             LogCloud.uploadAsync(MainActivity.this, "periodic", null);
             AdbBridge.retry(MainActivity.this);
             handler.postDelayed(this, 15 * 60_000L);
