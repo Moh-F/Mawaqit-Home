@@ -1,1 +1,5 @@
-- ADB bridge for the Fire Stick: the connection goes through Mawaqit Home on a Google TV or phone, to install updates, put the stick to sleep and switch on the Home button. Under "TV and device → ADB bridge".
+- ADB on the Fire Stick without a second device: "TV and device → ADB bridge". The way through a helper device is gone.
+- Separate settings tabs for adhan, iqama, Quran and adhkar.
+- Choose what happens after each adhan, iqama, reading and adhkar.
+- Prayer and reading notifications while the app is not on screen.
+- Choose the mosque with your phone on the first start.
