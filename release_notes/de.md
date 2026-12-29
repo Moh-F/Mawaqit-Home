@@ -1,6 +1,1 @@
 - Weniger Speicher hinter anderen Apps, damit kleine Geräte seltener Apps schließen.
-- ADB auf dem Fire TV Stick ohne zweites Gerät: „TV und Gerät → ADB-Brücke“. Der Weg über ein Hilfsgerät entfällt.
-- Eigene Einstellungsseiten für Adhan, Iqama, Koran und Adhkar.
-- Wähle, was nach Adhan, Iqama, Lesung und Adhkar passiert.
-- Mitteilungen zu Gebet und Lesung, wenn die App nicht sichtbar ist.
-- Moschee beim ersten Start mit dem Handy auswählen.
