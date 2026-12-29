@@ -375,13 +375,15 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- Tasks
 
     private final Runnable retryTask = new Runnable() {
-        @Override public void run() { webView.loadUrl(url); }
+        @Override public void run() { if (!pageReleased) webView.loadUrl(url); }
     };
 
     private final Runnable reloadTask = new Runnable() {
         @Override public void run() {
-            AppLog.info("PAGE", "scheduled reload");
-            webView.reload();
+            if (!pageReleased) {
+                AppLog.info("PAGE", "scheduled reload");
+                webView.reload();
+            }
             handler.postDelayed(this, RELOAD_EVERY_MS);
         }
     };
@@ -461,7 +463,7 @@ public class MainActivity extends Activity {
             prefetchSounds();
             if (!pageOk || weatherFailed) {
                 AppLog.info("NET", "back online -> refreshing");
-                if (!pageOk) webView.loadUrl(url);
+                if (!pageOk && !pageReleased) webView.loadUrl(url);
                 if (weatherFailed) fetchWeather();
             }
         }
@@ -480,9 +482,35 @@ public class MainActivity extends Activity {
             lastDay = d;
             updateTimesBadge();
             maybeShowNotice();
+            saveMemory();
             handler.postDelayed(this, 30_000L);
         }
     };
+
+    /** The page was unloaded behind another app (see {@link MemoryRule}); onResume loads it again. */
+    private boolean pageReleased;
+    private long awayAt;
+
+    private void saveMemory() {
+        if (adhanRunning || quranRunning || annView != null || iqView != null) return;
+        long now = System.currentTimeMillis();
+        if (MemoryRule.voiceNeeded(now, prefs.getLong("next_adhan", 0L), ttsUsedAt)) {
+            if (prefs.getBoolean("pre_speak", true) && prefs.getBoolean("adhan_on", false)) initTts();
+        } else {
+            closeTts();
+        }
+        if (pageReleased || awayAt == 0L || SaverDream.showing) return;
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
+        if (!MemoryRule.releasePage(SystemClock.elapsedRealtime() - awayAt, m.totalMem >> 20, m.availMem >> 20)) return;
+        AppLog.info("MEM", (m.availMem >> 20) + " of " + (m.totalMem >> 20) + " MB free behind another app -> page unloaded");
+        pageReleased = true;
+        pageOk = false;
+        handler.removeCallbacks(retryTask);
+        handler.removeCallbacks(pageColorTask);
+        webView.loadUrl("about:blank");
+        webView.clearCache(false);                               // memory only, the files stay
+    }
 
     private void applyOverscan() {
         int sw = shiftLayer.getWidth(), sh = shiftLayer.getHeight();
@@ -670,7 +698,6 @@ public class MainActivity extends Activity {
         buildPreBadge();
         notice = new NoticeBar(this, root, tf(true));
         alive = true;
-        initTts();
         sync = new RemoteSync(this, prefs, syncHost);
         if (RemoteSync.configured(prefs)) sync.start();
         buildStrip();
@@ -778,7 +805,10 @@ public class MainActivity extends Activity {
         setIntent(intent);
         String old = url;
         resolveUrl(intent);
-        if (!url.equals(old)) webView.loadUrl(url);
+        if (!url.equals(old)) {
+            pageReleased = false;
+            webView.loadUrl(url);
+        }
         if (intent.getBooleanExtra("wake", false)) doWake();
         boolean homeKey = intent.getBooleanExtra("from_home", false)
                 || (intent.getCategories() != null && intent.getCategories().contains(Intent.CATEGORY_HOME));
@@ -801,6 +831,7 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         inFront = true;
+        awayAt = 0L;
         webView.onResume();
         webView.resumeTimers();
         resumeNativeVideo();
@@ -834,7 +865,11 @@ public class MainActivity extends Activity {
                 handler.postDelayed(() -> enableHomeWatch(false), 8000L);
         }
         startNetGrace();                                         // back from standby / the background: Wi-Fi may still be joining
-        if (!pageOk && online()) {                               // back from the background with the network up again
+        if (pageReleased) {
+            pageReleased = false;
+            AppLog.info("MEM", "in front again -> loading the page");
+            webView.loadUrl(url);
+        } else if (!pageOk && online()) {                        // back from the background with the network up again
             handler.removeCallbacks(retryTask);
             handler.postDelayed(retryTask, 800L);
         }
@@ -850,6 +885,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         resumed = false;
         inFront = false;
+        awayAt = SystemClock.elapsedRealtime();
         try {
             pauseNativeVideo();
         } catch (Exception ignored) {
@@ -1133,6 +1169,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String finishedUrl) {
+                if (pageReleased || "about:blank".equals(finishedUrl)) return;
                 if (errorThisLoad) return;          // Android also calls this after a failed load
                 pageOk = true;
                 setSplash(100);
@@ -1189,7 +1226,7 @@ public class MainActivity extends Activity {
     private void showNetNotice() {
         if (adhanRunning || annView != null) return;                  // the adhan plays from the device: no network notice over it
         boolean on = online();
-        if (on && pageOk) return;
+        if (on && (pageOk || pageReleased)) return;
         showBubble(on ? "⚠ تعذّر تحميل الصفحة… إعادة المحاولة"
                 : "⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
         bubbleNet = true;
@@ -9418,13 +9455,29 @@ public class MainActivity extends Activity {
     private android.speech.tts.TextToSpeech tts;
     private boolean ttsOk;
 
+    private String ttsText;
+    private long ttsUntil, ttsUsedAt;
+
+    private void closeTts() {
+        if (tts == null) return;
+        try {
+            tts.shutdown();
+        } catch (Exception ignored) {
+        }
+        tts = null;
+        ttsOk = false;
+    }
+
     private void initTts() {
         if (tts != null) return;
         try {
             tts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
-                if (status != android.speech.tts.TextToSpeech.SUCCESS) return;
+                if (status != android.speech.tts.TextToSpeech.SUCCESS || tts == null) return;
                 int r = tts.setLanguage(new Locale("ar"));
                 ttsOk = r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE;
+                String late = ttsText;
+                ttsText = null;
+                if (late != null && ttsOk && SystemClock.elapsedRealtime() < ttsUntil) speak(late);
                 AppLog.info("TTS", "Arabic voice " + (ttsOk ? "available" : "not available (" + r + ")"));
             });
         } catch (Throwable t) {
@@ -9434,7 +9487,15 @@ public class MainActivity extends Activity {
 
     private void speak(String text) {
         try {
-            if (!prefs.getBoolean("pre_speak", true) || tts == null || !ttsOk) return;
+            if (!prefs.getBoolean("pre_speak", true)) return;
+            ttsUsedAt = System.currentTimeMillis();
+            if (tts == null) {                                       // not prepared: say it when the voice is ready, if soon
+                ttsText = text;
+                ttsUntil = SystemClock.elapsedRealtime() + 2_000L;
+                initTts();
+                return;
+            }
+            if (!ttsOk) return;
             tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ann");
         } catch (Throwable t) {
             AppLog.error("TTS", "speak failed", t);
