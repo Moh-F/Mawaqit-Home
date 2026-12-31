@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.21.1';
+    var VERSION = '1.21.2';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -1838,6 +1838,7 @@
     function handleLaunch() {
         var ld = TV.launchData();
         if (!ld.mh) return;
+        if (ld.mh === 'resume') { Log.info('ALARM', 'launched to go on with the reading'); return; }     // resumeReading does it
         st.alarmAt = Date.now();
         Log.info('ALARM', 'launched for ' + ld.mh + ' ' + ld.arg);
         applyStage(0);
@@ -1923,6 +1924,7 @@
         var r = Player.cutOff(Date.now());
         if (!r || Player.busy() || Menu.isOpen()) return;
         Log.info('QURAN', 'going on with the reading that was cut off');
+        if (r.ret) st.alarmAt = Date.now();                  // at its end back to what was on before, as planned
         Player.quran(r.item, r.test, r);
     }
 
@@ -1977,7 +1979,7 @@
         if (!upd) handleLaunch();                       // after an update restart the TV still reports the alarm of before
         window.addEventListener('appcontrol', handleLaunch);
         document.addEventListener('visibilitychange', function () {
-            if (document.hidden) { st.hiddenAt = Date.now(); TV.screenSaver(true); return; }
+            if (document.hidden) { st.hiddenAt = Date.now(); TV.screenSaver(true); TV.guard(false); return; }
             TV.screenSaver(false);
             Log.info('APP', 'visible again');
             // the TV may have dropped the network while we were hidden / in standby: reconnect as soon as it is back

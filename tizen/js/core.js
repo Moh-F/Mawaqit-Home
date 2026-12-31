@@ -654,8 +654,8 @@
         return {sr: sr, spf: spf, off: off};
     }
 
-    /** How many parts of about `secs` seconds the sound is decoded in (1 = in one go). */
-    function mp3Parts(m, secs) { return Math.max(1, Math.round((m.off.length - 1) * m.spf / m.sr / secs)); }
+    /** How many parts of at most `secs` seconds the sound is decoded in (1 = in one go). */
+    function mp3Parts(m, secs) { return Math.max(1, Math.ceil((m.off.length - 1) * m.spf / m.sr / secs)); }
 
     /**
      * Part k of n: the bytes from..to to decode, its length in seconds, and how much sound follows it (tail). A frame
@@ -663,7 +663,7 @@
      */
     function mp3Part(m, n, k) {
         var all = m.off.length - 1, a = Math.round(all * k / n), z = Math.round(all * (k + 1) / n), e = Math.min(all, z + 2), f = m.spf / m.sr;
-        return {from: m.off[Math.max(0, a - 12)], to: m.off[e], frames: e - Math.max(0, a - 12), at: a * f, len: (z - a) * f, tail: (e - z) * f};
+        return {a: a, z: z, e: e, from: m.off[Math.max(0, a - 12)], to: m.off[e], frames: e - Math.max(0, a - 12), at: a * f, len: (z - a) * f, tail: (e - z) * f};
     }
 
     /**

@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.21.2
+- Long surahs: the sound is decoded by the app itself into a few buffers that are used again and again, so the memory of a reading stays the same from the first ayah to the last.
+- Going to a far ayah with Next (for example to the last ayah of al-Baqarah) loads only the ayah where you stop. Every ayah on the way was loaded before, which took four times the memory and could stop the player.
+- If the TV closes the app in the middle of a scheduled reading, the app opens again within 3 minutes and the reading goes on from the same place.
+- السور الطويلة: التطبيق يفك الصوت بنفسه في مساحة ذاكرة ثابتة يعيد استعمالها، فلا تكبر الذاكرة من أول آية إلى آخرها.
+- الانتقال إلى آية بعيدة بزر التالي (مثل آخر آية في البقرة) يحمّل الآية التي تتوقف عندها فقط. كانت كل الآيات في الطريق تُحمَّل، فتأخذ أربعة أضعاف الذاكرة وقد يتوقف المشغّل.
+- إذا أغلق التلفاز التطبيق أثناء قراءة مجدولة، يفتح وحده خلال 3 دقائق وتكمل القراءة من نفس المكان.
+
 ## 1.21.1
 - "A certain app" after an event, and the apps of the strip, now work on TVs that do not show their app list to other apps (2017 models): the best-known apps are offered instead, with "Try opening it now". An app is opened with every id known for it until one works.
 - «تطبيق معيّن» بعد الحدث، وتطبيقات الشريط، تعمل الآن على التلفاز الذي لا يعرض قائمة تطبيقاته (موديلات 2017): تظهر أشهر التطبيقات بدلاً منها، مع «جرّب فتحه الآن».

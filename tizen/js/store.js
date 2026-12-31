@@ -241,6 +241,22 @@
             });
             return n;
         },
+        /**
+         * While a scheduled reading runs: an alarm 3 minutes ahead, moved on every minute. If the TV closes the app in the
+         * middle, the alarm opens it again and the reading goes on at its ayah. on = false takes it away.
+         */
+        guardId: null,
+        guard: function (on) {
+            if (!hasTizen || !tizen.alarm) return;
+            if (TV.guardId !== null) { try { tizen.alarm.remove(TV.guardId); } catch (e) { /* already gone (setAlarms) */ } TV.guardId = null; }
+            if (!on) return;
+            try {
+                var a = new tizen.AlarmAbsolute(new Date(Date.now() + 180000));
+                tizen.alarm.add(a, TV.appId(), new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/default', null, null, null,
+                    [new tizen.ApplicationControlData('mh', ['resume'])]));
+                TV.guardId = a.id;
+            } catch (e) { Log.err('ALARM', e); }
+        },
         apps: function (ok) {
             if (!hasTizen) { ok([]); return; }
             try {

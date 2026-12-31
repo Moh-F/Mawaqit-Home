@@ -394,7 +394,7 @@ server.listen(0, async function () {
     });
     // Quran through Web Audio: each ayah scheduled on the audio clock exactly where the previous one ends
     await page.evaluate(function () { Store.set('adhan_on', false); Store.set('q_wa', true); Player.stop(false); Player.quran({s: 1, a: 0, b: 0, r: ''}, true); });
-    await page.waitForTimeout(3000);
+    await page.waitForFunction(function () { var q = Player.q; return q && q.sched && q.sched[q.i + 1]; }, null, {timeout: 20000}).catch(function () { /* reported below */ });     // asked for with the last 5 s of an ayah
     var wa = await page.evaluate(function () {
         var q = Player.q;
         if (!q || !q.wa || !q.waOn) return 'web audio not playing: ' + JSON.stringify(q && {wa: q.wa, on: q.waOn}) + ' ' + Log.lines().slice(-4).join(' | ');
@@ -451,8 +451,33 @@ server.listen(0, async function () {
     };
     var h1 = await held();
     check(h1.wa && h1.n === 2 && h1.sec >= 170 && h1.sec <= 182, 'a cut-off reading goes on inside its ayah (' + JSON.stringify(h1) + ')');
-    check(h1.secs < 80, 'long ayahs: only parts are decoded in memory (' + h1.secs + ' s of sound, whole ayahs would be 606 s)');
+    check(h1.secs < 40, 'long ayahs: only parts are decoded in memory (' + h1.secs + ' s of sound, whole ayahs would be 606 s)');
+    // 1.21.2: the parts are written into the same few buffers again and again
+    await page.evaluate(function () {
+        var W = Player.WA, make = W.ctx.createBuffer;
+        window.__made = 0;
+        W.ctx.createBuffer = function (a, b, c) { window.__made++; return make.call(W.ctx, a, b, c); };
+    });
+    await page.waitForTimeout(12000);
+    var pool = await page.evaluate(function () { var q = Player.q; delete Player.WA.ctx.createBuffer; return {made: window.__made, own: Player.WA.own, wa: q && q.wa, sec: q && Math.round(Player.WA.ctx.currentTime - q.sched[q.i].t)}; });
+    check(pool.wa && pool.own && pool.made <= 2 && pool.sec > h1.sec + 9, '12 s further: no new sound memory (' + JSON.stringify(pool) + ')');
     check(h1.kept && h1.kept.n === 2 && h1.kept.item.s === 1, 'the place of the reading is kept');
+    // Next pressed quickly to a far ayah: the ones on the way are not loaded (al-Baqarah took 4 times the memory)
+    var asked = [];
+    var note = function (r) { if (/everyayah/.test(r.url())) asked.push(r.url().slice(-7, -4)); };
+    page.on('request', note);
+    await page.evaluate(function () {
+        window.__txt = Store.cacheGet('q112'); var a = [], i; for (i = 0; i < 40; i++) a.push('كلمة ' + i);
+        Store.cachePut('q112', a);
+        Player.quran({s: 112, a: 1, b: 0, r: ''}, true);
+        var n = 0, t = setInterval(function () { if (++n > 38) { clearInterval(t); return; } Player.qNext(); }, 60);
+    });
+    await page.waitForTimeout(6500);
+    page.removeListener('request', note);
+    var far = await page.evaluate(function () { var q = Player.q; Store.cachePut('q112', window.__txt); return q && {n: q.items[q.i].n, wa: q.wa, srcs: q.srcs.length, bufs: Object.keys(q.bufs).length}; });
+    check(far && far.wa && far.n === 38 && far.srcs > 0 && far.bufs <= 3 && asked.length <= 8, 'Next to a far ayah loads only that one (' + JSON.stringify(far) + ', asked for ' + asked.join() + ')');
+    await page.evaluate(function () { Player.quran({s: 1, a: 0, b: 0, r: ''}, true, {n: 2, sec: 180, tries: 1}); });
+    await page.waitForTimeout(3000);
     // network gone when the last ayah is needed: wait there, then go on with it (it used to skip to the end)
     offline = true;
     await page.evaluate(function () { var q = Player.q; q.bufs = {}; q.pre = {}; q.wait = {}; });
