@@ -105,6 +105,16 @@ server.listen(0, async function () {
     check(s.fits, 'also at the largest size of the translation ' + JSON.stringify({ar: s.ar, tr: s.trs}));
     await p.evaluate(function () { Player.stop(false); });
 
+    // a khatma reading that crosses into the next surah: that surah gets its own translation
+    await p.evaluate(function () { Player.quran({s: 112, a: 4, b: 4, r: '', kh: true, to: 6225 + 2}, true); });
+    await p.waitForFunction(function () { return Player.q.tr && Player.q.items.length; });
+    await p.evaluate(function () { Player.qNext(); });
+    await p.waitForFunction(function () { return Player.q && Player.q.s === 113 && Player.q.tr && Player.q.items.length; }, null, {timeout: 15000});
+    await p.evaluate(function () { if (!Player.q.items[Player.q.i].n) Player.qNext(); });
+    s = await see();
+    check(s.n === 1 && s.tr !== '' && s.fits, 'khatma: the next surah comes with its own translation');
+    await p.evaluate(function () { Player.stop(false); });
+
     down = true;
     await play(1, 2, 112);
     await p.waitForFunction(function () { return Player.q.tr && Player.q.items.length; });
