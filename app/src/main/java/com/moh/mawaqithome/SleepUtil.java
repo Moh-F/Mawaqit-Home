@@ -70,7 +70,7 @@ final class SleepUtil {
                 AdbShell.run(c, "input keyevent 223", (ok, out) -> {
                     if (ok) return;
                     AppLog.info("SLEEP", "adb failed: " + out);
-                    if (alexaUrl(c).startsWith("http")) alexa(c);          // e.g. the bridge's helper is off
+                    if (alexaUrl(c).startsWith("http")) alexa(c);          // e.g. another VPN is on
                 });
                 return true;
             case "alexa":
