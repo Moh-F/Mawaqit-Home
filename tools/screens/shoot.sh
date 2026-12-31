@@ -7,7 +7,14 @@ KIND=$1; OUT=$2; mkdir -p "$OUT"
 PKG=com.moh.mawaqithome
 HERE=$(cd "$(dirname "$0")" && pwd)
 a() { timeout 60 adb "$@"; }
-a install -r -g app-test.apk > /dev/null || exit 1
+# just after the boot the emulator can go "offline" for a moment: wait until it answers, and try again
+installed=0
+for _ in 1 2 3 4 5; do
+  a wait-for-device
+  a install -r -g app-test.apk > /dev/null && { installed=1; break; }
+  sleep 5
+done
+[ $installed = 1 ] || { echo "NOT-INSTALLED"; exit 1; }
 a shell settings put secure immersive_mode_confirmations confirmed
 a shell settings put global window_animation_scale 0
 a shell settings put system accelerometer_rotation 0
