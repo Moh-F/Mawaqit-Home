@@ -5,7 +5,8 @@ param(
   [Parameter(Mandatory = $true)][string]$TvIp,
   [string]$Repo = "Moh-F/Mawaqit-Home",
   [string]$Sdb = "C:\tizen-studio\tools\sdb.exe",
-  [string]$Wgt = ""          # optional: a local signed .wgt instead of the newest release
+  [string]$Wgt = "",          # optional: a local signed .wgt instead of the newest release
+  [switch]$Trial           # the newest trial build (tizen-trial-v*) instead of the newest release
 )
 $ErrorActionPreference = "Continue"   # sdb writes progress to stderr; failures are checked below
 $AppId = "MwqtHomeTv.MawaqitHome"
@@ -16,12 +17,13 @@ if (-not (Test-Path $Sdb)) { throw "sdb.exe not found at $Sdb (install Tizen Stu
 if (-not $Wgt) {
   Write-Host "Looking for the newest Samsung TV release of $Repo ..."
   $rels = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=30" -Headers @{ "User-Agent" = "mawaqit-home-installer" }
-  # The API lists releases by creation date, not by version: pick the highest tizen-vX.Y.Z with a .wgt
+  # The API lists releases by creation date, not by version: pick the highest version with a .wgt
+  $prefix = if ($Trial) { "tizen-trial-v" } else { "tizen-v" }
   $rel = $rels |
-    Where-Object { $_.tag_name -match '^tizen-v(\d+(\.\d+){1,3})$' -and -not $_.draft -and ($_.assets | Where-Object { $_.name -like "*.wgt" }) } |
-    Sort-Object { [version]($_.tag_name -replace '^tizen-v', '') } -Descending |
+    Where-Object { $_.tag_name -match "^$prefix(\d+(\.\d+){1,3})`$" -and -not $_.draft -and ($_.assets | Where-Object { $_.name -like "*.wgt" }) } |
+    Sort-Object { [version]($_.tag_name -replace "^$prefix", "") } -Descending |
     Select-Object -First 1
-  if (-not $rel) { throw "No tizen-v* release found yet" }
+  if (-not $rel) { throw "No $prefix* release found yet" }
   $asset = $rel.assets | Where-Object { $_.name -like "*.wgt" } | Select-Object -First 1
   $Wgt = Join-Path $env:TEMP $asset.name
   Write-Host "Downloading $($rel.tag_name): $($asset.name)"

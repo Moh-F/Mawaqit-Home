@@ -118,6 +118,20 @@
         return t;
     }
 
+    /** Same rule as MosqueTimes.samePage on Android: https, same site, same last path part (it names the mosque). */
+    function samePage(configured, actual) {
+        function parts(u) {
+            var m = /^(https?):\/\/([^\/?#]+)([^?#]*)/i.exec(String(u || '').trim());
+            return m && {
+                https: m[1].toLowerCase() === 'https',
+                site: m[2].toLowerCase().replace(/^www\./, '').replace(/:443$/, ''),
+                slug: m[3].replace(/\/+$/, '').split('/').pop().toLowerCase()
+            };
+        }
+        var a = parts(configured), b = parts(actual);
+        return !!(a && b && b.https && a.site === b.site && a.slug && a.slug === b.slug);
+    }
+
     /** Calendar entry for a date: conf.calendar[month0][day] (Mawaqit uses 1-based day keys). */
     function calEntry(cal, date) {
         if (!cal || !cal.length) return null;
@@ -688,7 +702,7 @@
         skyPhase: skyPhase, prayerSpan: prayerSpan,
         DAY: DAY, pad2: pad2, hm: hm, parseHm: parseHm, extractConfData: extractConfData, MW_KEY: MW_KEY,
         screenPayload: screenPayload, decodePayload: decodePayload, payloadKey: payloadKey, timesFromArray: timesFromArray,
-        parseConf: parseConf, mosqueUrl: mosqueUrl, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
+        parseConf: parseConf, samePage: samePage, mosqueUrl: mosqueUrl, gregToHijri: gregToHijri, hijriToMillis: hijriToMillis, nextHijri: nextHijri,
         nextWhiteDays: nextWhiteDays, atMinute: atMinute, nextPrayer: nextPrayer, upcoming: upcoming, remaining: remaining,
         mmss: mmss, latinDigits: latinDigits, nearAdhan: nearAdhan, inNight: inNight, itemMinute: itemMinute, itemNext: itemNext, openLead: openLead, bannerDue: bannerDue, minsLabel: minsLabel, secsLabel: secsLabel, moonAge: moonAge,
         moonPhaseName: moonPhaseName, moonLit: moonLit, SYNODIC: SYNODIC, wordAt: wordAt, arDigits: arDigits,

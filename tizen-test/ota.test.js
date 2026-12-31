@@ -28,6 +28,15 @@ t('a failed version is skipped, one that needs a newer package is reported', fun
     assert.strictEqual(X.pick(l, 11400, 2, []).best.version, '1.17.0');
 });
 
+t('a trial build for a test device is taken like a release, anything else is ignored', function () {
+    var files = [{name: 'tizen-ota-s1.json', browser_download_url: 'trial'}];
+    var x = X.trialRelease(JSON.stringify({version: '1.15.0', build: 11500, assets: files, trial: true}));
+    assert.strictEqual(X.pick([rel('1.14.0', [1])].concat(x), 11400, 1, []).best.url, 'trial');
+    assert.strictEqual(X.pick([rel('1.15.1', [1])].concat(x), 11400, 1, []).best.version, '1.15.1');
+    ['', '<html>', 'null', '{"error":"github"}', '{"trial":true,"version":"x","assets":[]}', '{"trial":true,"version":"1.15.0"}', JSON.stringify({version: '1.15.0', assets: files})]
+        .forEach(function (a) { assert.strictEqual(X.trialRelease(a), null, a); });
+});
+
 var out = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-stage-')), o = S.stage(S.DIR, out);
 t('package: loader + joined scripts, shell number and versions agree (else: node tizen/tools/stage.js --shell)', function () {
     var html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');

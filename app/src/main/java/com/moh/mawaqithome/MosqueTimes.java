@@ -126,26 +126,73 @@ final class MosqueTimes {
         return c;
     }
 
-    static String get(String u) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+    /**
+     * True when {@code actual} is still the configured page: https, the same site (with or without "www.") and the
+     * same last path part, which names the mosque. "/ar/slug" and "/ar/m/slug" are the same mosque.
+     */
+    static boolean samePage(String configured, String actual) {
         try {
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(20000);
-            c.setUseCaches(false);
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-            c.setRequestProperty("Cache-Control", "no-cache");
-            int code = c.getResponseCode();
-            if (code != 200) throw new IOException("HTTP " + code);
-            InputStream in = c.getInputStream();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-            return bos.toString("UTF-8");
-        } finally {
-            c.disconnect();
+            URL a = new URL(configured.trim()), b = new URL(actual.trim());
+            String slug = lastPart(a);
+            return "https".equals(b.getProtocol()) && site(a).equals(site(b))
+                    && !slug.isEmpty() && slug.equalsIgnoreCase(lastPart(b));
+        } catch (Exception e) {
+            return false;
         }
+    }
+
+    private static String site(URL u) {
+        String h = u.getHost().toLowerCase(java.util.Locale.ROOT);
+        return h.startsWith("www.") ? h.substring(4) : h;
+    }
+
+    private static String lastPart(URL u) {
+        String p = u.getPath().replaceAll("/+$", "");
+        return p.substring(p.lastIndexOf('/') + 1);
+    }
+
+    /** Downloads a page. A redirect is followed only to the same mosque's page: another mosque's times are never used. */
+    static String get(String u) throws IOException {
+        String at = u;
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(at).openConnection();
+            c.setInstanceFollowRedirects(false);
+            String next;
+            try {
+                next = redirect(c);
+                if (next == null) return read(c);
+            } finally {
+                c.disconnect();
+            }
+            next = new URL(new URL(at), next).toString();
+            if (!samePage(u, next)) throw new IOException("page redirects to another page: " + next);
+            at = next;
+        }
+        throw new IOException("too many redirects");
+    }
+
+    /** Sends the request; the redirect target, or null when the page itself answered. */
+    private static String redirect(HttpURLConnection c) throws IOException {
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        c.setUseCaches(false);
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        c.setRequestProperty("Cache-Control", "no-cache");
+        int code = c.getResponseCode();
+        boolean moved = code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+        String to = moved ? c.getHeaderField("Location") : null;
+        if (code != 200 && to == null) throw new IOException("HTTP " + code);
+        return to;
+    }
+
+    private static String read(HttpURLConnection c) throws IOException {
+        InputStream in = c.getInputStream();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        return bos.toString("UTF-8");
     }
 
     private static final Pattern PAGE = Pattern.compile("(?:^|[^A-Za-z0-9_.\\-])(?:(?:www|admin)\\.)?mawaqit\\.net/(?:([a-z]{2})/)?(?:[mw]/)?"

@@ -73,7 +73,7 @@ gh secret set TIZEN_AUTHOR_P12_B64      --repo Moh-F/Mawaqit-Home --body ([Conve
 gh secret set TIZEN_DISTRIBUTOR_P12_B64 --repo Moh-F/Mawaqit-Home --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$c\distributor.p12")))
 gh secret set TIZEN_AUTHOR_PASSWORD      --repo Moh-F/Mawaqit-Home     # يطلب كلمة مرور شهادة المؤلف
 gh secret set TIZEN_DISTRIBUTOR_PASSWORD --repo Moh-F/Mawaqit-Home     # يطلب كلمة مرور شهادة الموزّع
-gh workflow run tizen-release.yml --repo Moh-F/Mawaqit-Home            # ينشر الإصدار الحالي الآن
+gh workflow run tizen-release.yml --repo Moh-F/Mawaqit-Home            # بعد الدمج: ينشر النسخة المجرَّبة إن فشل النشر التلقائي
 ```
 يمكن استعمال نفس شهادة FA IPTV (الملف الشخصي `FA`) بدل `MawaqitTV`: غيّر المسار في السطر الأول فقط.
 

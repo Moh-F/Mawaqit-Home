@@ -141,11 +141,22 @@
         });
     }
 
+    /** Asks for a trial build: done(answer), '' for no test device, no answer or statistics off. */
+    function trial(done) {
+        if (!Store.get('stats')) { done(''); return; }
+        var b = device(), x = new XMLHttpRequest();
+        x.open('GET', BASE + '/v1/trial?app=' + APP + '&id=' + b.id + '&build=' + b.build, true);
+        x.timeout = 8000;
+        x.onreadystatechange = function () { if (x.readyState === 4) done(x.status === 200 ? x.responseText : ''); };
+        x.send();
+    }
+
     function round() { ping(); sendReports(); }
 
     var Stats = {
         /** show(notice, shown): set by app.js, puts the notice on the screen when nothing plays */
         show: null,
+        trial: trial,
         /** the permanent code of this TV (MHT-XXXX-XXXX), given by the dashboard; '' before the first contact */
         code: function () { return Store.get('dev_code') || ''; },
         start: function (v) {

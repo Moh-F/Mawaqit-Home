@@ -37,12 +37,19 @@ final class WakeUtil {
         }
     }
 
+    /** This process has handled media before, so "media_paused_at" belongs to an event that is still going on. */
+    private static volatile boolean pausedHere;
+
     /** Pauses whatever plays (YouTube, music…) with a media key; remembers it so it can be resumed afterwards. */
     static void pauseMedia(Context ctx) {
+        boolean first = !pausedHere;
+        pausedHere = true;
         try {
             android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
             if (am == null || !am.isMusicActive()) {
                 AppLog.info("MEDIA", "nothing is playing, no pause needed");
+                // Left over from an event whose end never came (process killed): it must not start what the user paused.
+                if (first) WakeScheduler.prefs(ctx).edit().remove("media_paused_at").apply();
                 return;
             }
             mediaKey(am, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE);
