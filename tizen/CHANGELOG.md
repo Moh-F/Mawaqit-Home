@@ -1,5 +1,15 @@
 # Mawaqit Home for Samsung TV
 
+## 1.23.1
+- "Returning to the last app…" no longer stays on the screen: it is gone before the app leaves, and ends by itself whatever happens.
+- Coming back to the app after a long time no longer shows a black screen: the time in another app does not count as idle time any more, and the screen is light at once.
+- If the TV does not bring the app up for the adhan or a scheduled reading while the sound already plays, the app opens itself (up to 3 tries).
+- The home screen refreshes itself: after half an hour away, once a day while nobody uses it, and when the picture stands still; never close to an adhan or a reading. Settings > Look > Screen and cards: on/off, and "Refresh the home screen now".
+- عبارة «جارٍ العودة لآخر تطبيق…» لا تبقى على الشاشة: تختفي قبل الخروج من التطبيق، وتنتهي وحدها مهما حدث.
+- الرجوع للتطبيق بعد وقت طويل لا يعطي شاشة سوداء: الوقت في تطبيق آخر لا يُحسب خمولاً، والشاشة تضيء فوراً.
+- إذا لم يُظهر التلفاز التطبيق وقت الأذان أو القراءة المجدولة والصوت يعمل، يفتح التطبيق نفسه (حتى 3 محاولات).
+- الشاشة الرئيسية تتحدّث وحدها: بعد غياب نصف ساعة، ومرة كل يوم وهي بلا استخدام، وإذا تجمّدت الصورة، وليس قرب الأذان أو القراءة أبداً. وفي «الشاشة والبطاقات» خيار الإيقاف وزر «تحديث الشاشة الرئيسية الآن».
+
 ## 1.23.0
 - Translation of the meanings under the ayah, off until you choose one: Quran → "Translation under the ayah" → language → translation. Ten languages, with the translations that QuranEnc.com publishes for each. The size of the translation has its own setting.
 - The name of the translation, its version and QuranEnc.com are on the screen, and a new version replaces the old one by itself. Surahs read lately also show their translation without the internet. The recitation never waits for it.

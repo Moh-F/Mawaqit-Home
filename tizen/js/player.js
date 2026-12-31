@@ -369,6 +369,7 @@
                 if (P.mode !== 'ann') return;
                 P.annShown = true;
                 App.wake(true);
+                if (!test) App.front('the adhan');
                 el.textContent = T('سيُرفع الآن أذان {0}', UI.prayerName(idx, at));
                 UI.show(el, true);
                 TV.volumeTo(P.tvLevel(idx), 'adhan');
@@ -480,6 +481,7 @@
             else play(u, u !== local);
             later(function () { if (P.mode === 'adhan') P.afterAdhan(); }, 10 * 60000);   // guard
             App.wake(true);
+            if (!test) App.front('the adhan');
             TV.volumeTo(P.tvLevel(idx), 'adhan');
             UI.show($('ann'), true);
             $('ann').textContent = T('أذان {0}', UI.prayerName(idx));
