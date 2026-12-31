@@ -102,11 +102,13 @@ server.listen(0, async function () {
     s = await ev(function () { return {s: Player.q.s, from: Player.q.from, to: Player.q.item.to, end: Khatma.pageEnd(603), hid: 0}; });
     check(s.s === 108 && s.from === 3 && s.to >= s.end, 'the reading starts by itself at the saved ayah (' + JSON.stringify(s) + ')');
     await ev(function () {
-        window._hid = 0;
+        window._hid = 0; window._q108 = Player.q;
         setInterval(function () { if (Player.mode !== 'quran' || document.getElementById('player').classList.contains('hidden')) window._hid++; }, 50);
     });
     await page.waitForFunction(function () { return Player.q && Player.q.s === 109 && Player.q.i >= 2 && Player.q.waOn; }, null, {timeout: 40000});
     s = await ev(function () { return {hid: window._hid, pos: Khatma.at(MHData.AYAHS, Store.get('kh_pos')), meta: document.getElementById('plMeta').textContent, n: Player.q.items[Player.q.i].n}; });
+    var left = await ev(function () { return Object.keys(window._q108.bufs).length + Object.keys(window._q108.wait).length; });
+    check(left === 0, 'the sound of the surah before is let go (' + left + ')');
     check(s.hid === 0, 'the next surah follows, the screen never went away');
     check(s.pos.s === 109 && s.pos.a === s.n, 'the place is kept ayah by ayah (' + JSON.stringify(s.pos) + ')');
     check(/الختمة: صفحة/.test(s.meta), 'khatma page in the line under the title');

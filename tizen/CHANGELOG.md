@@ -1,5 +1,13 @@
 # Mawaqit Home for Samsung TV
 
+## 1.23.2
+- Long surahs: the sound is decoded by the app itself into a few buffers that are used again and again, so the memory of a reading stays the same from the first ayah to the last.
+- Going to a far ayah with Next (for example to the last ayah of al-Baqarah) loads only the ayah where you stop. Every ayah on the way was loaded before, which took four times the memory and could stop the player.
+- If the TV closes the app in the middle of a scheduled reading, the app opens again within 3 minutes and the reading goes on from the same place.
+- السور الطويلة: التطبيق يفك الصوت بنفسه في مساحة ذاكرة ثابتة يعيد استعمالها، فلا تكبر الذاكرة من أول آية إلى آخرها.
+- الانتقال إلى آية بعيدة بزر التالي (مثل آخر آية في البقرة) يحمّل الآية التي تتوقف عندها فقط. كانت كل الآيات في الطريق تُحمَّل، فتأخذ أربعة أضعاف الذاكرة وقد يتوقف المشغّل.
+- إذا أغلق التلفاز التطبيق أثناء قراءة مجدولة، يفتح وحده خلال 3 دقائق وتكمل القراءة من نفس المكان.
+
 ## 1.23.1
 - "Returning to the last app…" no longer stays on the screen: it is gone before the app leaves, and ends by itself whatever happens.
 - Coming back to the app after a long time no longer shows a black screen: the time in another app does not count as idle time any more, and the screen is light at once.

@@ -369,10 +369,10 @@ t('MP3 in parts: every frame once, each part an MP3 of its own with its frame co
     assert.strictEqual(m.sr, 16000);
     assert.strictEqual(m.spf, 576);
     assert.ok(Math.abs(all * m.spf / m.sr - 202.46) < 0.1, 'length');
-    assert.strictEqual(n, 13);
+    assert.strictEqual(n, 14);
     for (var k = 0; k < n; k++) {
         var p = C.mp3Part(m, n, k);
-        assert.ok(Math.abs(p.at - sum) < 1e-6 && p.len > 14 && p.len < 17);
+        assert.ok(Math.abs(p.at - sum) < 1e-6 && p.len > 14 && p.len <= 15);
         sum += p.len;
         var s = C.mp3Slice(b, p), sm = C.mp3Map(s);
         assert.strictEqual(sm.off.length - 1, p.frames);                  // the info frame is not counted as sound
