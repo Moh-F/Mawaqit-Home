@@ -469,7 +469,7 @@ I18N.add('de', {
     'يُنزَّل فور توفره (فحص كل نصف ساعة)، ويبدأ حين لا يستخدم أحد التطبيق ولا يقترب أذان أو قراءة': 'Wird sofort geladen (Prüfung alle 30 Min.) und startet, wenn niemand die App nutzt und kein Adhan und keine Rezitation bevorsteht',
     'الإعدادات والأوقات المحفوظة تبقى كما هي. إذا لم تعمل نسخة جديدة يرجع التطبيق وحده للنسخة المثبّتة.': 'Einstellungen und gespeicherte Zeiten bleiben. Läuft eine neue Version nicht, kehrt die App von selbst zur installierten zurück.',
     'حول Mawaqit Home': 'Über Mawaqit Home',
-    'Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار {0}\n\nالجهاز: {1}\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك فقط (المحتوى لأصحابه)، بدون أي مصدر بديل. الطقس: Open-Meteo (CC BY 4.0). نص القرآن: api.alquran.cloud، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. جميع الحقوق محفوظة.': 'Mawaqit Home für Samsung-Fernseher (Tizen)  •  Version {0}\n\nGerät: {1}\n\nDatenschutz: keine Analyse, kein Tracking. Einstellungen und Protokoll bleiben auf dem Fernseher, außer du verbindest ihn mit deinem eigenen Sync-Repository.\n\nZeiten: nur die Mawaqit-Seite deiner Moschee (Inhalte gehören ihren Eigentümern), keine andere Quelle. Wetter: Open-Meteo (CC BY 4.0). Korantext: api.alquran.cloud, Rezitationen: everyayah.com. Adhkar: Islamic Pro - Azkar API (MIT). Schriften: Tajawal und Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. Alle Rechte vorbehalten.',
+    'Mawaqit Home لتلفزيونات سامسونغ (Tizen)  •  الإصدار {0}\n\nالجهاز: {1}\n\nالخصوصية: لا تحليلات ولا تتبّع. الإعدادات والسجل على التلفزيون فقط، إلا إذا ربطته بمستودع المزامنة الخاص بك.\n\nالأوقات: صفحة Mawaqit الخاصة بمسجدك فقط (المحتوى لأصحابه)، بدون أي مصدر بديل. الطقس: Open-Meteo (CC BY 4.0). نص القرآن: api.alquran.cloud، وترجمة المعاني: QuranEnc.com، والتلاوات: everyayah.com. الأذكار: Islamic Pro - Azkar API (MIT). الخطوط: Tajawal و Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. جميع الحقوق محفوظة.': 'Mawaqit Home für Samsung-Fernseher (Tizen)  •  Version {0}\n\nGerät: {1}\n\nDatenschutz: keine Analyse, kein Tracking. Einstellungen und Protokoll bleiben auf dem Fernseher, außer du verbindest ihn mit deinem eigenen Sync-Repository.\n\nZeiten: nur die Mawaqit-Seite deiner Moschee (Inhalte gehören ihren Eigentümern), keine andere Quelle. Wetter: Open-Meteo (CC BY 4.0). Korantext: api.alquran.cloud, Übersetzungen: QuranEnc.com, Rezitationen: everyayah.com. Adhkar: Islamic Pro - Azkar API (MIT). Schriften: Tajawal und Amiri (SIL OFL 1.1).\n\n© 2026 Moh-F. Alle Rechte vorbehalten.',
     'تم التحديث إلى الإصدار {0}': 'Auf Version {0} aktualisiert',
     'لم يعمل الإصدار الجديد، ورجع التطبيق إلى {0}': 'Die neue Version lief nicht; die App ist wieder bei {0}',
     'لا يوجد اتصال بالإنترنت — بانتظار الشبكة…': 'Keine Internetverbindung — warte auf das Netz…',
@@ -775,5 +775,12 @@ I18N.add('de', {
     'لاحقاً': 'Später',
     'جاري قراءة أوقات مسجدك…': 'Zeiten deiner Moschee werden gelesen…',
     'تم اختيار المسجد': 'Moschee gewählt',
-    'تعذّرت قراءة أوقات هذه الصفحة. تأكد من الرابط ومن الإنترنت.': 'Die Zeiten dieser Seite konnten nicht gelesen werden. Prüfe den Link und das Internet.'
+    'تعذّرت قراءة أوقات هذه الصفحة. تأكد من الرابط ومن الإنترنت.': 'Die Zeiten dieser Seite konnten nicht gelesen werden. Prüfe den Link und das Internet.',
+    'الحواشي على الموقع': 'Fußnoten auf der Website',
+    'ترجمة المعاني': 'Übersetzung',
+    'ترجمة المعاني تحت الآية': 'Übersetzung unter dem Vers',
+    'من موقع QuranEnc.com': 'Von QuranEnc.com',
+    'حجم خط الترجمة': 'Schriftgröße der Übersetzung',
+    'بالنسبة إلى حجم الآية': 'Im Verhältnis zur Größe des Verses',
+    'تعذّر تحميل الترجمات — تحقق من الإنترنت': 'Übersetzungen konnten nicht geladen werden — bitte Internet prüfen'
 });

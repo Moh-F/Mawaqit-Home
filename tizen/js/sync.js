@@ -34,6 +34,7 @@
         stats: 1,
         adhan_tv_vol: 1, adhan_tv_vol_fajr: 1, ann_snd: 1,    // TV volume levels: this TV's own scale (Android uses adhan_vol %)
         azk_after_on: 1, azk_after_mask: 1, pre_shape: 1, pre_size: 1, q_bg: 1,
+        q_tr: 1, q_tr_lang: 1, q_tr_name: 1, q_tr_size: 1,
         adhan_autoopen: 1, autoopen_secs: 1, q_open_secs: 1, alarm_test_at: 1, ntf_before: 1, ntf_at: 1, watchdog: 1, q_now_s: 1, q_join: 1, q_wa: 1,
         pos_clock: 1, pos_weather: 1, pos_cd: 1, pos_moon: 1, pos_pre: 1,
         theme_mode: 1, ring_on: 1, font_names: 1, font_digits: 1, anim_on: 1, menu_side: 1, strip_side: 1, azk_after_qul3: 1,    // look of this TV (1.5.0)

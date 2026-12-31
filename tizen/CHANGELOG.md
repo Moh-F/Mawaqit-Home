@@ -1,5 +1,11 @@
 # Mawaqit Home for Samsung TV
 
+## 1.23.0
+- Translation of the meanings under the ayah, off until you choose one: Quran → "Translation under the ayah" → language → translation. Ten languages, with the translations that QuranEnc.com publishes for each. The size of the translation has its own setting.
+- The name of the translation, its version and QuranEnc.com are on the screen, and a new version replaces the old one by itself. Surahs read lately also show their translation without the internet. The recitation never waits for it.
+- ترجمة المعاني تحت الآية، مطفأة حتى تختار واحدة: القرآن ← «ترجمة المعاني تحت الآية» ← اللغة ← الترجمة. عشر لغات، وفي كل لغة الترجمات التي ينشرها موقع QuranEnc.com. ولحجم الترجمة خيار مستقل.
+- يظهر على الشاشة اسم الترجمة ورقم إصدارها ومصدرها، والإصدار الجديد يحلّ محل القديم وحده. السور التي قُرئت مؤخراً تظهر ترجمتها بلا إنترنت أيضاً، والتلاوة لا تنتظر الترجمة أبداً.
+
 ## 1.21.1
 - "A certain app" after an event, and the apps of the strip, now work on TVs that do not show their app list to other apps (2017 models): the best-known apps are offered instead, with "Try opening it now". An app is opened with every id known for it until one works.
 - «تطبيق معيّن» بعد الحدث، وتطبيقات الشريط، تعمل الآن على التلفاز الذي لا يعرض قائمة تطبيقاته (موديلات 2017): تظهر أشهر التطبيقات بدلاً منها، مع «جرّب فتحه الآن».
