@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.23.0';
+    var VERSION = '1.23.1';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -434,11 +434,12 @@
     function startItem(o, key) {
         st.itemDone[key] = 1;
         Store.set('item_last', key);
+        App.front('a scheduled reading');
         if (o.z) Player.azkar(o, false); else if (o.kh) readKhatma(o, false); else Player.quran(o, false);
     }
 
     // ---------------------------------------------------------------- text notices (before a scheduled reading, on return)
-    var retNoteUntil = 0;
+    var retNoteUntil = 0, retNoteTimer = 0;
 
     /** Lead time of a scheduled reading (q_open_secs: when the app opens, 1..600 s, default 20) = how long the notice shows. */
     function noticeSecs() { var v = +Store.get('q_open_secs'); return Math.max(1, Math.min(600, v > 0 ? v : 20)); }
@@ -450,6 +451,18 @@
         if (!el._h) UI.show(el, true);
         el._h = html;
         el.innerHTML = html;
+    }
+
+    /** Gone at once, without the fade: the last picture before the app is hidden must not show it any more. */
+    function noticeOff() {
+        var el = $('notice');
+        clearTimeout(retNoteTimer);
+        clearTimeout(el._fx);
+        retNoteUntil = 0;
+        el._h = '';
+        el.classList.remove('fx-out');
+        el.classList.add('hidden');
+        el.innerHTML = '';
     }
 
     /** The next scheduled item within the notice lead time, or null: {o, at}. */
@@ -482,6 +495,8 @@
     function returnNotice(to, app) {
         if (!Store.get('ret_notice')) return false;
         retNoteUntil = Date.now() + 2500;
+        clearTimeout(retNoteTimer);
+        retNoteTimer = setTimeout(noticeOff, 3500);      // its own end, whatever happens to the main loop or the other app
         notice(UI.esc(to === C.AFTER.APP ? T('جارٍ فتح «{0}»…', app.name) : to === C.AFTER.LAST ? T('جارٍ العودة لآخر تطبيق مفتوح…') : T('جارٍ العودة للشاشة الرئيسية…')));
         return true;
     }
@@ -598,6 +613,75 @@
         $('dim').style.opacity = s === 2 ? 0.65 : s >= 3 ? 1 : 0;
     }
 
+    /** Light now, without the 2.5 s fade: a fade that began while the app was hidden may never be drawn. */
+    function lightNow() {
+        applyStage(0);
+        ['dim', 'night'].forEach(function (id) {
+            var e = $(id);
+            e.style.transition = 'none';
+            e.style.opacity = 0;
+            e.getBoundingClientRect();                   // applied before the fade is switched on again
+            e.style.transition = '';
+        });
+    }
+
+    // ---------------------------------------------------------------- a fresh home screen when it is needed
+    var AWAY_MS = 30 * 60000, OLD_MS = 24 * 3600000, FROZEN_MS = 15000;
+    var bootAt = Date.now(), paint = {at: Date.now(), tick: Date.now(), asked: false, nudged: false};
+
+    /** Page, times and weather again, without a restart. */
+    function refreshData() {
+        loadPage();
+        lastPrayerFetch = lastWeather = Date.now();
+        fetchPrayer();
+        fetchWeather();
+    }
+
+    /** Makes the engine draw everything again. */
+    function redraw() {
+        var s = $('stage');
+        s.style.opacity = 0.99;
+        s.getBoundingClientRect();
+        setTimeout(function () { s.style.opacity = ''; }, 120);
+    }
+
+    /** Starts the page of the app again; a dimmed screen stays dimmed (js/ota.js reads mhota.from). */
+    function restartPage(why) {
+        Log.info('SCREEN', 'page starts again: ' + why);
+        Store.cachePut('restartAt', Date.now());
+        try { localStorage.setItem('mhota.from', JSON.stringify({at: Date.now(), idle: st.lastInput, manual: false})); } catch (e) { /* storage full: only the dimming is lost */ }
+        root.location.reload();
+    }
+
+    /** Every round: is the picture still being drawn? And once a day, unused and far from any event, a fresh start. */
+    function screenWatch(now) {
+        if (document.hidden || now - paint.tick > 4000 || now < paint.tick) paint.at = now;     // hidden, frozen by the TV, or the clock moved
+        paint.tick = now;
+        if (document.hidden) return;
+        if (!paint.asked) {
+            paint.asked = true;
+            requestAnimationFrame(function () { paint.asked = paint.nudged = false; paint.at = Date.now(); });
+        }
+        var still = now - paint.at;
+        if (still > FROZEN_MS / 3 && !paint.nudged) { paint.nudged = true; Log.info('SCREEN', 'no new picture for ' + still + ' ms'); redraw(); }
+        if (!Store.get('auto_refresh')) return;
+        if (still > FROZEN_MS && now - (Store.cacheGet('restartAt') || 0) > AWAY_MS && App.quiet(2, 5)) {
+            Log.fail('SCREEN', 'the picture stood still, the page starts again');
+            restartPage('the picture stood still');
+        } else if (now - bootAt > OLD_MS && App.idle(30) && App.quiet(15, 25)) restartPage('once a day');
+    }
+
+    /** The app is on the screen again. */
+    function backOnScreen() {
+        var away = st.hiddenAt ? Date.now() - st.hiddenAt : 0;
+        paint.at = paint.tick = Date.now();
+        noticeOff();
+        st.lastInput = Date.now();                       // someone or an alarm opened it: the time away was no idling (it came up black)
+        lightNow();
+        redraw();
+        if (away > AWAY_MS && Store.get('auto_refresh')) { Log.info('SCREEN', 'away for ' + Math.round(away / 60000) + ' min -> refreshed'); refreshData(); }
+    }
+
     function saverTick(now) {
         if (Player.busy() || Menu.isOpen()) { applyStage(0); return; }
         var idle = (now - st.lastInput) / 60000, s = 0;
@@ -636,7 +720,7 @@
             {ic: 'azkar', name: T('الأذكار'), act: azkarNow},
             {ic: 'clock', name: T('أوقات اليوم'), act: showStatus},
             {ic: 'alarm', name: T('تجربة الفتح التلقائي'), act: alarmTest},
-            {ic: 'reload', name: T('تحديث الأوقات'), act: function () { loadPage(); fetchPrayer(); fetchWeather(); UI.bubble(T('جاري التحديث…')); }}
+            {ic: 'reload', name: T('تحديث الأوقات'), act: function () { refreshData(); redraw(); UI.bubble(T('جاري التحديث…')); }}
         ];
         var nv = Ota.ready || Ota.available;
         if (nv) t.unshift({ic: 'update', name: T('تحديث التطبيق إلى {0}', nv), act: function () { hideStrip(); Ota.now(UI.bubble); }});
@@ -1517,6 +1601,8 @@
                 sub: function () { return Store.get('bg_mode') === 'live' ? T('قد يمنع الموقع عرضها داخل التطبيق') : T('لوحة متحركة مدمجة بأوقات المسجد'); },
                 act: function () { Store.set('bg_mode', Store.get('bg_mode') === 'live' ? 'own' : 'live'); UI.placeAll(); loadPage(); }},
             num(T('إعادة تحميل صفحة Mawaqit كل'), 'reload_h', 1, 24, 1, T(' س'), back, null, T('عند اختيار «صفحة Mawaqit» فقط')),
+            tog(T('تحديث الشاشة الرئيسية تلقائياً'), 'auto_refresh', null, T('بعد غياب نصف ساعة، ومرة كل يوم، وإذا تجمّدت الصورة. لا يحدث قرب الأذان أو القراءة')),
+            {label: T('تحديث الشاشة الرئيسية الآن'), act: function () { Menu.close(); restartPage('by hand'); }},
             sec(T('خلفية الصور (على لوحة الأوقات)')),
             tog(T('صورة خلفية تتبدّل'), 'photo_on', function () { photoTick(Date.now(), true); }, T('بدل السماء المتحركة')),
             {label: T('مصدر الصور'), go: true, value: function () {
@@ -2018,36 +2104,51 @@
     // ---------------------------------------------------------------- main loop
     var lastMoon = 0, lastWeather = Date.now(), lastPrayerFetch = Date.now(), lastShift = 0, lastBackup = '', lastBadge = 0;
 
-    function tick() {
-        var now = Date.now(), d = new Date(now);
-        UI.clock();
-        if (Store.get('bg_mode') !== 'live') UI.board(st.pd);
-        photoTick(now);
-        UI.countdown(st.pd && st.pd.times);
-        UI.pre(st.pd && st.pd.times, Player.busy() && !Player.quietPrep());
-        if (now - lastMoon > 600000) { lastMoon = now; UI.moon(); }
-        checkAdhan(now);
-        checkAlarmTest(now);
-        checkItems(now);
-        quranNotice(now);
-        prayerBanner(now);
-        checkAfterAzkar(now);
-        occRemind(now);
-        saverTick(now);
-        if (now - lastShift > 60000) { lastShift = now; pixelShift(); }
-        if (d.getDate() !== st.day) {                                   // new day: re-read times, back up settings
-            if (st.day !== -1) { if (!parseToday()) fetchPrayer(); UI.moon(true); }
-            st.day = d.getDate();
-            var key = d.toDateString();
-            if (lastBackup !== key) { lastBackup = key; Store.cachePut('autobackup', {at: now, s: Store.snapshot()}); }
+    var stepErr = {};
+    /** One round step: a fault in it must not stop the others (the adhan, the notice, the black screen ...). */
+    function step(name, fn) {
+        try { fn(); return true; } catch (e) {
+            var now = Date.now();
+            if (!(now - stepErr[name] < 3600000)) { stepErr[name] = now; Log.err('LOOP ' + name, e); }
+            return false;
         }
-        netWatch(now);
-        if (now - lastWeather > 600000) { lastWeather = now; fetchWeather(); }
-        // hourly; every 2 min while there are no mosque times at all
-        if (now - lastPrayerFetch > (st.pd ? 3600000 : 120000)) { lastPrayerFetch = now; fetchPrayer(); }
-        if (now - lastBadge > 30000) { lastBadge = now; timesBadge(); }
-        if (Store.get('bg_mode') === 'live' && now - st.pageLoadedAt > Store.get('reload_h') * 3600000 && !Player.busy()) loadPage();
-        Ota.tick(now);                                  // last: getting here means the whole round worked
+    }
+
+    function tick() {
+        var now = Date.now(), d = new Date(now), busy = Player.busy() && !Player.quietPrep(), ok = true;
+        [
+            ['adhan', function () { checkAdhan(now); }],
+            ['clock', UI.clock],
+            ['board', function () { if (Store.get('bg_mode') !== 'live') UI.board(st.pd); }],
+            ['photo', function () { photoTick(now); }],
+            ['countdown', function () { UI.countdown(st.pd && st.pd.times); }],
+            ['pre', function () { UI.pre(st.pd && st.pd.times, busy); }],
+            ['moon', function () { if (now - lastMoon > 600000) { lastMoon = now; UI.moon(); } }],
+            ['alarmTest', function () { checkAlarmTest(now); }],
+            ['items', function () { checkItems(now); }],
+            ['notice', function () { quranNotice(now); }],
+            ['banner', function () { prayerBanner(now); }],
+            ['azkar', function () { checkAfterAzkar(now); }],
+            ['occasions', function () { occRemind(now); }],
+            ['saver', function () { saverTick(now); }],
+            ['shift', function () { if (now - lastShift > 60000) { lastShift = now; pixelShift(); } }],
+            ['day', function () {
+                if (d.getDate() === st.day) return;                     // new day: re-read times, back up settings
+                var first = st.day === -1, key = d.toDateString();
+                st.day = d.getDate();
+                if (!first) { if (!parseToday()) fetchPrayer(); UI.moon(true); }
+                if (lastBackup !== key) { lastBackup = key; Store.cachePut('autobackup', {at: now, s: Store.snapshot()}); }
+            }],
+            ['net', function () { netWatch(now); }],
+            ['weather', function () { if (now - lastWeather > 600000) { lastWeather = now; fetchWeather(); } }],
+            // hourly; every 2 min while there are no mosque times at all
+            ['times', function () { if (now - lastPrayerFetch > (st.pd ? 3600000 : 120000)) { lastPrayerFetch = now; fetchPrayer(); } }],
+            ['badge', function () { if (now - lastBadge > 30000) { lastBadge = now; timesBadge(); } }],
+            ['page', function () { if (Store.get('bg_mode') === 'live' && now - st.pageLoadedAt > Store.get('reload_h') * 3600000 && !Player.busy()) loadPage(); }],
+            ['screen', function () { screenWatch(now); }]
+        ].forEach(function (x) { if (!step(x[0], x[1])) ok = false; });
+        // a downloaded version proves itself with a round without a fault; one that already did still gets its updates
+        if (ok || (root.MH_BOOT && root.MH_BOOT.ok)) Ota.tick(now);
     }
 
     // ---------------------------------------------------------------- app control (alarm launches)
@@ -2056,7 +2157,7 @@
         if (!ld.mh) return;
         st.alarmAt = Date.now();
         Log.info('ALARM', 'launched for ' + ld.mh + ' ' + ld.arg);
-        applyStage(0);
+        lightNow();
         // the regular loop starts the adhan / item at its exact minute; nothing else to do here
     }
 
@@ -2075,6 +2176,7 @@
         quranTr: quranTr,
         khatmaAt: khatmaAt,
         _items: allItems,
+        restartPage: restartPage,
         afterAzkar: afterAzkar,
         azkarSet: azkarSet,
         onMenu: function (open) { if (open) { hideStrip(); applyStage(0); } },
@@ -2110,13 +2212,28 @@
         wake: function () {
             Menu.close();
             hideStrip();
-            applyStage(0);
+            lightNow();
             st.lastInput = Date.now();
-            $('night').style.opacity = 0;
             st.nightLiftUntil = Date.now() + 60000;
         },
         /** Something else was on the TV: an alarm of ours brought the app forward. */
         byAlarm: function () { return st.alarmAt > 0 && Date.now() - st.alarmAt < 30 * 60000; },
+        /**
+         * An adhan or a scheduled reading starts while the app is still behind something else (the TV's alarm did not bring
+         * it up, but the sound plays from there): bring it forward, up to 3 tries.
+         */
+        front: function (why, n) {
+            n = n || 0;
+            if (!n && st.fronting) return;
+            st.fronting = false;
+            if (!TV.tizen || !document.hidden || !Store.get('adhan_autoopen')) return;
+            if (n >= 3) { Log.fail('ALARM', 'the app stayed hidden at ' + why); return; }
+            Log.info('ALARM', 'still hidden at ' + why + ' -> opening, try ' + (n + 1));
+            st.alarmAt = Date.now();
+            st.fronting = true;
+            TV.launch(TV.appId());
+            setTimeout(function () { if (Player.busy()) App.front(why, n + 1); else st.fronting = false; }, 2500);
+        },
         /** ret = App.byAlarm() when the event started; natural = it ran to its end; ev / test: see MHCore.afterTarget. */
         afterEvent: function (ret, natural, ev, test) {
             applyStage(0);
@@ -2129,11 +2246,16 @@
             st.alarmAt = 0;
             // the notice gets a moment on screen first; nothing is hidden if a new adhan / reading started meanwhile
             setTimeout(function () {
+                noticeOff();
                 if (Player.busy()) return;
-                if (to === C.AFTER.LAST) { TV.hide(); return; }
-                if (document.hidden || Menu.isOpen()) return;        // the viewer went elsewhere: do not pull them away
-                openApp(app);
-            }, shown ? 2200 : 800);
+                // a moment for a picture without the notice: the TV shows the last one it has when the app comes back
+                setTimeout(function () {
+                    if (Player.busy()) return;
+                    if (to === C.AFTER.LAST) { TV.hide(); return; }
+                    if (document.hidden || Menu.isOpen()) return;    // the viewer went elsewhere: do not pull them away
+                    openApp(app);
+                }, 200);
+            }, shown ? 2000 : 600);
         }
     };
     root.App = App;
@@ -2179,7 +2301,16 @@
         useLang();
         UI.placeAll();
         var upd = Ota.start();
-        if (upd && !upd.manual) st.lastInput = Math.min(Date.now(), upd.idle);   // silent: a dimmed screen stays dimmed
+        if (upd && !upd.manual) {
+            st.lastInput = Math.min(Date.now(), upd.idle);   // silent: a dimmed screen stays dimmed
+            if (Store.get('st_2') > 0 && Date.now() - st.lastInput > Store.get('st_2') * 60000) {      // it was black: no bright start screen at night
+                $('splash').style.display = 'none';
+                $('dim').style.transition = 'none';
+                applyStage(3);
+                $('dim').getBoundingClientRect();
+                $('dim').style.transition = '';
+            }
+        }
         if (upd && upd.manual) setTimeout(function () {
             UI.bubble(upd.ok ? T('تم التحديث إلى الإصدار {0}', VERSION) : T('لم يعمل الإصدار الجديد، ورجع التطبيق إلى {0}', VERSION), 6000);
         }, 4000);
@@ -2200,6 +2331,7 @@
             if (document.hidden) { st.hiddenAt = Date.now(); TV.screenSaver(true); return; }
             TV.screenSaver(false);
             Log.info('APP', 'visible again');
+            backOnScreen();
             // the TV may have dropped the network while we were hidden / in standby: reconnect as soon as it is back
             if (!navigator.onLine || Date.now() - st.hiddenAt > 5 * 60000) netDown = true;
             handleLaunch();

@@ -1,7 +1,7 @@
 # CLAUDE.md — Mawaqit Home
 
 > ذاكرة المشروع لـ Claude. اقرأها كاملة قبل أي عمل، وحدّثها في نهاية كل مهمة (انظر «قاعدة التحديث» بالأسفل).
-> آخر تحديث: 2026-12-31 · Android `2.2.2` · Samsung TV `tizen 1.23.0`
+> آخر تحديث: 2026-12-31 · Android `2.2.2` · Samsung TV `tizen 1.23.1`
 > 🗺️ **المرجع الشامل لكل التطبيقات:** `Moh-F/App-Template/docs/PROJECTS_OVERVIEW.md` (المصدر الوحيد). عند أي تغيير في هذا التطبيق (إصدار، ميزة، قرار، مشكلة مفتوحة) حدّث سطره هناك أيضاً بـ PR صغير على App-Template.
 
 ## قواعد العمل الثابتة (متفق عليها مع Moh)
@@ -30,7 +30,7 @@
 - **Samsung TV (Tizen 3.0+, Chromium 47):** `tizen/` تطبيق ويب `.wgt` بـ ES5 فقط (لا `let`/arrow/CSS variables/flex gap).
   `tizen/js/{app,core,data,menu,player,store,ui,sync}.js` (+ `crypto.js`, `qrcode.js` منقولان من FA IPTV)، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
   التحديث الذاتي: `tizen/js/ota.js` + المُحمِّل `tizen/shell/boot.js` + `tizen/tools/stage.js` (يجمع السكربتات في `js/mh.js` ويولّد `tizen-ota-s<shell>.json`).
-  اختبارات: `node tizen-test/ota.test.js` و `node tizen-test/ota-e2e.js` و `node tizen-test/core.test.js` و `node tizen-test/sync.test.js` و `QUICK=1 node tizen-test/e2e.js` و `node tizen-test/sync-e2e.js` و `node tizen-test/mosque-e2e.js` و `node tizen-test/khatma.test.js` و `node tizen-test/khatma-e2e.js` و `node tizen-test/i18n.test.js` و `node tizen-test/translation.test.js` و `node tizen-test/translation-e2e.js` و `node tizen-test/lang-e2e.js` (Playwright/Chromium).
+  اختبارات: `node tizen-test/ota.test.js` و `node tizen-test/ota-e2e.js` و `node tizen-test/core.test.js` و `node tizen-test/sync.test.js` و `QUICK=1 node tizen-test/e2e.js` و `node tizen-test/sync-e2e.js` و `node tizen-test/mosque-e2e.js` و `node tizen-test/khatma.test.js` و `node tizen-test/khatma-e2e.js` و `node tizen-test/i18n.test.js` و `node tizen-test/translation.test.js` و `node tizen-test/translation-e2e.js` و `node tizen-test/lang-e2e.js` و `node tizen-test/screen-e2e.js` (Playwright/Chromium).
 - **صفحات GitHub Pages:** `docs/remote/` (لوحة تحكم عن بُعد للإعدادات)، `docs/logs/` (عارض السجلات).
 - `audio/` مكتبة أذان/دعاء/أذكار مدمجة. `tools/stamp_icon.py` يطبع رقم الإصدار على الأيقونة، `tools/moon_texture.py`.
 
@@ -111,6 +111,8 @@
 - **12-25:** Android 2.2.2 — ADB على الفاير ستيك بلا جهاز آخر، ونجح على جهاز Moh (AFTMM، Fire OS 6). `AdbLoop.java`: VPN محلي بعنوانين لمدة أمر واحد، يعيد الحزم بعنوانين مقلوبين فيرى adbd متصلاً ليس من عناوين الجهاز (الفكرة من Stickman وGlass Pro Launcher). `AdbBridge.connect` يجرّب تحيتين (قديمة ومثل adb الكمبيوتر) وVPN لتطبيقنا + shell ثم لكل التطبيقات، ويبدأ بما نجح آخر مرة (`br_way`). adbd رفض كل اتصال (حتى من Google TV) حتى أُعيد تشغيل الجهاز، فرسالة `MiniAdb.HungUp` تطلب ذلك. طريقة 2.2.1 عبر جهاز مساعد (`AdbRelay`، رمز 8 أرقام) حُذفت بطلب Moh، و`forgetHelper` يمسح مفاتيحها. `AdbLoopTest` و`adb-loop.yml` (محاكيات API 25 و28 و30).
 - **12-25:** كود دائم لكل جهاز من اللوحة (طلب Moh، بلا تراخيص): `DeviceId.java` و`fingerprints()` في `tizen/js/stats.js` يرسلان بصمة مشفّرة مع `/v1/ping`، والكود (`MH-…`، التلفاز `MHT-…`) يظهر في «لوحة الحالة» وفي «التلفاز والريموت». معرّف الجهاز لم يعد يُنسخ مع النسخة الاحتياطية أو الملف الشخصي ولا يُمسح بإعادة الضبط (كان جهازان يظهران كواحد). دُمج بلا رفع رقم الإصدار: يصل مع الإصدار القادم.
 
+- **12-31:** Tizen 1.23.1 + Android (بلا رفع رقم) — «عبارة العودة لآخر تطبيق معلّقة» و«شاشة سوداء والأذان مسموع» (بلاغ Moh). Tizen: العبارة كانت ما زالت مرسومة لحظة `hide()` فتبقى في آخر صورة؛ صارت `noticeOff` بلا تلاشٍ قبل الخروج ومعها مؤقّت مستقل. الوقت في تطبيق آخر كان يُحسب خمولاً فتعود الشاشة سوداء (`st_2`)؛ الآن `backOnScreen`/`lightNow`. `App.front`: التطبيق مخفي والأذان بدأ → يفتح نفسه (3 محاولات). `step()` في `tick`: خطأ في جزء لا يوقف الباقي. `screenWatch`/`auto_refresh`: تحديث بعد غياب 30 د، ومرة يومياً، وعند توقف `requestAnimationFrame` 15 ث. Android: `retNoteEnd`، `adhanFront`، `refreshAfterAway` (`RefreshRule`)، والطبقة السوداء تُزال فوراً بلا حركة. `tizen-test/screen-e2e.js`.
+
 ## قرارات متفق عليها
 - ADB على الفاير ستيك بطريقة واحدة: `AdbLoop` على الجهاز نفسه، بلا جهاز مساعد (قرار Moh 12-25).
 - التطبيق مجاني ولا تُفعَّل له التراخيص؛ الجهاز يُعرف بكود دائم من اللوحة (Moh 12-25). لا تغيّر الملح في `DeviceId` ولا في `stats.js`: كل الأجهزة تصبح جديدة.
@@ -155,6 +157,7 @@
 - ترجمة المعاني: شروط QuranEnc.com ملزمة: النص كما هو بلا تعديل، واسم الترجمة ورقم إصدارها والمصدر على الشاشة، وآخر إصدار دائماً. لا تُضمَّن الترجمات في التطبيق، والتلاوة لا تنتظرها. لا ترجمة للبسملة المنفصلة ولا للأذكار.
 
 ## مفتوح / معروف
+- العبارة المعلّقة والشاشة السوداء (12-31): «سوداء عند الرجوع» و«العبارة مرسومة لحظة الإخفاء» أُعيد إنتاجهما في Chromium على 1.22.0 (والكود نفسه في 1.23.0). سواد الشاشة وقت الأذان نفسه لم يُعَد إنتاجه، ولا دليل عليه في سجلات Google TV وFire Stick (12-29 إلى 12-31: التطبيق ظهر في كل أذان أُذّن منهما)، فالمرجّح تلفاز Samsung (لا يرفع سجلاً). إذا تكرر: ابحث في اللوحة عن `stayed hidden at` أو `the picture stood still`. لم يُجرَّب على الأجهزة.
 - ترجمة المعاني (12-25): Tizen جُرِّب في Chromium بخدمة وهمية (quranenc.com محجوب في بيئة Claude). لم تُجرَّب على التلفاز. إذا غيّرت الخدمة صيغتها تُقرأ السورة بلا ترجمة ويظهر خطأ `QURAN` في اللوحة.
 - الختمة (Tizen 1.22.0): جُرِّبت في Chromium فقط، لا على التلفاز. أول رمضان حسب التقويم الحسابي مع التصحيح `hijri_adj`، لا حسب الرؤية.
 - كود الجهاز (12-25): Tizen باختبارات وحدة، Android على CI فقط؛ لم يُجرَّب على جهاز. على Tizen البصمة من `tizenid` (لم يُؤكَّد أن UE50MU6170 يعطيه)؛ DUID يحتاج صلاحية `productinfo` في `config.xml`، تُضاف مع أول تثبيت لازم من الكومبيوتر.
