@@ -452,7 +452,7 @@ server.listen(0, async function () {
     var h1 = await held();
     check(h1.wa && h1.n === 2 && h1.sec >= 170 && h1.sec <= 182, 'a cut-off reading goes on inside its ayah (' + JSON.stringify(h1) + ')');
     check(h1.secs < 40, 'long ayahs: only parts are decoded in memory (' + h1.secs + ' s of sound, whole ayahs would be 606 s)');
-    // 1.21.2: the parts are written into the same few buffers again and again
+    // 1.23.1: the parts are written into the same few buffers again and again
     await page.evaluate(function () {
         var W = Player.WA, make = W.ctx.createBuffer;
         window.__made = 0;
