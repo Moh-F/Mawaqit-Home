@@ -10,7 +10,9 @@ import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 
 /**
  * Quran reading schedule. Items live in prefs "quran_items" as a JSON array:
@@ -47,12 +49,54 @@ public final class QuranSched {
         return ar;
     }
 
-    public static JSONObject find(SharedPreferences p, long id) {
-        JSONArray az = azkarItems(p);
-        for (int i = 0; i < az.length(); i++) {
-            JSONObject o = az.optJSONObject(i);
-            if (o != null && o.optLong("id") == id) return o;
+    /** Everything that starts by itself: the readings (when they are on), the adhkar and the khatma. */
+    static JSONArray all(SharedPreferences p) {
+        JSONArray ar = p.getBoolean("quran_on", true) ? items(p) : new JSONArray();
+        for (JSONArray more : new JSONArray[]{azkarItems(p), Khatma.items(p)})
+            for (int k = 0; k < more.length(); k++) ar.put(more.opt(k));
+        return ar;
+    }
+
+    /** When the item starts on this day (local midnight), or -1: not on this day, or its time is not known. */
+    static long timeOn(JSONObject o, Calendar day, int[] prayers) {
+        if (o == null || !o.optBoolean("on", true)) return -1L;
+        if ((o.optInt("d", 127) & (1 << (day.get(Calendar.DAY_OF_WEEK) - 1))) == 0) return -1L;     // bit 0 = Sunday
+        if (day.getTimeInMillis() < o.optLong("from", 0L)) return -1L;
+        int m = minutesOf(o, prayers);
+        if (m < 0) return -1L;
+        Calendar x = (Calendar) day.clone();
+        x.add(Calendar.MINUTE, m);
+        return x.getTimeInMillis();
+    }
+
+    private static Calendar dayFrom(long now, int days) {
+        Calendar day = Calendar.getInstance();
+        day.setTimeInMillis(Khatma.dayAfter(now, days));
+        return day;
+    }
+
+    /**
+     * Items due in the same minute as this one, when one of them is a khatma reading: only one alarm is armed for that
+     * minute, and a khatma reading and the others wait for each other.
+     */
+    static List<JSONObject> dueWith(SharedPreferences p, JSONObject o, long due) {
+        List<JSONObject> r = new ArrayList<>();
+        JSONArray ar = all(p);
+        int[] pt = WakeScheduler.loadFor(p, Khatma.dayDiff(System.currentTimeMillis(), due));
+        for (int k = 0; k < ar.length(); k++) {
+            JSONObject x = ar.optJSONObject(k);
+            if (x == null || x.optLong("id") == o.optLong("id") || x.has("kh") == o.has("kh")) continue;
+            if (timeOn(x, dayFrom(due, 0), pt) == due) r.add(x);
         }
+        return r;
+    }
+
+    public static JSONObject find(SharedPreferences p, long id) {
+        for (JSONArray own : new JSONArray[]{azkarItems(p), Khatma.items(p)})
+            for (int i = 0; i < own.length(); i++) {
+                JSONObject o = own.optJSONObject(i);
+                if (o != null && o.optLong("id") == id) return o;
+            }
         JSONArray ar = items(p);
         for (int i = 0; i < ar.length(); i++) {
             JSONObject o = ar.optJSONObject(i);
@@ -88,29 +132,14 @@ public final class QuranSched {
     public static long[] nextWithin(Context ctx, long now, long window) {
         try {
             SharedPreferences p = WakeScheduler.prefs(ctx);
-            JSONArray ar = p.getBoolean("quran_on", true) ? items(p) : new JSONArray();
-            JSONArray az = azkarItems(p);
-            for (int k = 0; k < az.length(); k++) ar.put(az.opt(k));
+            JSONArray ar = all(p);
             long best = Long.MAX_VALUE, bid = -1L;
             for (int d = 0; d <= 1; d++) {                                // today and tomorrow (a reading just after midnight)
-                Calendar day = Calendar.getInstance();
-                day.setTimeInMillis(now);
-                day.set(Calendar.HOUR_OF_DAY, 0);
-                day.set(Calendar.MINUTE, 0);
-                day.set(Calendar.SECOND, 0);
-                day.set(Calendar.MILLISECOND, 0);
-                day.add(Calendar.DAY_OF_YEAR, d);
-                int dow = day.get(Calendar.DAY_OF_WEEK) - 1;
+                Calendar day = dayFrom(now, d);
                 int[] pt = WakeScheduler.loadFor(p, d);
                 for (int k = 0; k < ar.length(); k++) {
                     JSONObject o = ar.optJSONObject(k);
-                    if (o == null || !o.optBoolean("on", true)) continue;
-                    if ((o.optInt("d", 127) & (1 << dow)) == 0) continue;
-                    int m = minutesOf(o, pt);
-                    if (m < 0) continue;
-                    Calendar x = (Calendar) day.clone();
-                    x.add(Calendar.MINUTE, m);
-                    long at = x.getTimeInMillis();
+                    long at = timeOn(o, day, pt);
                     if (at > now && at - now <= window && at < best) {
                         best = at;
                         bid = o.optLong("id");
@@ -137,30 +166,16 @@ public final class QuranSched {
             SharedPreferences p = WakeScheduler.prefs(ctx);
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             Intent i = new Intent(ctx, QuranReceiver.class);
-            JSONArray ar = p.getBoolean("quran_on", true) ? items(p) : new JSONArray();
-            JSONArray az = azkarItems(p);
-            for (int k = 0; k < az.length(); k++) ar.put(az.opt(k));
+            JSONArray ar = all(p);
             long now = System.currentTimeMillis();
             long from = Math.max(now, after);
             long best = Long.MAX_VALUE, bid = -1L;
             for (int d = 0; d <= 8; d++) {
-                Calendar day = Calendar.getInstance();
-                day.set(Calendar.HOUR_OF_DAY, 0);
-                day.set(Calendar.MINUTE, 0);
-                day.set(Calendar.SECOND, 0);
-                day.set(Calendar.MILLISECOND, 0);
-                day.add(Calendar.DAY_OF_YEAR, d);
-                int dow = day.get(Calendar.DAY_OF_WEEK) - 1;          // 0 = Sunday
+                Calendar day = dayFrom(now, d);
                 int[] pt = WakeScheduler.loadFor(p, d);
                 for (int k = 0; k < ar.length(); k++) {
                     JSONObject o = ar.optJSONObject(k);
-                    if (o == null || !o.optBoolean("on", true)) continue;
-                    if ((o.optInt("d", 127) & (1 << dow)) == 0) continue;
-                    int m = minutesOf(o, pt);
-                    if (m < 0) continue;
-                    Calendar x = (Calendar) day.clone();
-                    x.add(Calendar.MINUTE, m);
-                    long at = x.getTimeInMillis();
+                    long at = timeOn(o, day, pt);
                     if (at > from + 1000L && at < best) {
                         best = at;
                         bid = o.optLong("id");
