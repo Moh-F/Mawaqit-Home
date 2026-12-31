@@ -182,6 +182,7 @@ final class MosqueTimes {
         String name = c.optString("name", "");
         if (!name.isEmpty()) e.putString("mq_name", name);
         e.putString("mq_jumua", c.optString("jumua", ""));
+        e.putInt("mq_imsak", Math.max(0, c.optInt("imsakNbMinBeforeFajr", 0)));
         e.apply();
     }
 
