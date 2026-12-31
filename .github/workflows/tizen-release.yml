@@ -47,6 +47,7 @@ jobs:
           node tizen-test/ota.test.js
           node tizen-test/stats.test.js
           node tizen-test/i18n.test.js
+          node tizen-test/khatma.test.js
 
       - if: steps.ver.outputs.skip != 'true'
         name: Check signing secrets exist
