@@ -23,7 +23,6 @@ final class NoticeBar {
     private final Context act;
     private final FrameLayout root;
     private final TextView tv;
-    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean inWm, wmFailed, shown;
     private CharSequence cur = "";
 
@@ -141,11 +140,9 @@ final class NoticeBar {
         if (!shown) return;
         shown = false;
         tv.animate().cancel();
-        Runnable gone = () -> {
+        tv.animate().alpha(0f).setDuration(300L).withEndAction(() -> {
             if (!shown) tv.setVisibility(View.GONE);
-        };
-        tv.animate().alpha(0f).setDuration(300L).withEndAction(gone).start();
-        main.postDelayed(gone, 600L);                // the fade needs a running screen, this does not
+        }).start();
     }
 
     /** Without the fade, so that the next text can be shown right away. */

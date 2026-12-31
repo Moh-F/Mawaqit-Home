@@ -805,8 +805,6 @@ public class MainActivity extends Activity {
         webView.onResume();
         webView.resumeTimers();
         resumeNativeVideo();
-        if (retNoteUntil > 0 && System.currentTimeMillis() >= retNoteUntil) retNoteEnd.run();
-        refreshAfterAway();
         updateDevLabel();                     // the user may have renamed the device in its settings
         if (resumeSaverPending) {
             resumeSaverPending = false;       // keep the saver running after an update restart
@@ -853,7 +851,6 @@ public class MainActivity extends Activity {
     protected void onPause() {
         resumed = false;
         inFront = false;
-        pausedAt = SystemClock.elapsedRealtime();
         try {
             pauseNativeVideo();
         } catch (Exception ignored) {
@@ -3076,37 +3073,6 @@ public class MainActivity extends Activity {
         wdLast = "";
         AppLog.info("WATCHDOG", why + " -> reloading the page");
         webView.reload();
-    }
-
-    /** elapsed ms of the last onPause; 0 = not yet. */
-    private long pausedAt;
-
-    /** Back after half an hour or more in another app: the page stood still meanwhile (its timers were paused), load it again. */
-    private void refreshAfterAway() {
-        long away = pausedAt == 0L ? 0L : SystemClock.elapsedRealtime() - pausedAt;
-        boolean near = adhanRunning || annView != null || iqView != null || quranRunning || WakeScheduler.inWindow(prefs);
-        if (!RefreshRule.afterAway(away, System.currentTimeMillis() - pageLoadedAt, near, pageOk && prefs.getBoolean("watchdog", true))) return;
-        AppLog.info("PAGE", "away for " + away / 60_000L + " min -> refreshed");
-        handler.postDelayed(() -> {
-            if (destroyed || !resumed || adhanRunning || annView != null) return;
-            webView.reload();
-            fetchWeather();
-        }, 1200L);
-    }
-
-    /** The adhan sounds but another app is still on the screen: open the launcher again, up to 3 tries. */
-    private void adhanFront(final int n) {
-        handler.postDelayed(() -> {
-            if (destroyed || !adhanRunning || resumed) return;
-            if (n >= 3) {
-                AppLog.error("ADHAN", "the launcher did not come to the front for the adhan", null);
-                return;
-            }
-            AppLog.info("ADHAN", "sounding, but not in front (" + HomeWatch.lastForeign + ") -> opening, try " + (n + 1));
-            WakeUtil.bringToFront(this, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                    | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), "حان وقت الأذان");
-            adhanFront(n + 1);
-        }, 2000L);
     }
 
     private boolean online() {
@@ -5522,7 +5488,7 @@ public class MainActivity extends Activity {
         a.add(this::showLinks);
         l.add("📋  سجل الأخطاء ومشاركته");
         a.add(this::showLogDialog);
-        l.add("🔒  تحديث الصفحة تلقائياً (إذا تجمّدت، أو بعد غياب نصف ساعة):  " + onOff(prefs.getBoolean("watchdog", true)));
+        l.add("🔒  مراقب تجمّد الصفحة (يعيد التحميل تلقائياً):  " + onOff(prefs.getBoolean("watchdog", true)));
         a.add(() -> {
             prefs.edit().putBoolean("watchdog", !prefs.getBoolean("watchdog", true)).apply();
             showGroupMaint();
@@ -6897,12 +6863,6 @@ public class MainActivity extends Activity {
 
     private NoticeBar notice;
     private long qNoteAt, qNoteId = -1L, retNoteUntil;
-    /** The end of the return notice by its own timer: it must go away even when the one-second loop or the app switch fails. */
-    private final Runnable retNoteEnd = () -> {
-        if (retNoteUntil == 0) return;
-        retNoteUntil = 0;
-        if (notice != null) notice.hideNow();
-    };
 
     /**
      * Lead time of a scheduled reading = how long "سوف تبدأ قراءة سورة … بعد قليل" shows before it. One setting with
@@ -6993,8 +6953,6 @@ public class MainActivity extends Activity {
         retNoteUntil = System.currentTimeMillis() + (leave ? 3500L : 2500L);
         notice.show(to == AfterEvent.TO_APP ? "جارٍ فتح «" + app.label + "»…"
                 : leave ? "جارٍ العودة لآخر تطبيق مفتوح…" : "جارٍ العودة للشاشة الرئيسية…");
-        handler.removeCallbacks(retNoteEnd);
-        handler.postDelayed(retNoteEnd, leave ? 4000L : 3000L);
         return leave ? 1500L : 0L;
     }
 
@@ -9609,7 +9567,6 @@ public class MainActivity extends Activity {
         pauseNativeVideo();
         handler.postDelayed(adhanGuard, 10 * 60_000L);
         showAdhanCard(idx);
-        if (!test) adhanFront(0);
         if (sounding) return;
         String pick = AdhanPrep.ownSound(prefs, idx);
         final String chosen = !pick.isEmpty() ? pick : prefs.getString("adhan_url", "");
@@ -13490,9 +13447,7 @@ public class MainActivity extends Activity {
         }
 
         float dark = s >= 3 ? 1f : (s == 2 ? DIM_ALPHA : 0f);
-        overlay.animate().cancel();
-        if (animate) overlay.animate().alpha(dark).setDuration(s >= 2 ? 4000L : ms(500L)).start();
-        else overlay.setAlpha(dark);                              // at once: no black frame while an animation waits for the screen
+        overlay.animate().alpha(dark).setDuration(animate ? (s >= 2 ? 4000L : ms(500L)) : 0L).start();
         AppLog.info("SAVER", "stage " + s);
         if (ui) maybeShowNotice();
     }
