@@ -652,6 +652,7 @@
             var r = '🎙 ' + q.rname + '   •   ' + (D.MEDINAN && D.MEDINAN.indexOf(s) >= 0 ? T('مدنية') : T('مكية'));
             if (all) r += T('   •   {0} آية', I18N.digits(all));
             if (q.from > 1 || (q.to && q.to < all)) r += T('   •   من {0} إلى {1}', I18N.digits(q.from), I18N.digits(q.to || all));
+            if (q.item && q.item.kh) r += T('   •   الختمة: صفحة {0} من {1}', I18N.digits(Khatma.pageOf(Khatma.posOf(D.AYAHS, s, q.from))), I18N.digits(Khatma.PAGES));
             return r;
         },
 
@@ -671,17 +672,20 @@
         /**
          * item: {s, a, b, r, v} surah, from, to (0 = whole), reciter key, TV volume level (0 = leave it).
          * from: a reading that was cut off (P.cutOff) goes on at its ayah and second.
+         * item.kh: part of a khatma reading that ends at place item.to; its next surah (go = true) follows on the same screen.
          */
-        quran: function (item, test, from) {
+        quran: function (item, test, from, go) {
             if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann' || P.mode === 'iqama') return;
-            if (P.mode) P.stop(false);
+            var ret = P.ret;
+            if (go) P.surahEnd(); else if (P.mode) P.stop(false);
             var s = Math.max(1, Math.min(114, item.s || 1));
             var rec = D.reciter(item.r || Store.get('q_reciter'));
             P.mode = 'quran';
-            P.ret = !test && App.byAlarm(); P.ev = 'quran'; P.evTest = !!test;
+            P.ret = go ? ret : !test && App.byAlarm(); P.ev = 'quran'; P.evTest = !!test;
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test,
                 wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0, hint: Store.get('q_hint') ? P.HINT() : ''};
             q.item = {s: s, a: item.a || 0, b: item.b || 0, r: rec, v: item.v || 0};
+            if (item.kh) { q.item.kh = true; q.item.to = item.to; }
             var cut = q.cut = from || null;
             if (from && from.tries > 1) q.wa = false;                   // cut off twice at the same ayah: the other player
             // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
@@ -694,8 +698,8 @@
             q.rname = q.rname0 = rname;
             q.rec = rec;
             P.openView(T('سورة {0}', D.SURAHS[s - 1]), P.quranMeta(q));
-            if (item.v > 0) TV.volumeTo(item.v, 'quran');
-            Log.info('QURAN', 'surah ' + s + ' ' + rec + (item.v > 0 ? ' at TV volume ' + item.v : ''));
+            if (item.v > 0 && !go) TV.volumeTo(item.v, 'quran');
+            Log.info('QURAN', (item.kh ? 'khatma: ' : '') + 'surah ' + s + ' ' + rec + (item.v > 0 ? ' at TV volume ' + item.v : ''));
             App.quranText(s, function (ayahs) {
                 if (P.q !== q) return;
                 if (!ayahs) { $('plInfo').textContent = T('تعذّر تحميل نص السورة — تحقق من الإنترنت'); later(function () { if (P.q === q) P.stop(true); }, 6000); return; }
@@ -792,12 +796,16 @@
             var q = P.q;
             if (!q) return;
             P.txtStop(q);
+            if (q.item && q.item.kh) {
+                var it0 = q.items[q.i], nx0 = App.khatmaAt(q.item, it0 ? Math.max(1, it0.n) : 0);
+                if (!it0 && nx0) { P.quran(nx0, q.test, null, true); return; }           // the next surah of this reading
+            }
             if (q.i >= q.items.length) {
                 $('plFill').style.width = '100%';
                 $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = '100%';
                 UI.setNum($('plT0'), '-00:00');
-                UI.setRuns($('plInfo'), q.kind === 'azkar' ? T('تقبّل الله') : T('صدق الله العظيم'));
-                later(function () { if (P.q === q) P.stop(true); }, 3000);
+                UI.setRuns($('plInfo'), q.kind === 'azkar' ? T('تقبّل الله') : q.item.khEnd ? T('تمّت ختمة القرآن، تقبّل الله') : T('صدق الله العظيم'));
+                later(function () { if (P.q === q) P.stop(true); }, q.kind === 'quran' && q.item.khEnd ? 10000 : 3000);
                 return;
             }
             var it = q.items[q.i];
@@ -1312,6 +1320,18 @@
         finish: function (ret) {
             App.afterEvent(ret, true, P.ev, P.evTest);
         },
+
+        /** A khatma reading goes on with its next surah: the sound of this one is over, the screen and the TV volume stay. */
+        surahEnd: function () {
+            clearTimers();
+            stopAudio(aMain); stopAudio(aDua);
+            if (P.q && P.q.srcs) P.waStopSrc(P.q);
+            if (P.q) clearInterval(P.q.waTimer);
+            P.txtStop(P.q);
+        },
+
+        /** A khatma reading is on. */
+        khatma: function () { return !!(P.q && P.q.item && P.q.item.kh); },
 
         /** Stop whatever runs. userBack = the viewer pressed Back. */
         stop: function (natural, keepMain) {
