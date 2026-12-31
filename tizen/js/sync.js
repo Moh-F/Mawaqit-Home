@@ -31,7 +31,7 @@
         cd_events: 1,        // Android stores a JSON string in another shape
         quran_items: 1,      // idem
         kh_on: 1, kh_days: 1, kh_start: 1, kh_pos: 1, kh_ram: 1, kh_times: 1, kh_catch: 1, kh_r: 1, kh_v: 1, kh_rep: 1, kh_done: 1, kh_last: 1,    // each device reads its own khatma
-        ui_size: 1, reload_h: 1, fav_apps: 1, sounds_click: 1, back_stay: 1, ota_auto: 1, lang: 1,
+        ui_size: 1, reload_h: 1, auto_refresh: 1, fav_apps: 1, sounds_click: 1, back_stay: 1, ota_auto: 1, lang: 1,
         stats: 1,
         adhan_tv_vol: 1, adhan_tv_vol_fajr: 1, ann_snd: 1,    // TV volume levels: this TV's own scale (Android uses adhan_vol %)
         azk_after_on: 1, azk_after_mask: 1, pre_shape: 1, pre_size: 1, q_bg: 1,

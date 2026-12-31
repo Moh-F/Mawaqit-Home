@@ -74,6 +74,7 @@
         ret_notice: true,           // "جارٍ العودة لآخر تطبيق مفتوح…" at the end of an adhan / scheduled reading
         ui_size: 100,
         reload_h: 3,
+        auto_refresh: true,         // fresh home screen after half an hour away, once a day, and when the picture stands still
         watchdog: true,
         stats: true,                // anonymous statistics + error reports to the dashboard (js/stats.js, same key as Android)
         fav_apps: [],

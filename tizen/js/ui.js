@@ -41,7 +41,8 @@
         clearTimeout(el._fx);
         if (on) { el.classList.remove('fx-out'); el.classList.remove('hidden'); return; }
         if (el.classList.contains('hidden')) return;
-        if (!el.classList.contains('fx') || !document.body.classList.contains('anim')) { el.classList.remove('fx-out'); el.classList.add('hidden'); return; }
+        // nothing is drawn while the app is hidden: no fade then, it could stay on the screen half-way
+        if (document.hidden || !el.classList.contains('fx') || !document.body.classList.contains('anim')) { el.classList.remove('fx-out'); el.classList.add('hidden'); return; }
         el.classList.add('fx-out');
         el._fx = setTimeout(function () { el.classList.remove('fx-out'); el.classList.add('hidden'); }, 280);
     }

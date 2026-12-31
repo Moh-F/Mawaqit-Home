@@ -451,6 +451,7 @@
                 if (P.mode !== 'ann') return;
                 P.annShown = true;
                 App.wake(true);
+                if (!test) App.front('the adhan');
                 el.textContent = T('سيُرفع الآن أذان {0}', UI.prayerName(idx, at));
                 UI.show(el, true);
                 TV.volumeTo(P.tvLevel(idx), 'adhan');
@@ -562,6 +563,7 @@
             else play(u, u !== local);
             later(function () { if (P.mode === 'adhan') P.afterAdhan(); }, 10 * 60000);   // guard
             App.wake(true);
+            if (!test) App.front('the adhan');
             TV.volumeTo(P.tvLevel(idx), 'adhan');
             UI.show($('ann'), true);
             $('ann').textContent = T('أذان {0}', UI.prayerName(idx));
@@ -1062,7 +1064,7 @@
             if (WA.ctx.resume && WA.ctx.state === 'suspended' && !q.paused) WA.ctx.resume();
             var g = q.gen, first = q.i, go = false;
             // Next / Back pressed quickly, on the way to a far ayah: only the ayah where the presses stop is loaded. (Before
-            // 1.23.1 each one was, and going through al-Baqarah to its last ayah took four times the memory of the reading.)
+            // 1.23.2 each one was, and going through al-Baqarah to its last ayah took four times the memory of the reading.)
             q.hold = !!q.goAt && Date.now() - q.goAt < 700;
             q.goAt = Date.now();
             var load = function () {
