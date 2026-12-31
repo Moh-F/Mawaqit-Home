@@ -642,8 +642,17 @@
             $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = '0%';
             ['plT0', 'plT1', 'plKT'].forEach(function (id) { $(id).textContent = ''; $(id)._n = null; });
             $('plCount').textContent = $('plNote').textContent = '';
+            $('plTr').textContent = $('plSrc').textContent = '';
             $('plCtr').className = 'off';
             UI.show(pl, true);
+        },
+
+        /** The translation of the ayah on the screen (none for the Bismillah before a surah) and the line that names it. */
+        showTr: function (q) {
+            var it = q.items[q.i], x = q.tr && it && it.n ? q.tr.a[it.n - 1] : null;
+            $('plTr').textContent = x ? x.t : '';
+            $('plTr').style.direction = q.tr ? q.tr.d : 'ltr';
+            $('plSrc').textContent = q.tr ? q.tr.t + '  •  ' + q.tr.v + '  •  QuranEnc.com' + (x && x.f ? '  •  ' + T('الحواشي على الموقع') : '') : '';
         },
 
         /** Surah line under the title, like the Android player: reciter • Meccan/Medinan • ayahs • from–to. */
@@ -652,36 +661,44 @@
             var r = '🎙 ' + q.rname + '   •   ' + (D.MEDINAN && D.MEDINAN.indexOf(s) >= 0 ? T('مدنية') : T('مكية'));
             if (all) r += T('   •   {0} آية', I18N.digits(all));
             if (q.from > 1 || (q.to && q.to < all)) r += T('   •   من {0} إلى {1}', I18N.digits(q.from), I18N.digits(q.to || all));
+            if (q.item && q.item.kh) r += T('   •   الختمة: صفحة {0} من {1}', I18N.digits(Khatma.pageOf(Khatma.posOf(D.AYAHS, s, q.from))), I18N.digits(Khatma.PAGES));
             return r;
         },
 
-        /** Largest size (up to q_size) at which the whole ayah fits the middle of the screen, wrapped over its lines. */
+        /**
+         * Largest size (up to q_size) at which the whole ayah fits the middle of the screen, wrapped over its lines.
+         * Its translation gets half of that size (times q_tr_size), and both have to fit together.
+         */
         fitText: function () {
-            var el = $('plText'), box = $('plMid');
+            var el = $('plBox'), box = $('plMid'), ar = $('plText'), tr = $('plTr'), half = tr.textContent ? Store.get('q_tr_size') / 200 : 0;
             var max = Math.round(96 * Store.get('q_size') / 100), min = 24;
             var h = box.clientHeight, w = box.clientWidth;
-            if (!h || !w) { el.style.fontSize = Math.round(70 * Store.get('q_size') / 100) + 'px'; return; }
-            var fits = function (fs) { el.style.fontSize = fs + 'px'; return el.offsetHeight <= h && el.scrollWidth <= w + 2; };
+            var size = function (fs) { ar.style.fontSize = fs + 'px'; if (half) tr.style.fontSize = Math.max(18, Math.round(fs * half)) + 'px'; };
+            if (!h || !w) { size(Math.round(70 * Store.get('q_size') / 100)); return; }
+            var fits = function (fs) { size(fs); return el.offsetHeight <= h && el.scrollWidth <= w + 2; };
             if (fits(max)) return;
             var lo = min, hi = max;
             while (hi - lo > 1) { var m = (lo + hi) >> 1; if (fits(m)) lo = m; else hi = m; }
-            el.style.fontSize = lo + 'px';
+            size(lo);
         },
 
         /**
          * item: {s, a, b, r, v} surah, from, to (0 = whole), reciter key, TV volume level (0 = leave it).
          * from: a reading that was cut off (P.cutOff) goes on at its ayah and second.
+         * item.kh: part of a khatma reading that ends at place item.to; its next surah (go = true) follows on the same screen.
          */
-        quran: function (item, test, from) {
+        quran: function (item, test, from, go) {
             if (P.mode === 'adhan' || P.mode === 'dua' || P.mode === 'ann' || P.mode === 'iqama') return;
-            if (P.mode) P.stop(false);
+            var ret = P.ret;
+            if (go) P.surahEnd(); else if (P.mode) P.stop(false);
             var s = Math.max(1, Math.min(114, item.s || 1));
             var rec = D.reciter(item.r || Store.get('q_reciter'));
             P.mode = 'quran';
-            P.ret = !test && App.byAlarm(); P.ev = 'quran'; P.evTest = !!test;
+            P.ret = go ? ret : !test && App.byAlarm(); P.ev = 'quran'; P.evTest = !!test;
             var q = P.q = {kind: 'quran', s: s, rec: rec, items: [], i: 0, base: 0, paused: false, test: test,
                 wa: !!Store.get('q_wa') && WA.ok(), from: Math.max(1, item.a || 1), to: item.b || 0, hint: Store.get('q_hint') ? P.HINT() : ''};
             q.item = {s: s, a: item.a || 0, b: item.b || 0, r: rec, v: item.v || 0};
+            if (item.kh) { q.item.kh = true; q.item.to = item.to; }
             var cut = q.cut = from || null;
             if (from && from.tries > 1) q.wa = false;                   // cut off twice at the same ayah: the other player
             // last resort: if this reciter's files do not load, the reading goes on with Alafasy instead of stopping
@@ -694,8 +711,13 @@
             q.rname = q.rname0 = rname;
             q.rec = rec;
             P.openView(T('سورة {0}', D.SURAHS[s - 1]), P.quranMeta(q));
-            if (item.v > 0) TV.volumeTo(item.v, 'quran');
-            Log.info('QURAN', 'surah ' + s + ' ' + rec + (item.v > 0 ? ' at TV volume ' + item.v : ''));
+            if (item.v > 0 && !go) TV.volumeTo(item.v, 'quran');
+            Log.info('QURAN', (item.kh ? 'khatma: ' : '') + 'surah ' + s + ' ' + rec + (item.v > 0 ? ' at TV volume ' + item.v : ''));
+            App.quranTr(s, function (tr) {                              // the reading never waits for it
+                if (P.q !== q) return;
+                q.tr = tr;
+                if (q.items.length) { P.showTr(q); P.fitText(); }
+            });
             App.quranText(s, function (ayahs) {
                 if (P.q !== q) return;
                 if (!ayahs) { $('plInfo').textContent = T('تعذّر تحميل نص السورة — تحقق من الإنترنت'); later(function () { if (P.q === q) P.stop(true); }, 6000); return; }
@@ -792,12 +814,16 @@
             var q = P.q;
             if (!q) return;
             P.txtStop(q);
+            if (q.item && q.item.kh) {
+                var it0 = q.items[q.i], nx0 = App.khatmaAt(q.item, it0 ? Math.max(1, it0.n) : 0);
+                if (!it0 && nx0) { P.quran(nx0, q.test, null, true); return; }           // the next surah of this reading
+            }
             if (q.i >= q.items.length) {
                 $('plFill').style.width = '100%';
                 $('plKnob').style[I18N.rtl() ? 'right' : 'left'] = '100%';
                 UI.setNum($('plT0'), '-00:00');
-                UI.setRuns($('plInfo'), q.kind === 'azkar' ? T('تقبّل الله') : T('صدق الله العظيم'));
-                later(function () { if (P.q === q) P.stop(true); }, 3000);
+                UI.setRuns($('plInfo'), q.kind === 'azkar' ? T('تقبّل الله') : q.item.khEnd ? T('تمّت ختمة القرآن، تقبّل الله') : T('صدق الله العظيم'));
+                later(function () { if (P.q === q) P.stop(true); }, q.kind === 'quran' && q.item.khEnd ? 10000 : 3000);
                 return;
             }
             var it = q.items[q.i];
@@ -812,6 +838,7 @@
             if (q.textOnly && it.c > 1) P.ctrShow(it.c);
             $('plNote').textContent = q.textOnly ? it.w || '' : '';
             paintWords($('plText'), q.words, -1, ayahMark(it));
+            P.showTr(q);
             P.fitText();
             q.seq = (q.seq || 0) + 1;
             var my = q.seq;
@@ -1312,6 +1339,18 @@
         finish: function (ret) {
             App.afterEvent(ret, true, P.ev, P.evTest);
         },
+
+        /** A khatma reading goes on with its next surah: the sound of this one is over, the screen and the TV volume stay. */
+        surahEnd: function () {
+            clearTimers();
+            stopAudio(aMain); stopAudio(aDua);
+            if (P.q && P.q.srcs) P.waStopSrc(P.q);
+            if (P.q) clearInterval(P.q.waTimer);
+            P.txtStop(P.q);
+        },
+
+        /** A khatma reading is on. */
+        khatma: function () { return !!(P.q && P.q.item && P.q.item.kh); },
 
         /** Stop whatever runs. userBack = the viewer pressed Back. */
         stop: function (natural, keepMain) {
