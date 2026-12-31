@@ -1,6 +1,6 @@
 /* Mawaqit Home TV - the khatma: the whole Quran, divided over a number of days. Copyright (c) 2026 Moh-F. All rights reserved. */
 /*
- * Pure rules, the same as Khatma.java (both have the same tests). A place in the Quran is one number, 1 .. 6236
+ * Pure rules. The Android version (Khatma.java) will use the same ones, with the same tests. A place in the Quran is one number, 1 .. 6236
  * (Al-Fatiha 1 = 1). The Quran is divided by the 604 pages of the Madinah mushaf, so every reading ends at the end
  * of a page: remaining pages / remaining readings. A missed reading is spread over the ones that are left.
  */
@@ -10,6 +10,7 @@
     var MIN_PER_PAGE = 3;                                           // about 30 hours for the whole Quran at a measured pace
 
     // ayahs on each page of the Madinah mushaf (Hafs), and the first ayah of each juz
+    // (numbers taken from "quran-meta", https://www.npmjs.com/package/quran-meta, MIT License)
     var PAGE_AYAHS = [
         7, 5, 11, 8, 5, 8, 11, 9, 4, 8, 7, 7, 5, 5, 8, 4, 7, 7, 7, 8, 7, 4, 8, 10, 6, 7, 5, 5, 4, 6, 6, 8, 5, 4, 5,
         6, 3, 4, 8, 3, 4, 4, 3, 5, 5, 5, 7, 1, 4, 9, 6, 7, 7, 8, 8, 7, 9, 9, 7, 6, 8, 9, 8, 7, 6, 11, 8, 8, 5, 4, 8,
