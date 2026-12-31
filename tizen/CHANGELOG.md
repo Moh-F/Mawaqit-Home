@@ -1,5 +1,15 @@
 # Mawaqit Home for Samsung TV
 
+## 1.22.0
+- Quran khatma (Settings > Quran > "ختمة القرآن"): choose how long it takes and when to read, and the TV divides the whole Quran over these times. Every reading goes on at the ayah where the last one stopped, also after Back, an adhan or switching the TV off, and ends at the end of a page of the Madinah mushaf. A reading that crosses into the next surah goes on by itself.
+- It can start today, tomorrow or with the first of Ramadan. Missed readings are spread over the rest so it ends on time, or, if you prefer, the amount stays the same and it ends later. Own reciter and TV volume, a jump to any juz or surah, and a new khatma afterwards if you want one.
+- A khatma reading and another reading or adhkar at the same time wait for each other.
+- ختمة القرآن (الإعدادات ← القرآن الكريم ← «ختمة القرآن»): تختار المدة وأوقات القراءة، والتلفاز يقسّم القرآن كاملاً عليها. كل قراءة تكمل من الآية التي توقفت عندها، حتى بعد الرجوع أو الأذان أو إطفاء التلفاز، وتنتهي عند آخر صفحة من مصحف المدينة. وإذا وصلت لسورة جديدة تكمل وحدها.
+- تبدأ اليوم أو غداً أو مع أول رمضان. ما يفوت يُوزَّع على الباقي فتنتهي في موعدها، أو يبقى المقدار ثابتاً وتتأخر النهاية. قارئ وصوت خاصان بها، والانتقال لأي جزء أو سورة، وختمة جديدة بعد الانتهاء لمن يريد.
+- إذا جاء وقت قراءة أخرى أو أذكار أثناء ورد الختمة، ينتظر أحدهما الآخر.
+- This TV has a permanent code (Settings > TV and remote) by which the developer knows it when helping. It is sent with the statistics, and not when they are switched off.
+- لهذا التلفاز كود ثابت (الإعدادات ← التلفاز والريموت) يعرفه به المطوّر عند المساعدة. يُرسل مع الإحصاءات، ولا يُرسل إذا أُطفئت.
+
 ## 1.21.1
 - "A certain app" after an event, and the apps of the strip, now work on TVs that do not show their app list to other apps (2017 models): the best-known apps are offered instead, with "Try opening it now". An app is opened with every id known for it until one works.
 - «تطبيق معيّن» بعد الحدث، وتطبيقات الشريط، تعمل الآن على التلفاز الذي لا يعرض قائمة تطبيقاته (موديلات 2017): تظهر أشهر التطبيقات بدلاً منها، مع «جرّب فتحه الآن».
