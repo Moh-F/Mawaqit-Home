@@ -135,7 +135,7 @@ public class Check {
             Map<String, String> m = read(assets.resolve(code + ".json"));
             for (Map.Entry<String, String> e : keys.entrySet()) {
                 String k = e.getKey(), v = m.remove(k), where = code + " " + e.getValue() + " ";
-                if (v == null) { errors.add(where + "no translation: " + k); continue; }
+                if (v == null || v.trim().isEmpty()) { errors.add(where + "no translation: " + k); continue; }
                 if (AR.matcher(v).find() && !k.contains("Language")) errors.add(where + "still Arabic: " + v);
                 if (!all("\\{\\d+\\}", k).equals(all("\\{\\d+\\}", v)))
                     errors.add(where + "other placeholders: " + k + " -> " + v);
