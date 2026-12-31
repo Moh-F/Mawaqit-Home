@@ -20,12 +20,13 @@ concurrency:
 jobs:
   screens:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - { kind: phone-up, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
+          - { kind: phone-lang, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: phone-wide, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: screen, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tablet7, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }

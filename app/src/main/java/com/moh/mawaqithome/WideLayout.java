@@ -84,9 +84,10 @@ final class WideLayout {
     private String factText(String side, boolean card) {
         float h = card ? factH : factFreeH;
         String s = ".top-content .content>div:" + side;
-        return s + " .custom-time{" + (card ? "flex-direction:row!important;gap:.45em;" + fs(h * 0.42f, sideW * 0.115f)
+        boolean de = "de".equals(I18n.lang());      // "Freitagsgebet" is twice as long as "الجمعة"
+        return s + " .custom-time{" + (card ? "flex-direction:row!important;gap:.45em;" + fs(h * 0.42f, sideW * (de ? 0.08f : 0.115f))
                 : "flex-direction:column!important;" + fs(h * 0.26f, sideW * 0.2f)) + "}"
-                + s + " .custom-time .time{" + (card ? fs(h * 0.52f, sideW * 0.145f) : fs(h * 0.36f, sideW * 0.27f))
+                + s + " .custom-time .time{" + (card ? fs(h * 0.52f, sideW * (de ? 0.125f : 0.145f)) : fs(h * 0.36f, sideW * 0.27f))
                 + "line-height:1.1!important}";
     }
 

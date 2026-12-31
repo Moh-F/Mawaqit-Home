@@ -5363,6 +5363,15 @@ public class MainActivity extends Activity {
         curScreen = "screen";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
+        int li = Math.max(0, Arrays.asList(I18n.CODES).indexOf(I18n.lang()));
+        l.add(I18n.t("🌐  اللغة / Language:  {0}", I18n.NAMES[li]));
+        a.add(() -> choice(I18n.t("اللغة / Language"), I18n.NAMES, li, i -> {
+            prefs.edit().putString(I18n.KEY, I18n.CODES[i]).apply();
+            I18n.use(I18n.CODES[i]);
+            AppLog.info("SETTINGS", "language " + I18n.lang());
+            KeepAlive.sync(this);
+            recreate();
+        }, this::showGroupScreen));
         l.add(I18n.t("🌦  بطاقة الطقس:  {0}", onOff(prefs.getBoolean("w_show", true))));
         a.add(this::showWeatherSettings);
         l.add(I18n.t("🌙  القمر حسب طوره:  {0}", onOff(prefs.getBoolean("moon_show", true))));
@@ -5387,15 +5396,6 @@ public class MainActivity extends Activity {
             l.add(I18n.t("📱  الشكل الطولي / العرضي:  {0}", ORIENT_NAMES[Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)))]));
             a.add(this::showPortraitSettings);
         }
-        int li = Math.max(0, Arrays.asList(I18n.CODES).indexOf(I18n.lang()));
-        l.add(I18n.t("🌐  اللغة / Language:  {0}", I18n.NAMES[li]));
-        a.add(() -> choice(I18n.t("اللغة / Language"), I18n.NAMES, li, i -> {
-            prefs.edit().putString(I18n.KEY, I18n.CODES[i]).apply();
-            I18n.use(I18n.CODES[i]);
-            AppLog.info("SETTINGS", "language " + I18n.lang());
-            KeepAlive.sync(this);
-            recreate();
-        }, this::showGroupScreen));
         l.add(I18n.t("🎨  الخط والألوان والأصوات وقائمة الإعدادات"));
         a.add(this::showMotionSettings);
         menu(I18n.t("🖥 الشاشة والمظهر"), l, a, this::showLauncherSettings);
@@ -6761,7 +6761,7 @@ public class MainActivity extends Activity {
             int pct = (int) Math.round(100 * (1 - Math.cos(phi)) / 2);
             String t = moonPhaseName(age);
             if (prefs.getBoolean("moon_label_details", true) && !portrait())    // no room for it upright
-                t += I18n.t("\nعمره {0} يوماً  •  مضاء {1}٪", arDigits((int) Math.floor(age)), arDigits(pct));
+                t += I18n.t("\nعمره {0} يوماً  •  مضاء {1}٪", I18n.digits((int) Math.floor(age)), I18n.digits(pct));
             moonLabel.setText(t);
             moonLabel.setVisibility(View.VISIBLE);
         } else moonLabel.setVisibility(View.GONE);
@@ -6828,7 +6828,7 @@ public class MainActivity extends Activity {
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showMoonSettings;
         double age = moonAge(System.currentTimeMillis());
-        l.add(I18n.t("ℹ  الآن: {0} — عمره {1} يوماً", moonPhaseName(age), arDigits((int) Math.floor(age))));
+        l.add(I18n.t("ℹ  الآن: {0} — عمره {1} يوماً", moonPhaseName(age), I18n.digits((int) Math.floor(age))));
         a.add(back);
         cdToggle(l, a, I18n.t("إظهار القمر"), "moon_show", true, back);
         l.add(I18n.t("— الموقع والحجم —"));
@@ -7711,7 +7711,7 @@ public class MainActivity extends Activity {
     }
 
     private String azMeta() {
-        return I18n.t("📚 حصن المسلم  •  {0} ذكراً  •  🎙 حمد الدريهم", arDigits(azItems == null ? 0 : azItems.length()));
+        return I18n.t("📚 حصن المسلم  •  {0} ذكراً  •  🎙 حمد الدريهم", I18n.digits(azItems == null ? 0 : azItems.length()));
     }
 
     private void startAzkar(final JSONObject o, final boolean test) {
@@ -8450,7 +8450,7 @@ public class MainActivity extends Activity {
         String t = s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
                 : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
         StringBuilder sb = new StringBuilder();
-        for (char ch : t.toCharArray()) sb.append(ch >= '0' && ch <= '9' ? (char) ('٠' + (ch - '0')) : ch);
+        for (char ch : t.toCharArray()) sb.append(I18n.rtl() && ch >= '0' && ch <= '9' ? (char) ('٠' + (ch - '0')) : ch);
         return sb.toString();
     }
 
@@ -8791,9 +8791,9 @@ public class MainActivity extends Activity {
             if ("Meccan".equalsIgnoreCase(rv)) sb.append(I18n.t("   •   مكية"));
             else if ("Medinan".equalsIgnoreCase(rv)) sb.append(I18n.t("   •   مدنية"));
             if (quranPlayer.surahAyahs > 0) {
-                sb.append("   •   ").append(arDigits(quranPlayer.surahAyahs)).append(I18n.t(" آية"));
+                sb.append("   •   ").append(I18n.digits(quranPlayer.surahAyahs)).append(I18n.t(" آية"));
                 int a = Math.max(1, qFrom), b = qTo <= 0 ? quranPlayer.surahAyahs : Math.min(qTo, quranPlayer.surahAyahs);
-                if (a > 1 || b < quranPlayer.surahAyahs) sb.append(I18n.t("   •   من ")).append(arDigits(a)).append(I18n.t(" إلى ")).append(arDigits(b));
+                if (a > 1 || b < quranPlayer.surahAyahs) sb.append(I18n.t("   •   من ")).append(I18n.digits(a)).append(I18n.t(" إلى ")).append(I18n.digits(b));
             }
         }
         return sb.toString();
@@ -9123,7 +9123,7 @@ public class MainActivity extends Activity {
         long nx = prefs.getLong("next_quran", 0L);
         JSONObject ni = QuranSched.find(prefs, prefs.getLong("next_quran_id", -1L));
         l.add(I18n.t("ℹ  القراءة القادمة:  {0}", !prefs.getBoolean("quran_on", true) || nx == 0L || ni == null ? "—"
-                : I18n.t("سورة {0}  {1}", SURAHS[Math.max(1, Math.min(114, ni.optInt("s", 1))) - 1], new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(nx)))));
+                : I18n.t("سورة {0}  {1}", SURAHS[Math.max(1, Math.min(114, ni.optInt("s", 1))) - 1], new java.text.SimpleDateFormat("EEE HH:mm", I18n.locale()).format(new java.util.Date(nx)))));
         a.add(this::showQuranSettings);
         menu(I18n.t("📖 القرآن الكريم"), l, a, this::showLauncherSettings);
     }
@@ -10547,7 +10547,7 @@ public class MainActivity extends Activity {
         long nx = prefs.getLong("next_adhan", 0L);
         int ni = prefs.getInt("next_adhan_idx", -1);
         l.add(I18n.t("ℹ  الأذان القادم:  {0}", !prefs.getBoolean("adhan_on", false) || nx == 0L || ni < 0 ? "—"
-                : PRAYER_NAMES[ni] + " " + new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
+                : PRAYER_NAMES[ni] + " " + new java.text.SimpleDateFormat("EEE HH:mm", I18n.locale())
                 .format(new java.util.Date(nx))));
         a.add(this::showAdhanSettings);
         String rd = prefs.getString(AdhanPrep.STATUS_KEY, "");

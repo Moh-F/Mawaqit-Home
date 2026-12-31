@@ -194,6 +194,18 @@ final class I18n {
     /** The side where a line begins. */
     static int start() { return rtl() ? Gravity.RIGHT : Gravity.LEFT; }
 
+    /** For day names in dates; Arabic keeps the locale of the device, as before the languages came. */
+    static java.util.Locale locale() { return rtl() ? java.util.Locale.getDefault() : new java.util.Locale(lang()); }
+
+    /** A number in a sentence: ٢١ in Arabic, 21 in the other languages. */
+    static String digits(int n) {
+        String s = String.valueOf(n);
+        if (!rtl()) return s;
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) b.append(c >= '0' && c <= '9' ? (char) (c - '0' + 0x0660) : c);
+        return b.toString();
+    }
+
     /** Between the names of a list. */
     static String comma() { return rtl() ? "، " : ", "; }
 
