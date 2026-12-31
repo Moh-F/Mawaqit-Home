@@ -1,7 +1,7 @@
 # CLAUDE.md — Mawaqit Home
 
 > ذاكرة المشروع لـ Claude. اقرأها كاملة قبل أي عمل، وحدّثها في نهاية كل مهمة (انظر «قاعدة التحديث» بالأسفل).
-> آخر تحديث: 2026-12-31 · Android `2.2.2` (2.2.3 قيد التجربة) · Samsung TV `tizen 1.22.0`
+> آخر تحديث: 2026-12-31 · Android `2.2.2` (2.2.3 قيد التجربة) · Samsung TV `tizen 1.23.0`
 > 🗺️ **المرجع الشامل لكل التطبيقات:** `Moh-F/App-Template/docs/PROJECTS_OVERVIEW.md` (المصدر الوحيد). عند أي تغيير في هذا التطبيق (إصدار، ميزة، قرار، مشكلة مفتوحة) حدّث سطره هناك أيضاً بـ PR صغير على App-Template.
 
 ## قواعد العمل الثابتة (متفق عليها مع Moh)
@@ -30,7 +30,7 @@
 - **Samsung TV (Tizen 3.0+, Chromium 47):** `tizen/` تطبيق ويب `.wgt` بـ ES5 فقط (لا `let`/arrow/CSS variables/flex gap).
   `tizen/js/{app,core,data,menu,player,store,ui,sync}.js` (+ `crypto.js`, `qrcode.js` منقولان من FA IPTV)، الإصدار في `tizen/config.xml`، سجل التغييرات `tizen/CHANGELOG.md`، شرح التثبيت `tizen/README-AR.md`.
   التحديث الذاتي: `tizen/js/ota.js` + المُحمِّل `tizen/shell/boot.js` + `tizen/tools/stage.js` (يجمع السكربتات في `js/mh.js` ويولّد `tizen-ota-s<shell>.json`).
-  اختبارات: `node tizen-test/ota.test.js` و `node tizen-test/ota-e2e.js` و `node tizen-test/core.test.js` و `node tizen-test/sync.test.js` و `QUICK=1 node tizen-test/e2e.js` و `node tizen-test/sync-e2e.js` و `node tizen-test/mosque-e2e.js` و `node tizen-test/khatma.test.js` و `node tizen-test/khatma-e2e.js` و `node tizen-test/i18n.test.js` و `node tizen-test/lang-e2e.js` (Playwright/Chromium).
+  اختبارات: `node tizen-test/ota.test.js` و `node tizen-test/ota-e2e.js` و `node tizen-test/core.test.js` و `node tizen-test/sync.test.js` و `QUICK=1 node tizen-test/e2e.js` و `node tizen-test/sync-e2e.js` و `node tizen-test/mosque-e2e.js` و `node tizen-test/khatma.test.js` و `node tizen-test/khatma-e2e.js` و `node tizen-test/i18n.test.js` و `node tizen-test/translation.test.js` و `node tizen-test/translation-e2e.js` و `node tizen-test/lang-e2e.js` (Playwright/Chromium).
 - **صفحات GitHub Pages:** `docs/remote/` (لوحة تحكم عن بُعد للإعدادات)، `docs/logs/` (عارض السجلات).
 - `audio/` مكتبة أذان/دعاء/أذكار مدمجة. `tools/stamp_icon.py` يطبع رقم الإصدار على الأيقونة، `tools/moon_texture.py`.
 
@@ -97,6 +97,7 @@
 - **12-04:** اسم الجهاز الحالي أعلى الشاشة (Android + Tizen 1.2.0, #6)؛ Tizen 1.3.0: إعادة تصميم الإعدادات، وقت القرآن الثابت، إصلاح العجمي، قسم «التلفاز والريموت» (#7).
 - **12-24:** Tizen 1.13.1: ربط نسخة Samsung باللوحة المشتركة (طلب Moh) مثل `Stats.java`: `tizen/js/stats.js` باسم `mawaqit-home-tizen` (`/v1/ping` بعد 25 ث وكل 12 س، و`/v1/report` بعد دقيقة من الخطأ أو عند التشغيل التالي). لا يُرسل المسجد ولا المكان ولا الروابط ولا مستودع المزامنة، وأخطاء الشبكة تبقى على التلفاز. رسالة المطوّر لا تظهر أثناء الأذان أو القراءة أو قرب الصلاة، وتُغلق وحدها بعد دقيقتين. الإعداد `stats` (محلي) في «التلفاز والريموت». `tizen-test/stats.test.js`.
 - **12-25:** Tizen 1.20.0 + Android — ماذا يحدث بعد كل حدث، لكل حدث لحاله (طلب Moh): `after_adhan`، `after_iqama` (الإقامة والصلاة وأذكارها)، `after_quran`، `after_azkar` (الصباح والمساء)، `after_sleep`، مع `after_<حدث>_app`. القيم: 0 الصفحة الرئيسية، 1 آخر تطبيق إذا كان يشغّل شيئاً (Android فقط)، 2 آخر تطبيق مفتوح، 3 تطبيق معيّن. Android `AfterEvent.java` + `leaveAfter`/`afterRow`؛ Tizen `C.afterMode`/`C.afterTarget` + `App.afterEvent`/`afterRow`. دُمج فيها `adhan_return` و`ret_any_app` و`quran_after`: بقيت مخزّنة، وتقرّر فقط لحدث لم يُختر له شيء بعد (لا يتغير السلوك بعد التحديث). الاستماع اليدوي والتجربة لا يفتحان التطبيق المختار. إصلاح Tizen: أذكار ما بعد الإقامة الصوتية كانت تفقد حالة الرجوع لأن نصوصها تُحمَّل لاحقاً.
+- **12-31:** Tizen 1.23.0 — ترجمة المعاني تحت الآية (اقتراح 3، وافق عليه Moh)، مطفأة افتراضياً. جزء Android جاهز في #83 وينتظر إصداراً خاصاً به. المصدر QuranEnc.com بلا مفتاح: `tizen/js/translation.js`. القائمة تُسأل مرة باليوم وفيها رقم الإصدار، والسورة المحفوظة بإصدار أقدم تُحمَّل من جديد. لا تُعرض سورة ناقصة الآيات. `P.fitText` يقيس الآية والترجمة معاً. المفاتيح `q_tr`, `q_tr_lang`, `q_tr_name`, `q_tr_size` محلية لا تُزامن (انتبه: `q_track` شيء آخر ويُزامن). `translation.test.js`, `translation-e2e.js`.
 - **12-25:** Tizen 1.21.1 — «تطبيق معيّن» بلا قائمة التلفاز (بلاغ Moh: UE50MU6170 لا يعطي قائمة تطبيقاته). `MHData.TV_APPS`: 30 تطبيقاً معروفاً بكل أرقامها، تظهر بدل القائمة في «بعد…» وفي تطبيقات الشريط، مع «جرّب فتحه الآن». `TV.launch(app)` يجرّب كل رقم بالترتيب عبر `tizen.application.launch`، ثم خادم التلفاز نفسه على `127.0.0.1:8001` (REST ثم DIAL ليوتيوب ونتفلكس وPrime)، ويسجّل ما نجح (`APPS: opened with …`).
 - **12-24:** توثيق فقط: التعريف الرسمي للتطبيق (`docs/ABOUT.md`) وخطة اللغات (`docs/LANGUAGES.md`: فحص النصوص والاتجاه والخطوط في النسختين، والطريقة والمراحل المقترحة). لا تغيير على التطبيق.
 - **12-24:** Tizen 1.18.0 — ثلاث لغات: العربية والألمانية والإنجليزية (موافقة Moh: نبدأ بنسخة Samsung). `js/i18n.js`: `T('نص عربي {0}', قيمة)`، والنص العربي نفسه هو المفتاح، والترجمة في `js/lang-de.js` و`js/lang-en.js` (~890 نصاً؛ الناقص: الإنجليزية ثم العربية). القوائم الثابتة بـ `I18N.table` (تتبدّل مكانها)، والكلمة ذات المعنيين بسياق (`surah|الفجر`). إعداد «اللغة / Language» أول صف في «المظهر والخطوط» (`lang`، محلي لا يُزامن، يتبدّل فوراً). تلفاز مستخدم من قبل يبقى عربياً (`mig_lang`)، والتثبيت الجديد يتبع لغة التلفاز، وإلا الإنجليزية. الاتجاه بصنف `body.ltr` في آخر `app.css`. القرآن والأذكار والدعاء والجملة المنطوقة قبل الأذان تبقى عربية.
@@ -152,9 +153,11 @@
 - الإشعارات (12-24): حدث واحد = تنبيه واحد. التطبيق ظاهر ← لا إشعار؛ الدائرة ظاهرة فوق تطبيق آخر ← لا شيء على التلفاز وإشعار صامت على الجوال؛ التلفاز النائم لا يوقَظ لإشعار. لا مهلة جديدة: إشعار الصلاة يتبع `pre_min`. Google TV يُسقط إشعارات التطبيقات العادية، فالشريط الخاص هو البديل.
 - Android: الشكل يُختار من الشاشة نفسها؛ التلفاز لا يتغير أبداً، وكل خيارات الشكل الطولي بمفاتيح `po_*` منفصلة عن العرضي (طلب Moh 12-22). عناصر الصفحة تُوضع بـ CSS من `PortraitLayout`، والبطاقات الأصلية بنفس الأرقام فلا تتداخل.
 - Android: `AdbShell.blocked` = لا طريق لأوامر ADB الآن (لا ذاتي ولا جسر)، و`selfBlocked` = الذاتي محجوب. كل ما يسحب منفذ التلفاز (HDMI-CEC) يسأل `selfBlocked`، فلا يبدأ الفاير ستيك بسحب المنفذ عبر الجسر.
+- ترجمة المعاني: شروط QuranEnc.com ملزمة: النص كما هو بلا تعديل، واسم الترجمة ورقم إصدارها والمصدر على الشاشة، وآخر إصدار دائماً. لا تُضمَّن الترجمات في التطبيق، والتلاوة لا تنتظرها. لا ترجمة للبسملة المنفصلة ولا للأذكار.
 
 ## مفتوح / معروف
 - تخفيف الذاكرة (12-29): اختبار وحدة وبناء فقط؛ لم يُجرَّب على جهاز ولم يُقس كم يعود من الذاكرة. الجملة المنطوقة قبل الأذان والإقامة تعتمد الآن على تحميل محرك النطق قبلها.
+- ترجمة المعاني (12-25): Tizen جُرِّب في Chromium بخدمة وهمية (quranenc.com محجوب في بيئة Claude). لم تُجرَّب على التلفاز. إذا غيّرت الخدمة صيغتها تُقرأ السورة بلا ترجمة ويظهر خطأ `QURAN` في اللوحة.
 - الختمة (Tizen 1.22.0): جُرِّبت في Chromium فقط، لا على التلفاز. أول رمضان حسب التقويم الحسابي مع التصحيح `hijri_adj`، لا حسب الرؤية.
 - كود الجهاز (12-25): Tizen باختبارات وحدة، Android على CI فقط؛ لم يُجرَّب على جهاز. على Tizen البصمة من `tizenid` (لم يُؤكَّد أن UE50MU6170 يعطيه)؛ DUID يحتاج صلاحية `productinfo` في `config.xml`، تُضاف مع أول تثبيت لازم من الكومبيوتر.
 - الإشعارات (12-24): Android اختبار وحدة + CI، Tizen في Chromium بدالة وهمية؛ لم تُجرَّب على الأجهزة. `webapis.postPlainNotification` غير موثّقة من Samsung، ومشاريع أخرى تستخدمها على Tizen 9 (2023)؛ على UE50MU6170 غير معروفة. قد تحتاج صلاحية `notification` في `config.xml` (= رفع رقم الـ shell وتثبيت من الكومبيوتر): لا تُضف قبل أن تُظهر «تجربة إشعار التلفاز» أن الدالة موجودة ومرفوضة.
