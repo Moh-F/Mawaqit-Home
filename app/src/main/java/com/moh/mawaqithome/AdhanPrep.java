@@ -242,7 +242,7 @@ final class AdhanPrep {
 
     private void status(String s) {
         if (test) s = "(تجربة) " + s;
-        WakeScheduler.prefs(app).edit().putString(STATUS_KEY, (idx >= 0 && idx < 5 ? HaHook.NAMES[idx] : "") + " "
+        WakeScheduler.prefs(app).edit().putString(STATUS_KEY, (idx >= 0 && idx < 5 ? MainActivity.PRAYER_NAMES[idx] : "") + " "
                 + new SimpleDateFormat("dd.MM HH:mm", Locale.US).format(new Date(target)) + "  " + s).apply();
     }
 
@@ -382,7 +382,7 @@ final class AdhanPrep {
         String at = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date(soundAt));
         String hm = String.format(Locale.US, "%02d:%02d", t[idx] / 60, t[idx] % 60);
         String off = " (" + (d >= 0 ? "+" : "") + d + " ms)";
-        p.edit().putString("mq_last_adhan", at + "  " + HaHook.NAMES[idx] + " " + hm + " " + off).apply();
+        p.edit().putString("mq_last_adhan", at + "  " + MainActivity.PRAYER_NAMES[idx] + " " + hm + " " + off).apply();
         String msg = HaHook.NAMES[idx] + " sound at " + at + ", mosque time " + hm + off;
         if (Math.abs(d) <= 3000) AppLog.info("MATCH", "adhan " + msg);
         else AppLog.error("MATCH", "adhan off by more than 3 s: " + msg, null);

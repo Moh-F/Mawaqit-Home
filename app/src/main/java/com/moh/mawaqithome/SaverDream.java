@@ -145,7 +145,7 @@ public class SaverDream extends DreamService {
         int[] t = WakeScheduler.load(p());
         if (t != null && t.length >= 5) {
             LinearLayout row = new LinearLayout(this);
-            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setLayoutDirection(I18n.layoutDir());
             row.setPadding(0, Math.round(24 * getResources().getDisplayMetrics().density), 0, 0);
             for (int i = 0; i < 5; i++) {
                 LinearLayout col = new LinearLayout(this);
@@ -201,7 +201,7 @@ public class SaverDream extends DreamService {
         failed = false;
         hbLast = "";
         hbSame = 0;
-        if (WakeScheduler.mosqueChosen(p())) web.loadUrl(p().getString("url_v2", ""));      // else only the clock
+        if (WakeScheduler.mosqueChosen(p())) web.loadUrl(I18n.page(p().getString("url_v2", "")));      // else only the clock
     }
 
     private final Runnable reload = this::load;

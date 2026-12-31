@@ -21,7 +21,7 @@ final class PhoneServer {
 
         static Resp html(String body) {
             try {
-                return new Resp(200, "text/html; charset=utf-8", ("<!doctype html><html dir=rtl><meta charset=utf-8>"
+                return new Resp(200, "text/html; charset=utf-8", ("<!doctype html><html " + I18n.html() + "><meta charset=utf-8>"
                         + "<meta name=viewport content='width=device-width,initial-scale=1'>"
                         + "<body style='font-family:sans-serif;margin:14px'>" + body).getBytes("UTF-8"));
             } catch (Exception e) {

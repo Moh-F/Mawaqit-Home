@@ -147,7 +147,8 @@ final class Stats {
                     if (m != null) {
                         String mid = m.optString("id");
                         if (!mid.isEmpty() && !mid.equals(p.getString("stats_seen", ""))) {
-                            msg = m.optString("ar");
+                            msg = m.optString(I18n.lang());
+                            if (msg.isEmpty() || "null".equals(msg)) msg = m.optString("ar");
                             if (msg.isEmpty() || "null".equals(msg)) msg = m.optString("en");
                             if (msg.isEmpty() || "null".equals(msg)) msg = m.optString("de");
                             if ("null".equals(msg) || msg.trim().isEmpty()) msg = null;

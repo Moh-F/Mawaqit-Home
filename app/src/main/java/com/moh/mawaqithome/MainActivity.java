@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
             {0, 0}, {3, 0}, {3, 3}, {0, 3}, {-3, 3}, {-3, 0}, {-3, -3}, {0, -3}, {3, -3}
     };
 
-    private static final String MOVE_HINT = "↔ وضع التحريك: يمين/يسار للتحريك • OK للتثبيت";
+    private final String MOVE_HINT = "↔ وضع التحريك: يمين/يسار للتحريك • OK للتثبيت";
     private static final String APP_DETAILS_ACTION = "android.settings.APPLICATION_DETAILS_SETTINGS";
     static final String[] PRAYER_NAMES = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
     private static final String[] MONTHS = {"كانون الثاني", "شباط", "آذار", "نيسان", "أيار",
@@ -375,7 +375,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- Tasks
 
     private final Runnable retryTask = new Runnable() {
-        @Override public void run() { webView.loadUrl(url); }
+        @Override public void run() { webView.loadUrl(I18n.page(url)); }
     };
 
     private final Runnable reloadTask = new Runnable() {
@@ -461,7 +461,7 @@ public class MainActivity extends Activity {
             prefetchSounds();
             if (!pageOk || weatherFailed) {
                 AppLog.info("NET", "back online -> refreshing");
-                if (!pageOk) webView.loadUrl(url);
+                if (!pageOk) webView.loadUrl(I18n.page(url));
                 if (weatherFailed) fetchWeather();
             }
         }
@@ -658,7 +658,7 @@ public class MainActivity extends Activity {
         shiftLayer.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        webView.loadUrl(url);                      // start the network as early as possible
+        webView.loadUrl(I18n.page(url));                      // start the network as early as possible
         buildWeatherCard();
         buildCdCard();
         buildMoonCard();
@@ -779,7 +779,7 @@ public class MainActivity extends Activity {
         setIntent(intent);
         String old = url;
         resolveUrl(intent);
-        if (!url.equals(old)) webView.loadUrl(url);
+        if (!url.equals(old)) webView.loadUrl(I18n.page(url));
         if (intent.getBooleanExtra("wake", false)) doWake();
         boolean homeKey = intent.getBooleanExtra("from_home", false)
                 || (intent.getCategories() != null && intent.getCategories().contains(Intent.CATEGORY_HOME));
@@ -1563,11 +1563,11 @@ public class MainActivity extends Activity {
     private void buildWeatherCard() {
         weatherCard = new LinearLayout(this);
         weatherCard.setOrientation(LinearLayout.VERTICAL);
-        weatherCard.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        weatherCard.setLayoutDirection(I18n.layoutDir());
 
         weatherCity = text(12, true);
         weatherCity.setTextColor(0xFFF4C95D);
-        weatherCity.setTextDirection(View.TEXT_DIRECTION_RTL);
+        weatherCity.setTextDirection(I18n.textDir());
         weatherCity.setGravity(Gravity.CENTER);
         weatherCity.setSingleLine(true);
         weatherCity.setEllipsize(null);
@@ -1590,7 +1590,7 @@ public class MainActivity extends Activity {
             main.setOrientation(LinearLayout.HORIZONTAL);
 
             wDay[i] = text(12, true);
-            wDay[i].setTextDirection(View.TEXT_DIRECTION_RTL);
+            wDay[i].setTextDirection(I18n.textDir());
             wIcon[i] = text(26, false);
             wIcon[i].setGravity(Gravity.CENTER);
             wIcon[i].setText("—");
@@ -1599,7 +1599,7 @@ public class MainActivity extends Activity {
             wTemp[i].setText("--°");
             wSub[i] = text(10, false);
             wSub[i].setTextColor(0xE6FFFFFF);
-            wSub[i].setTextDirection(View.TEXT_DIRECTION_RTL);
+            wSub[i].setTextDirection(I18n.textDir());
             wSub[i].setText("💧 —");
 
             main.addView(wDay[i]);
@@ -1628,7 +1628,7 @@ public class MainActivity extends Activity {
 
         weatherAge = text(10, false);
         weatherAge.setTextColor(0x99FFFFFF);
-        weatherAge.setTextDirection(View.TEXT_DIRECTION_RTL);
+        weatherAge.setTextDirection(I18n.textDir());
         weatherAge.setGravity(Gravity.CENTER);
         weatherAge.setText("جارٍ التحميل…");
         weatherCard.addView(weatherAge, new LinearLayout.LayoutParams(
@@ -1717,7 +1717,7 @@ public class MainActivity extends Activity {
         wSep.setVisibility(prefs.getBoolean("w_city", true) && prefs.getBoolean("w_line", true)
                 ? View.VISIBLE : View.GONE);
         weatherCard.setLayoutDirection(prefs.getInt("w_flip", 0) == 1
-                ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
+                ? View.LAYOUT_DIRECTION_LTR : I18n.layoutDir());
         daysBox.setOrientation(cols ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         for (int i = 0; i < 3; i++) {
             LinearLayout row = dayView[i];
@@ -1750,7 +1750,7 @@ public class MainActivity extends Activity {
             wSub[i].setTextColor(wcol("w_det_col", 0xE6FFFFFF));
             for (int k = 0; k < 5; k++) wFld[i][k].setTextColor(wcol("w_det_col", 0xE6FFFFFF));
             setPx(wSub[i], dsz());
-            int al = prefs.getInt("w_align", 0);            // 0 right, 1 centre, 2 left (day text)
+            int al = prefs.getInt("w_align", I18n.rtl() ? 0 : 2);            // 0 right, 1 centre, 2 left (day text)
             wDay[i].setGravity(cols ? Gravity.CENTER : (al == 1 ? Gravity.CENTER
                     : al == 2 ? Gravity.LEFT : Gravity.RIGHT));
             wTemp[i].setGravity(Gravity.CENTER);
@@ -2141,8 +2141,8 @@ public class MainActivity extends Activity {
         int m = MosqueTimes.parseHm(s);
         if (m < 0) return -1;
         String l = s.toLowerCase(Locale.US);
-        boolean pm = l.contains("pm") || s.contains("م");
-        boolean am = l.contains("am") || s.contains("ص");
+        boolean pm = l.contains("pm") || s.contains(I18n.ar("م"));
+        boolean am = l.contains("am") || s.contains(I18n.ar("ص"));
         if (pm && m < 12 * 60) m += 12 * 60;
         if (am && m >= 12 * 60) m -= 12 * 60;
         return m;
@@ -2952,7 +2952,7 @@ public class MainActivity extends Activity {
 
         nameLabel = text(13, false);
         nameLabel.setGravity(Gravity.CENTER);
-        nameLabel.setTextDirection(View.TEXT_DIRECTION_RTL);
+        nameLabel.setTextDirection(I18n.textDir());
         nameLabel.setEllipsize(TextUtils.TruncateAt.END);
         strip.addView(nameLabel);
 
@@ -3093,7 +3093,7 @@ public class MainActivity extends Activity {
     private void buildBubble() {
         bubble = text(18, true);
         bubble.setTextColor(0xFFF4C95D);
-        bubble.setTextDirection(View.TEXT_DIRECTION_RTL);
+        bubble.setTextDirection(I18n.textDir());
         bubble.setGravity(Gravity.CENTER);
         bubble.setPadding(dp(22), dp(10), dp(22), dp(10));
         GradientDrawable bg = new GradientDrawable();
@@ -3168,8 +3168,8 @@ public class MainActivity extends Activity {
             Tab tb = tabs.get(i);
             TextView t = text(19, false);
             t.setText(tb.icon + "   " + tb.name);
-            t.setTextDirection(View.TEXT_DIRECTION_RTL);
-            t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            t.setTextDirection(I18n.textDir());
+            t.setGravity(I18n.start() | Gravity.CENTER_VERTICAL);
             t.setPadding(dp(14), 0, dp(14), 0);
             t.setFocusable(true);
             t.setClickable(true);
@@ -3903,7 +3903,7 @@ public class MainActivity extends Activity {
             }
             if (list.isEmpty()) {
                 TextView hint = text(15, false);
-                hint.setTextDirection(View.TEXT_DIRECTION_RTL);
+                hint.setTextDirection(I18n.textDir());
                 hint.setPadding(dp(14), 0, dp(14), 0);
                 hint.setGravity(Gravity.CENTER_VERTICAL);
                 hint.setText(tab.kind == K_FAV
@@ -4444,8 +4444,8 @@ public class MainActivity extends Activity {
             tt.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(21));
             tt.setTypeface(tf(true));
             tt.setTextColor(acc());
-            tt.setTextDirection(View.TEXT_DIRECTION_RTL);
-            tt.setGravity((centerTitle ? Gravity.CENTER_HORIZONTAL : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
+            tt.setTextDirection(I18n.textDir());
+            tt.setGravity((centerTitle ? Gravity.CENTER_HORIZONTAL : I18n.start()) | Gravity.CENTER_VERTICAL);
             tt.setPadding(dp(16), dp(14), dp(16), dp(10));
             root.addView(tt, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -4509,8 +4509,8 @@ public class MainActivity extends Activity {
                 mt.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(16));
                 mt.setTextColor(Color.WHITE);
                 mt.setLineSpacing(0f, 1.15f);
-                mt.setTextDirection(View.TEXT_DIRECTION_RTL);
-                mt.setGravity(Gravity.RIGHT);
+                mt.setTextDirection(I18n.textDir());
+                mt.setGravity(I18n.start());
                 mt.setPadding(dp(16), dp(4), dp(16), dp(8));
                 sv.addView(mt, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -4705,8 +4705,8 @@ public class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(17));
         t.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_selected}, {}},
                 new int[]{acc(), 0xFFFFFFFF}));
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
-        t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        t.setTextDirection(I18n.textDir());
+        t.setGravity(I18n.start() | Gravity.CENTER_VERTICAL);
         t.setPadding(dp(18), dp(11), dp(18), dp(11));
         t.setMinHeight(dp(50));
         GradientDrawable on = new GradientDrawable();
@@ -4833,7 +4833,7 @@ public class MainActivity extends Activity {
         tv.setTextColor(acc());
         tv.setGravity(Gravity.CENTER);
         TextView hint = text(13, false);
-        hint.setTextDirection(View.TEXT_DIRECTION_RTL);
+        hint.setTextDirection(I18n.textDir());
         hint.setSingleLine(false);
         hint.setGravity(Gravity.CENTER);
         hint.setText("▲ ▶ زيادة  •  ▼ ◀ نقصان  •  الضغط المطوّل يسرّع  •  OK حفظ");
@@ -4924,8 +4924,8 @@ public class MainActivity extends Activity {
             TextView a = new TextView(this);
             a.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(16));
             a.setTextColor(Color.WHITE);
-            a.setTextDirection(View.TEXT_DIRECTION_RTL);
-            a.setGravity(Gravity.RIGHT);
+            a.setTextDirection(I18n.textDir());
+            a.setGravity(I18n.start());
             a.setLineSpacing(0f, 1.15f);
             a.setText(rtl);
             box.addView(a, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -5384,6 +5384,15 @@ public class MainActivity extends Activity {
             l.add("📱  الشكل الطولي / العرضي:  " + ORIENT_NAMES[Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)))]);
             a.add(this::showPortraitSettings);
         }
+        int li = Math.max(0, Arrays.asList(I18n.CODES).indexOf(I18n.lang()));
+        l.add("🌐  اللغة / Language:  " + I18n.NAMES[li]);
+        a.add(() -> choice("اللغة / Language", I18n.NAMES, li, i -> {
+            prefs.edit().putString(I18n.KEY, I18n.CODES[i]).apply();
+            I18n.use(I18n.CODES[i]);
+            AppLog.info("SETTINGS", "language " + I18n.lang());
+            KeepAlive.sync(this);
+            recreate();
+        }, this::showGroupScreen));
         l.add("🎨  الخط والألوان والأصوات وقائمة الإعدادات");
         a.add(this::showMotionSettings);
         menu("🖥 الشاشة والمظهر", l, a, this::showLauncherSettings);
@@ -5582,7 +5591,7 @@ public class MainActivity extends Activity {
         java.util.Set<String> soft = new java.util.HashSet<>(Arrays.asList(
                 "favs", "order", "hidden", "cats", "url_v2"));
         java.util.Set<String> always = new java.util.HashSet<>(Arrays.asList(
-                "last_code", "adb_state", "adb_ts"));
+                "last_code", "adb_state", "adb_ts", I18n.KEY));
         Map<String, Object> keep = new HashMap<>();
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
             if (always.contains(e.getKey()) || e.getKey().startsWith("br_") || (!full && soft.contains(e.getKey()))) {
@@ -5678,7 +5687,7 @@ public class MainActivity extends Activity {
         v.setText(value);
         v.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(ltr ? 13 : 16));
         v.setTextColor(Color.WHITE);
-        v.setTextDirection(ltr ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL);
+        v.setTextDirection(ltr ? View.TEXT_DIRECTION_LTR : I18n.textDir());
         v.setGravity(Gravity.CENTER);
         v.setLineSpacing(0f, 1.1f);
         box.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -5755,7 +5764,7 @@ public class MainActivity extends Activity {
         t.setSingleLine(false);
         t.setText(msg);
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         box.addView(t);
         sv.addView(box);
         DlgBuilder b = dialog(title).setView(sv);
@@ -6165,7 +6174,7 @@ public class MainActivity extends Activity {
     private void buildCdCard() {
         cdCard = new LinearLayout(this);
         cdCard.setOrientation(LinearLayout.VERTICAL);
-        cdCard.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        cdCard.setLayoutDirection(I18n.layoutDir());
         cdCard.setVisibility(View.GONE);
         shiftLayer.addView(cdCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
@@ -6246,7 +6255,7 @@ public class MainActivity extends Activity {
                 lab.setTextColor(cdCol("cd_lab_col", 0));
                 lab.setSingleLine(true);
                 lab.setIncludeFontPadding(false);
-                lab.setTextDirection(View.TEXT_DIRECTION_RTL);
+                lab.setTextDirection(I18n.textDir());
                 lab.setGravity(cdAlignGravity());
                 lab.setTypeface(prefs.getBoolean("cd_lab_bold", true) ? tf(true) : tf(false));
                 TextView val = text(15, true);
@@ -6254,7 +6263,7 @@ public class MainActivity extends Activity {
                 val.setSingleLine(false);
                 val.setIncludeFontPadding(false);
                 val.setMaxLines("1".equals(r[3]) ? 2 : 1);
-                val.setTextDirection(View.TEXT_DIRECTION_RTL);
+                val.setTextDirection(I18n.textDir());
                 val.setGravity(cdAlignGravity());
                 val.setTypeface(prefs.getBoolean("cd_val_bold", true) ? tf(true) : tf(false));
                 val.setLineSpacing(fine("cd_f_vls", 0), 1f);
@@ -6667,7 +6676,7 @@ public class MainActivity extends Activity {
         moonCard.addView(moonView);
         moonLabel = new TextView(this);
         moonLabel.setGravity(Gravity.CENTER);
-        moonLabel.setTextDirection(View.TEXT_DIRECTION_RTL);
+        moonLabel.setTextDirection(I18n.textDir());
         moonLabel.setIncludeFontPadding(false);
         moonCard.addView(moonLabel);
         shiftLayer.addView(moonCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -6966,7 +6975,7 @@ public class MainActivity extends Activity {
         preBadge = new TextView(this);
         preBadge.setVisibility(View.GONE);
         preBadge.setGravity(Gravity.CENTER);
-        preBadge.setTextDirection(View.TEXT_DIRECTION_RTL);
+        preBadge.setTextDirection(I18n.textDir());
         preBadge.setTypeface(tf(true));
         preBadge.setTextColor(Color.WHITE);
         preBadge.setIncludeFontPadding(false);
@@ -7377,7 +7386,7 @@ public class MainActivity extends Activity {
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("ntf_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.startsWith("after_") || k.equals("strip_lift") || k.equals("ui_panel")
-                || k.equals(Look.KEY)) return true;
+                || k.equals(Look.KEY) || k.equals(I18n.KEY)) return true;
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
             case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "prayers_day": case "profiles":
@@ -8155,12 +8164,17 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ Hijri occasions
 
     private static final Object[][] OCC = {
-            // key, label, month, day, reminder for the evening before
-            {"dhul10", "✨ باقي على العشر من ذي الحجة", 12, 1, "غداً أول أيام العشر من ذي الحجة — أفضل أيام الدنيا"},
-            {"arafah", "🕋 باقي على يوم عرفة", 12, 9, "غداً يوم عرفة — صيامه يُكفّر السنة الماضية والباقية"},
-            {"hijri_ny", "🗓 باقي على رأس السنة الهجرية", 1, 1, "غداً أول محرّم — بداية العام الهجري الجديد"},
-            {"ashura", "📿 باقي على يوم عاشوراء", 1, 10, "غداً يوم عاشوراء — صيامه يُكفّر السنة الماضية"},
-            {"last10", "✨ باقي على العشر الأواخر", 9, 21, "الليلة أولى ليالي العشر الأواخر — تحرَّوا ليلة القدر"},
+            // key, label, month, day, reminder for the evening before, name
+            {"dhul10", "✨ باقي على العشر من ذي الحجة", 12, 1, "غداً أول أيام العشر من ذي الحجة — أفضل أيام الدنيا",
+                    "✨ العشر من ذي الحجة"},
+            {"arafah", "🕋 باقي على يوم عرفة", 12, 9, "غداً يوم عرفة — صيامه يُكفّر السنة الماضية والباقية",
+                    "🕋 يوم عرفة"},
+            {"hijri_ny", "🗓 باقي على رأس السنة الهجرية", 1, 1, "غداً أول محرّم — بداية العام الهجري الجديد",
+                    "🗓 رأس السنة الهجرية"},
+            {"ashura", "📿 باقي على يوم عاشوراء", 1, 10, "غداً يوم عاشوراء — صيامه يُكفّر السنة الماضية",
+                    "📿 يوم عاشوراء"},
+            {"last10", "✨ باقي على العشر الأواخر", 9, 21, "الليلة أولى ليالي العشر الأواخر — تحرَّوا ليلة القدر",
+                    "✨ العشر الأواخر"},
     };
 
     private boolean occOn(String k) {
@@ -8259,7 +8273,7 @@ public class MainActivity extends Activity {
         a.add(() -> numberDialog("يظهر عدّاد المناسبة قبلها بكم يوماً", "occ_win", 10, 1, 60, " يوم", null, this::cdRefreshNow, back, back));
         for (final Object[] o : OCC) {
             final String k = (String) o[0];
-            l.add("    " + (occOn(k) ? "☑" : "☐") + "  " + ((String) o[1]).replace("باقي على ", ""));
+            l.add("    " + (occOn(k) ? "☑" : "☐") + "  " + o[5]);
             a.add(() -> {
                 prefs.edit().putBoolean("occ_" + k, !occOn(k)).apply();
                 cdRefreshNow();
@@ -8284,7 +8298,7 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Quran
 
-    static final String[] SURAHS = {"الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف",
+    private static final String[] SURAHS_AR = {"الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف",
             "الأنفال", "التوبة", "يونس", "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم",
             "طه", "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
             "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر", "فصلت", "الشورى",
@@ -8295,6 +8309,7 @@ public class MainActivity extends Activity {
             "البروج", "الطارق", "الأعلى", "الغاشية", "الفجر", "البلد", "الشمس", "الليل", "الضحى", "الشرح", "التين",
             "العلق", "القدر", "البينة", "الزلزلة", "العاديات", "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش",
             "الماعون", "الكوثر", "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"};
+    static final String[] SURAHS = I18n.table("surah", SURAHS_AR.clone());
     private static final String[] DAY_NAMES = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
 
     private QuranPlayer quranPlayer;
@@ -8689,7 +8704,7 @@ public class MainActivity extends Activity {
         qFrom = o.optInt("a", 0);
         qTo = o.optInt("b", 0);
         try {
-            HaHook.send(this, "quran_start", -1, new JSONObject().put("surah", surah).put("surah_ar", SURAHS[surah - 1]));
+            HaHook.send(this, "quran_start", -1, new JSONObject().put("surah", surah).put("surah_ar", SURAHS_AR[surah - 1]));
         } catch (Exception ignored) {
         }
         buildQuranView("سورة " + SURAHS[surah - 1]);
@@ -8793,7 +8808,7 @@ public class MainActivity extends Activity {
         qTitle.setTextColor(wcol("q_title_col", 0xFFF4C95D));
         qTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(30) * prefs.getInt("q_title_pct", 100) / 100f);
         qTitle.setGravity(Gravity.CENTER);
-        qTitle.setTextDirection(View.TEXT_DIRECTION_RTL);
+        qTitle.setTextDirection(I18n.textDir());
         qTitle.setIncludeFontPadding(false);
         qTitle.setText("۞  " + title + "  ۞");
         col.addView(qTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -8804,7 +8819,7 @@ public class MainActivity extends Activity {
         qMeta.setTextColor(0xCCFFFFFF);
         qMeta.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(15) * prefs.getInt("q_title_pct", 100) / 100f);
         qMeta.setGravity(Gravity.CENTER);
-        qMeta.setTextDirection(View.TEXT_DIRECTION_RTL);
+        qMeta.setTextDirection(I18n.textDir());
         qMeta.setSingleLine(!portrait());
         if (portrait()) qMeta.setMaxLines(2);
         qMeta.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -8841,7 +8856,7 @@ public class MainActivity extends Activity {
         qInfo.setTextColor(0xCCFFFFFF);
         qInfo.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(15));
         qInfo.setGravity(Gravity.CENTER);
-        qInfo.setTextDirection(View.TEXT_DIRECTION_RTL);
+        qInfo.setTextDirection(I18n.textDir());
         qInfo.setSingleLine(!portrait());
         qInfo.setVisibility(prefs.getBoolean("q_times", true) ? View.VISIBLE : View.GONE);
         col.addView(qInfo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -9345,8 +9360,8 @@ public class MainActivity extends Activity {
     private QBar adhanBar, duaBar;                   // how far the adhan / du'a is, and the time left
     private long duaT0, duaMs;                       // du'a shown as text only: start and length
     private boolean adhanRunning, adhanReturn, duaTimeUp, duaAudioDone, adhanEndScheduled;
-    private static final String DUA_TEXT = "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ،\n"
-            + "آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ،\nوَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ";
+    private static final String DUA_TEXT = I18n.ar("اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ،\n"
+            + "آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ،\nوَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ");
 
     private long guardUntil;
     private int guardTries;
@@ -9488,14 +9503,15 @@ public class MainActivity extends Activity {
         hideStripNow();
         pauseNativeVideo();
         String nm = idx >= 0 && idx < 5 ? PRAYER_NAMES[idx] : "";
-        if (idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) nm = "الجمعة";
+        final boolean friday = idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
+        if (friday) nm = "الجمعة";
         TextView t = new TextView(this);
         t.setText("🕌  سيُرفع الآن أذان " + nm);
         t.setTextColor(Color.WHITE);
         t.setTypeface(tf(true));
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(30));
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         t.setPadding(dp(32), dp(20), dp(32), dp(20));
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xE6081510);
@@ -9510,7 +9526,7 @@ public class MainActivity extends Activity {
         annView = t;
         applyWeatherVis(true);
         if (HaHook.cecOn(this, prefs) && !SamsungTv.on(prefs)) WakeUtil.adbOneTouchPlay(this);   // make sure the TV shows this device now
-        speak("سيُرفع الآن أذان " + nm);
+        speak(I18n.ar("سيُرفع الآن أذان ") + (friday ? I18n.ar("الجمعة") : idx >= 0 && idx < 5 ? HaHook.NAMES[idx] : ""));
         AppLog.info("ADHAN", "announcing " + nm + ", adhan in " + wait + " ms");
         annGo = () -> {
             annGo = null;
@@ -9668,7 +9684,7 @@ public class MainActivity extends Activity {
         TextView t = text(30, true);
         t.setText("🕌  أذان" + nm);
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         adhanCard.addView(t);
         adhanBar = addEventBar(adhanCard);
         root.addView(adhanCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -10159,7 +10175,7 @@ public class MainActivity extends Activity {
                 if (!iqStarted) {
                     iqStarted = true;
                     HaHook.send(MainActivity.this, "iqama", iqIdx, null);
-                    if (prefs.getBoolean("iq_speak", true)) speak("أُقيمت الصلاة");
+                    if (prefs.getBoolean("iq_speak", true)) speak(I18n.ar("أُقيمت الصلاة"));
                     AppLog.info("IQAMA", "prayer time");
                 }
                 iqTitle.setText("🕌 أُقيمت الصلاة");
@@ -10795,7 +10811,7 @@ public class MainActivity extends Activity {
     }
 
     private static final String MOSQUE_FIND = "https://www.google.com/search?q=site%3Amawaqit.net+";  // mawaqit.net has no mosque search
-    private static final String MOSQUE_WHY = "أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.";
+    private final String MOSQUE_WHY = "أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.";
 
     private void typeMosque() {
         promptText("رابط صفحة المسجد", "https://mawaqit.net/ar/…", WakeScheduler.mosqueChosen(prefs) ? url : "", v -> {
@@ -10832,9 +10848,10 @@ public class MainActivity extends Activity {
                 }
                 err = "<p style='color:#b3261e'><b>هذا ليس رابط صفحة مسجد. يبدأ الرابط بـ mawaqit.net وفيه اسم المسجد.</b></p>";
             }
+            final String cityHint = "المدينة أو اسم المسجد";
             return PhoneServer.Resp.html("<h2>اختر مسجدك</h2>" + err
                     + "<p>1. ابحث عن مسجدك:</p><form onsubmit=\"window.open('" + MOSQUE_FIND + "'+encodeURIComponent(this.q.value));return false\">"
-                    + "<input name=q placeholder='المدينة أو اسم المسجد' style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'>"
+                    + "<input name=q placeholder='" + cityHint + "' style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'>"
                     + "<p><button style='font-size:20px;padding:12px 28px'>بحث</button></p></form>"
                     + "<p>2. افتح صفحة مسجدك من النتائج وانسخ رابطها.</p><p>3. الصق الرابط هنا:</p><form method=post action='/" + token + "'>"
                     + "<input name=t dir=ltr inputmode=url autocomplete=off placeholder='https://mawaqit.net/…' "
@@ -10858,7 +10875,7 @@ public class MainActivity extends Activity {
         timesMissing = true;                                         // being read: not an error yet
         applyMosqueTimes("—");                                       // the old mosque's alarms go right away
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
-        webView.loadUrl(url);
+        webView.loadUrl(I18n.page(url));
         AppLog.info("SETTINGS", "url changed: " + v);
         toast("تم اختيار المسجد، جارٍ قراءة أوقاته");
     }
@@ -11425,9 +11442,9 @@ public class MainActivity extends Activity {
                     layoutWeather();
                     showWeatherSettings();
                 }, back));
-        l.add("⬌  محاذاة نص اليوم:  " + new String[]{"يمين", "وسط", "يسار"}[prefs.getInt("w_align", 0) % 3]);
+        l.add("⬌  محاذاة نص اليوم:  " + new String[]{"يمين", "وسط", "يسار"}[prefs.getInt("w_align", I18n.rtl() ? 0 : 2) % 3]);
         a.add(() -> choice("محاذاة نص اليوم في الصفوف", new String[]{"يمين", "وسط", "يسار"},
-                prefs.getInt("w_align", 0), i -> {
+                prefs.getInt("w_align", I18n.rtl() ? 0 : 2), i -> {
                     prefs.edit().putInt("w_align", i).apply();
                     layoutWeather();
                     showWeatherSettings();
@@ -11842,7 +11859,7 @@ public class MainActivity extends Activity {
         TextView t = text(13, false);
         t.setText(note);
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         box.addView(t);
         ImageView qr = qrView(url);
         LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(dp(170), dp(170));
@@ -12301,7 +12318,7 @@ public class MainActivity extends Activity {
                             boolean ok = line != null && line.startsWith("GET /" + token);
                             boolean raw = ok && line.startsWith("GET /" + token + "/raw");
                             String rep = ok ? reportText() : "not found";
-                            String page = raw || !ok ? rep : "<!doctype html><html dir=rtl><meta charset=utf-8>"
+                            String page = raw || !ok ? rep : "<!doctype html><html " + I18n.html() + "><meta charset=utf-8>"
                                     + "<meta name=viewport content='width=device-width,initial-scale=1'>"
                                     + "<body style='font-family:sans-serif;margin:8px'>"
                                     + "<button id=b style='font-size:20px;padding:10px 18px' onclick='c()'>📋 نسخ التقرير كاملاً</button> "
@@ -12441,7 +12458,7 @@ public class MainActivity extends Activity {
                             } else {
                                 page = "not found";
                             }
-                            byte[] out = ("<!doctype html><html dir=rtl><meta charset=utf-8>"
+                            byte[] out = ("<!doctype html><html " + I18n.html() + "><meta charset=utf-8>"
                                     + "<meta name=viewport content='width=device-width,initial-scale=1'>"
                                     + "<body style='font-family:sans-serif;margin:14px'>" + page).getBytes("UTF-8");
                             OutputStream o = c.getOutputStream();
@@ -12481,14 +12498,14 @@ public class MainActivity extends Activity {
         TextView t = text(13, false);
         t.setText("على الجوال (نفس الواي فاي) افتح هذا العنوان أو امسح الرمز:");
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         box.addView(t);
         box.addView(addressView(addr));
         box.addView(qr, new LinearLayout.LayoutParams(dp(170), dp(170)));
         TextView t2 = text(13, false);
         t2.setText("ثم الصق الروابط واضغط «حفظ» — تصل هنا فوراً.");
         t2.setGravity(Gravity.CENTER);
-        t2.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t2.setTextDirection(I18n.textDir());
         box.addView(t2);
         ScrollView lsv = new ScrollView(this);
         lsv.addView(box);

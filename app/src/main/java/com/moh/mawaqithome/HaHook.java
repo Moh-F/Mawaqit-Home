@@ -24,7 +24,7 @@ public final class HaHook {
     private HaHook() {}
 
     static final String[] KEYS = {"fajr", "dhuhr", "asr", "maghrib", "isha"};
-    static final String[] NAMES = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
+    static final String[] NAMES = {I18n.ar("الفجر"), I18n.ar("الظهر"), I18n.ar("العصر"), I18n.ar("المغرب"), I18n.ar("العشاء")};
 
     static boolean on(SharedPreferences p) {
         return p.getBoolean("ha_on", false) && p.getString("ha_url", "").startsWith("http");

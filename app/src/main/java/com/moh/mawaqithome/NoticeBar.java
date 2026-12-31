@@ -37,7 +37,7 @@ final class NoticeBar {
         tv = new TextView(act);
         tv.setVisibility(View.GONE);
         tv.setGravity(Gravity.CENTER);
-        tv.setTextDirection(View.TEXT_DIRECTION_RTL);
+        tv.setTextDirection(I18n.textDir());
         tv.setTypeface(tf);
         tv.setTextColor(Color.WHITE);
         tv.setIncludeFontPadding(false);

@@ -57,7 +57,7 @@ final class QuranPlayer {
         return "قارئ مخصص";
     }
 
-    private static final String BISMILLAH = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+    private static final String BISMILLAH = I18n.ar("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ");
 
     private static final class Item {
         int ayah;
@@ -218,7 +218,7 @@ final class QuranPlayer {
             String t = o.getString("text").trim();
             if (i == 1 && surah != 1 && surah != 9) {                 // the API prefixes the bismillah to ayah 1
                 String nt = norm(t);
-                if (nt.startsWith("بسم الله الرحمن الرحيم")) {
+                if (nt.startsWith(I18n.ar("بسم الله الرحمن الرحيم"))) {
                     String[] w = t.split("\\s+");
                     StringBuilder sb = new StringBuilder();
                     for (int k = 4; k < w.length; k++) sb.append(sb.length() > 0 ? " " : "").append(w[k]);
