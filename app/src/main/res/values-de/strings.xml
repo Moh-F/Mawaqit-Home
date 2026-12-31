@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_watch_label">Mawaqit Home — Home-Taste</string>
+    <string name="home_watch_desc">Die Home-Taste der Fernbedienung öffnet Mawaqit Home statt des eigenen Startbildschirms, und nach dem Einschalten wird geprüft, ob Mawaqit Home zu sehen ist. Der Bildschirminhalt wird nicht gelesen und es werden keine Daten gesammelt.</string>
+</resources>

@@ -48,7 +48,7 @@ public class Check {
         @Override public Void visitMethodInvocation(MethodInvocationTree t, String c) {
             String f = t.getMethodSelect().toString();
             List<? extends ExpressionTree> a = t.getArguments();
-            if (f.equals("I18n.ar") || f.startsWith("AppLog.")) return null;
+            if (f.equals("I18n.ar") || f.equals("ar") || f.startsWith("AppLog.")) return null;
             if (f.equals("I18n.t") || f.equals("I18n.ctx")) {
                 int i = f.equals("I18n.t") ? 0 : 1;
                 String k = text(a.get(i));
@@ -137,7 +137,7 @@ public class Check {
                 String k = e.getKey(), v = m.remove(k), where = code + " " + e.getValue() + " ";
                 if (v == null) { errors.add(where + "no translation: " + k); continue; }
                 if (AR.matcher(v).find() && !k.contains("Language")) errors.add(where + "still Arabic: " + v);
-                if (!new HashSet<>(all("\\{\\d+\\}", k)).equals(new HashSet<>(all("\\{\\d+\\}", v))))
+                if (!all("\\{\\d+\\}", k).equals(all("\\{\\d+\\}", v)))
                     errors.add(where + "other placeholders: " + k + " -> " + v);
                 if (!all("%[.\\d]*[a-zA-Z]", k).equals(all("%[.\\d]*[a-zA-Z]", v))) errors.add(where + "other % formats: " + v);
                 if (all(":  ", k).size() != all(":  ", v).size()) errors.add(where + "\":  \" splits a menu row: " + k + " -> " + v);
@@ -145,8 +145,9 @@ public class Check {
             }
             for (String k : m.keySet()) errors.add(code + " unused: " + k);
         }
-        for (String e : errors) System.out.println(e);
-        System.out.println(keys.size() + " texts, " + errors.size() + " problems");
+        java.io.PrintStream out = new java.io.PrintStream(System.out, true, "UTF-8");
+        for (String e : errors) out.println(e.replace("\n", "\\n"));
+        out.println(keys.size() + " texts, " + errors.size() + " problems");
         if (!errors.isEmpty()) System.exit(1);
     }
 }

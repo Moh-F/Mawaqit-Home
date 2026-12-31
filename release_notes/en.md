@@ -1,5 +1,4 @@
-- ADB on the Fire Stick without a second device: "TV and device → ADB bridge". The way through a helper device is gone.
-- Separate settings tabs for adhan, iqama, Quran and adhkar.
-- Choose what happens after each adhan, iqama, reading and adhkar.
-- Prayer and reading notifications while the app is not on screen.
-- Choose the mosque with your phone on the first start.
+- The app now speaks Arabic, German and English.
+- Choose the language: "الشاشة والمظهر ← اللغة / Language". It changes at once, on this device only.
+- A device already in use stays Arabic until you change it.
+- Quran, adhkar and dua stay in Arabic.

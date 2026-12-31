@@ -235,7 +235,7 @@ final class SamsungTv {
         int code = launch(ip);
         String ws = wsLaunch(ip);
         boolean ok = (code >= 200 && code <= 299) || ws.isEmpty();
-        return (ok ? "✓" : "✗") + " (REST " + code + "، " + (ws.isEmpty() ? "WS ✓" : ws) + ")";
+        return (ok ? "✓" : "✗") + " (REST " + code + I18n.comma() + (ws.isEmpty() ? "WS ✓" : ws) + ")";
     }
 
     /** Any answer from the TV's address (a refused connection counts: the TV's network is up). Returns the port, or 0. */
@@ -292,7 +292,7 @@ final class SamsungTv {
         } else {
             int port = reachable(ip);
             s.on = port > 0;
-            s.how = (cec ? "HDMI-CEC: " + CecProbe.label(s.cec) + "، " : "")
+            s.how = (cec ? "HDMI-CEC: " + CecProbe.label(s.cec) + I18n.comma() : "")
                     + (s.on ? I18n.t("يرد على الشبكة (منفذ {0})", port) : I18n.t("لا يرد على الشبكة"));
         }
         return s;

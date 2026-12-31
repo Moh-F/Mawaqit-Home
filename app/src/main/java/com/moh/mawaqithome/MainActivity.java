@@ -776,6 +776,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        String shot = intent.getStringExtra("shot");      // test builds only: tools/screens opens a settings page
+        if (shot != null && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            openScreen(shot);
+            return;
+        }
         setIntent(intent);
         String old = url;
         resolveUrl(intent);
@@ -5909,7 +5914,8 @@ public class MainActivity extends Activity {
                     return PhoneServer.Resp.html("<h2>"
                     + I18n.t("لقطة الشاشة") + "</h2><img src='/" + token
                     + "/screen.jpg' style='width:100%'><p>"
-                    + I18n.t("<a download='mawaqit-screen.jpg' href='/{0}/screen.jpg' style='font-size:22px'>⬇ تنزيل الصورة", token) + "</a></p>");
+                    + "<a download='mawaqit-screen.jpg' href='/" + token + "/screen.jpg' style='font-size:22px'>"
+                    + I18n.t("⬇ تنزيل الصورة") + "</a></p>");
                 });
                 if (!ok) {
                     toast(I18n.t("تعذّر تشغيل الخادم"));
@@ -8321,7 +8327,7 @@ public class MainActivity extends Activity {
             "العلق", "القدر", "البينة", "الزلزلة", "العاديات", "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش",
             "الماعون", "الكوثر", "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"};
     static final String[] SURAHS = I18n.table("surah", SURAHS_AR.clone());
-    private static final String[] DAY_NAMES = I18n.table(new String[] {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"});
+    private static final String[] DAY_NAMES = I18n.table("day", new String[] {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"});
 
     private QuranPlayer quranPlayer;
     private FrameLayout quranView;
@@ -9018,10 +9024,10 @@ public class MainActivity extends Activity {
 
     private String daysLabel(int mask) {
         if (mask == 127 || mask == 0) return I18n.t("كل يوم");
-        if (mask == 32) return I18n.t("الجمعة");
+        if (mask == 32) return I18n.ctx("day", "الجمعة");
         if (mask == 62) return I18n.t("الاثنين–الجمعة");
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 7; i++) if ((mask & (1 << i)) != 0) sb.append(sb.length() > 0 ? "، " : "").append(DAY_NAMES[i]);
+        for (int i = 0; i < 7; i++) if ((mask & (1 << i)) != 0) sb.append(sb.length() > 0 ? I18n.comma() : "").append(DAY_NAMES[i]);
         return sb.toString();
     }
 
@@ -10287,12 +10293,11 @@ public class MainActivity extends Activity {
             return PhoneServer.Resp.html("<h2>"
                     + I18n.t("رفع ملف صوتي إلى الشاشة")
                     + "</h2><input type=file id=f accept='audio/*,.mp3,.ogg,.m4a,.wav' style='font-size:18px'><p>"
-                    + I18n.t("<button style='font-size:22px;padding:12px 28px' onclick=\"var "
-                        + "x=document.getElementById('f').files[0];if(!x){alert('اختر "
-                        + "ملفاً');return;}document.getElementById('s').innerText='جارٍ "
-                        + "الرفع…';fetch('/{0}/up?name='+encodeURIComponent(x.name),{method:'POST',body:x}).then(r=>r"
-                        + ".text()).then(t=>document.body.innerHTML=t).catch(e=>document.getElementById('s').innerTex"
-                        + "t='فشل: '+e)\">⬆ رفع", token) + "</button></p><p id=s></p>");
+                    + "<button style='font-size:22px;padding:12px 28px' onclick=\"var x=document.getElementById('f').files[0];"
+                    + "if(!x){alert('" + I18n.t("اختر ملفاً") + "');return;}document.getElementById('s').innerText='"
+                    + I18n.t("جارٍ الرفع…") + "';fetch('/" + token + "/up?name='+encodeURIComponent(x.name),{method:'POST',body:x})"
+                    + ".then(r=>r.text()).then(t=>document.body.innerHTML=t).catch(e=>document.getElementById('s').innerText='"
+                    + I18n.t("فشل: ") + "'+e)\">" + I18n.t("⬆ رفع") + "</button></p><p id=s></p>");
         });
         if (!ok) {
             toast(I18n.t("تعذّر تشغيل الخادم"));
@@ -10656,7 +10661,7 @@ public class MainActivity extends Activity {
     private String maskNames(int m) {
         if (m == 31) return I18n.t("الخمس");
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 5; i++) if ((m & (1 << i)) != 0) sb.append(sb.length() > 0 ? "، " : "").append(PRAYER_NAMES[i]);
+        for (int i = 0; i < 5; i++) if ((m & (1 << i)) != 0) sb.append(sb.length() > 0 ? I18n.comma() : "").append(PRAYER_NAMES[i]);
         return sb.length() == 0 ? I18n.t("لا شيء") : sb.toString();
     }
 
@@ -12343,12 +12348,12 @@ public class MainActivity extends Activity {
                     + "><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><body style='font-family:sans-serif;margin:8px'><button id=b style='font-size:20px;padding:10px 18px' onclick='c()'>"
                     + I18n.t("📋 نسخ التقرير كاملاً")
                     + "</button>"
-                    + " " + I18n.t("<a href='/{0}/raw'>نص خام", token) + "</a><textarea id=t readonly style='width:100%;height:82vh;direction:ltr;margin-top:8px'>" + rep.replace("&", "&amp;").replace("<", "&lt;")
+                    + " " + "<a href='/" + token + "/raw'>" + I18n.t("نص خام") + "</a><textarea id=t readonly style='width:100%;height:82vh;direction:ltr;margin-top:8px'>" + rep.replace("&", "&amp;").replace("<", "&lt;")
                     + "</textarea><script>"
-                    + I18n.t("function c(){var t=document.getElementById('t');t.focus();t.select();var "
-                        + "ok=false;try{ok=document.execCommand('copy');}catch(e){}if(!ok&&navigator.clipboard){navig"
-                        + "ator.clipboard.writeText(t.value);ok=true;}document.getElementById('b').textContent=ok?'✓ "
-                        + "تم النسخ':'حدّد النص وانسخه يدوياً';}") + "</script>";
+                    + "function c(){var t=document.getElementById('t');t.focus();t.select();var ok=false;"
+                    + "try{ok=document.execCommand('copy');}catch(e){}if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t.value);"
+                    + "ok=true;}document.getElementById('b').textContent=ok?'" + I18n.t("✓ تم النسخ") + "':'"
+                    + I18n.t("حدّد النص وانسخه يدوياً") + "';}" + "</script>";
                             byte[] body = page.getBytes("UTF-8");
                             OutputStream o = c.getOutputStream();
                             o.write(("HTTP/1.1 " + (ok ? "200 OK" : "404 Not Found")

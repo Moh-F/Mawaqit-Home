@@ -194,6 +194,9 @@ final class I18n {
     /** The side where a line begins. */
     static int start() { return rtl() ? Gravity.RIGHT : Gravity.LEFT; }
 
+    /** Between the names of a list. */
+    static String comma() { return rtl() ? "، " : ", "; }
+
     /** Attributes for the html tag of the phone pages. */
     static String html() { return "dir=" + (rtl() ? "rtl" : "ltr") + " lang=" + lang(); }
 

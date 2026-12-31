@@ -56,6 +56,19 @@ states() {
     a exec-out screencap -p > "$OUT/$1-$v.png"
   done
 }
+# the same screen in German and English, with some settings pages
+langs() {
+  for l in de en; do
+    sed "s#\"lang\">ar<#\"lang\">$l<#" "$HERE/first.xml" > lang.xml
+    picture "$1-$l" lang.xml
+    for m in home adhan quran azkar screen maint; do
+      a shell am start -n $PKG/.MainActivity --es shot $m > /dev/null
+      sleep 4
+      a exec-out screencap -p > "$OUT/$1-$l-$m.png"
+    done
+    a logcat -d | grep -aE "AndroidRuntime: " | head -20 | cut -c1-220
+  done
+}
 turned() {       # name, size: turns the running app without a restart
   a shell wm size "$2"; sleep 12
   a exec-out screencap -p > "$OUT/$1.png"
@@ -67,8 +80,9 @@ for s in $SIZES; do
   picture "$name" "$HERE/first.xml"
   [ "${OLD:-0}" = 1 ] && picture "old-$name" old.xml
   case $name in
-    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml ;;      # asks for the mosque
-    phone-up) states phone-up; picture phone-up-again "$HERE/first.xml"; turned phone-up-turned 2340x1080 ;;
+    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml; langs tv-1080p ;;      # asks for the mosque
+    phone-wide) langs phone-wide ;;
+    phone-up) langs phone-up; states phone-up; picture phone-up-again "$HERE/first.xml"; turned phone-up-turned 2340x1080 ;;
     tablet-wide) states tablet-wide; picture tablet-wide-again "$HERE/first.xml"; turned tablet-wide-turned 1600x2560 ;;
   esac
 done
