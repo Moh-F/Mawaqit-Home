@@ -36,7 +36,7 @@ final class Platform {
             case FIRE_TV: return "Fire TV";
             case GOOGLE_TV: return "Google TV";
             case ANDROID_TV: return "Android TV";
-            default: return "جوال / تابلت";
+            default: return I18n.t("جوال / تابلت");
         }
     }
 

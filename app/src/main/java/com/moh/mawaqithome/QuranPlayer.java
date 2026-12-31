@@ -34,7 +34,7 @@ final class QuranPlayer {
         void onError(String msg);
     }
 
-    static final String[][] RECITERS = {
+    static final String[][] RECITERS = I18n.table(new String[][] {
             {"Alafasy_128kbps", "مشاري العفاسي"},
             {"Abdul_Basit_Murattal_192kbps", "عبد الباسط عبد الصمد (مرتّل)"},
             {"Husary_128kbps", "محمود خليل الحصري"},
@@ -50,11 +50,11 @@ final class QuranPlayer {
             {"Yasser_Ad-Dussary_128kbps", "ياسر الدوسري"},
             {"Nasser_Alqatami_128kbps", "ناصر القطامي"},
             {"Ghamadi_40kbps", "سعد الغامدي"},
-    };
+    });
 
     static String reciterName(String key) {
         for (String[] r : RECITERS) if (r[0].equals(key)) return r[1];
-        return "قارئ مخصص";
+        return I18n.t("قارئ مخصص");
     }
 
     private static final String BISMILLAH = I18n.ar("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ");
@@ -248,13 +248,13 @@ final class QuranPlayer {
                         cur = create(0);
                     } catch (Exception e) {
                         AppLog.error("QURAN", "build failed", e);
-                        cb.onError("تعذّر تجهيز السورة");
+                        cb.onError(I18n.t("تعذّر تجهيز السورة"));
                     }
                 });
             } catch (Exception e) {
                 AppLog.error("QURAN", "text failed", e);
                 h.post(() -> {
-                    if (!stopped) cb.onError("تعذّر جلب نص السورة — تحقق من الإنترنت");
+                    if (!stopped) cb.onError(I18n.t("تعذّر جلب نص السورة — تحقق من الإنترنت"));
                 });
             }
         }, "quranload").start();
@@ -336,7 +336,7 @@ final class QuranPlayer {
                 retries = 0;
                 AppLog.info("QURAN", "switching to folder " + bases.get(baseIdx));
             } else if (++skipsInRow >= 3) {
-                if (!stopped) cb.onError("تعذّر تحميل صوت الآية — تحقق من الإنترنت أو من القارئ (" + url(idx) + ")");
+                if (!stopped) cb.onError(I18n.t("تعذّر تحميل صوت الآية — تحقق من الإنترنت أو من القارئ ({0})", url(idx)));
                 return;
             } else {
                 AppLog.info("QURAN", "ayah index " + idx + " did not load -> skipping it");
@@ -376,7 +376,7 @@ final class QuranPlayer {
                 }, 500L);
                 return;
             }
-            if (!stopped) cb.onError("تعذّر تحميل صوت الآية — تحقق من الإنترنت أو من القارئ (" + url(idx) + ")");
+            if (!stopped) cb.onError(I18n.t("تعذّر تحميل صوت الآية — تحقق من الإنترنت أو من القارئ ({0})", url(idx)));
             return;
         }
         retries++;
@@ -405,7 +405,7 @@ final class QuranPlayer {
             } else tryChain();
         } catch (Exception e) {
             AppLog.error("QURAN", "start failed", e);
-            cb.onError("تعذّر التشغيل");
+            cb.onError(I18n.t("تعذّر التشغيل"));
         }
     }
 

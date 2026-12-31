@@ -42,7 +42,7 @@ final class TvVolume {
         }
 
         String srcName() {
-            return SAMSUNG.equals(src) ? "تلفاز Samsung" : "صوت هذا الجهاز";
+            return SAMSUNG.equals(src) ? I18n.t("تلفاز Samsung") : I18n.t("صوت هذا الجهاز");
         }
     }
 
@@ -75,8 +75,7 @@ final class TvVolume {
     static String whyNot(Context ctx) {
         SharedPreferences p = WakeScheduler.prefs(ctx);
         boolean ip = SamsungTv.validIp(p.getString("stv_ip", "").trim());
-        return (ip ? "تلفاز Samsung لم يرد (هل هو يعمل؟ وهل العنوان صحيح؟)" : "لا يوجد عنوان تلفاز Samsung (إعدادات التلفاز ← Samsung)")
-                + "، وصوت هذا الجهاز ثابت عبر HDMI (التلفاز وحده يتحكم به).";
+        return I18n.t("{0}، وصوت هذا الجهاز ثابت عبر HDMI (التلفاز وحده يتحكم به).", ip ? I18n.t("تلفاز Samsung لم يرد (هل هو يعمل؟ وهل العنوان صحيح؟)") : I18n.t("لا يوجد عنوان تلفاز Samsung (إعدادات التلفاز ← Samsung)"));
     }
 
     private static Level device(Context ctx) {

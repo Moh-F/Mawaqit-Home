@@ -204,7 +204,7 @@ final class AdhanPrep {
                 long left = target - System.currentTimeMillis();
                 AppLog.info("READY", name() + ": ready, " + x.getDuration() / 1000 + " s of sound"
                         + (builtIn ? " (built-in)" : "") + ", " + left + " ms before the adhan");
-                status("✓ جاهز قبل الأذان بـ " + Math.max(0L, left / 1000L) + " ث" + (builtIn ? " (الأذان المدمج)" : ""));
+                status(I18n.t("✓ جاهز قبل الأذان بـ {0} ث{1}", Math.max(0L, left / 1000L), builtIn ? I18n.t(" (الأذان المدمج)") : ""));
                 if (fireWhenReady) fire();
             });
             m.setOnErrorListener((x, what, extra) -> {
@@ -229,7 +229,7 @@ final class AdhanPrep {
             load(builtInAdhan(app, idx), true);
         } else {
             AppLog.error("READY", name() + ": built-in adhan not usable: " + why, null);
-            status("✗ لم يجهز الصوت");
+            status(I18n.t("✗ لم يجهز الصوت"));
             dropPlayer();
         }
     }
@@ -241,7 +241,7 @@ final class AdhanPrep {
     }
 
     private void status(String s) {
-        if (test) s = "(تجربة) " + s;
+        if (test) s = I18n.t("(تجربة) {0}", s);
         WakeScheduler.prefs(app).edit().putString(STATUS_KEY, (idx >= 0 && idx < 5 ? MainActivity.PRAYER_NAMES[idx] : "") + " "
                 + new SimpleDateFormat("dd.MM HH:mm", Locale.US).format(new Date(target)) + "  " + s).apply();
     }

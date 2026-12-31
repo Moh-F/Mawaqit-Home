@@ -95,13 +95,13 @@ public final class Updater {
                         skewAt = System.currentTimeMillis();
                     }
                     if (code == 404) {
-                        throw new Exception("لا يوجد إصدار منشور، أو المستودع خاص (404)");
+                        throw new Exception(I18n.t("لا يوجد إصدار منشور، أو المستودع خاص (404)"));
                     }
                     if (code != 200) throw new Exception("HTTP " + code);
                     JSONObject j = new JSONObject(readAll(h.getInputStream()));
                     Matcher m = Pattern.compile("versionCode=(\\d+)")
                             .matcher(j.optString("body", ""));
-                    if (!m.find()) throw new Exception("لم أجد رقم الإصدار في الإعلان");
+                    if (!m.find()) throw new Exception(I18n.t("لم أجد رقم الإصدار في الإعلان"));
                     Info i = new Info();
                     i.code = Integer.parseInt(m.group(1));
                     i.name = j.optString("name", "");
@@ -116,7 +116,7 @@ public final class Updater {
                             }
                         }
                     }
-                    if (i.apkUrl.isEmpty()) throw new Exception("لا يوجد ملف APK في الإصدار");
+                    if (i.apkUrl.isEmpty()) throw new Exception(I18n.t("لا يوجد ملف APK في الإصدار"));
                     info = i;
                 } catch (Exception e) {
                     err = e.getMessage() != null ? e.getMessage() : e.toString();
@@ -162,9 +162,9 @@ public final class Updater {
                     }
                     fo.close();
                     in.close();
-                    if (total > 0 && got != total) throw new Exception("التنزيل غير مكتمل");
+                    if (total > 0 && got != total) throw new Exception(I18n.t("التنزيل غير مكتمل"));
                     if (out.exists()) out.delete();
-                    if (!tmp.renameTo(out)) throw new Exception("تعذّر حفظ الملف");
+                    if (!tmp.renameTo(out)) throw new Exception(I18n.t("تعذّر حفظ الملف"));
                 } catch (Exception e) {
                     err = e.getMessage() != null ? e.getMessage() : e.toString();
                     AppLog.info("UPDATE", "download failed: " + e);

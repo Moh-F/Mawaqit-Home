@@ -122,7 +122,7 @@ public class KeepAlive extends Service {
     private Notification note() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CH) == null) {
-            NotificationChannel c = new NotificationChannel(CH, "تشغيل بالخلفية", NotificationManager.IMPORTANCE_MIN);
+            NotificationChannel c = new NotificationChannel(CH, I18n.t("تشغيل بالخلفية"), NotificationManager.IMPORTANCE_MIN);
             c.setSound(null, null);
             c.setShowBadge(false);
             nm.createNotificationChannel(c);
@@ -133,7 +133,7 @@ public class KeepAlive extends Service {
                 : new Notification.Builder(this);
         b.setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle("Mawaqit Home")
-                .setContentText("يعمل بالخلفية: الأذان في وقته والإنترنت متصل")
+                .setContentText(I18n.t("يعمل بالخلفية: الأذان في وقته والإنترنت متصل"))
                 .setContentIntent(pi)
                 .setOngoing(true);
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MIN);

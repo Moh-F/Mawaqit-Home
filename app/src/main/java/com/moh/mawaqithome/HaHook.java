@@ -120,7 +120,7 @@ public final class HaHook {
                         + String.format(Locale.US, "%tR", Calendar.getInstance())).apply();
             } catch (Exception e) {
                 AppLog.error("HA", "send " + event + " failed", e);
-                p.edit().putString("ha_last", event + " • فشل: " + e.getClass().getSimpleName()).apply();
+                p.edit().putString("ha_last", I18n.t("{0} • فشل: {1}", event, e.getClass().getSimpleName())).apply();
             }
         }).start();
     }

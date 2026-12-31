@@ -69,7 +69,7 @@ final class RemoteSync {
 
     String deviceName() {
         String n = p.getString("sync_name", "");
-        return n.isEmpty() ? "جهاز " + deviceId() : n;
+        return n.isEmpty() ? I18n.t("جهاز {0}", deviceId()) : n;
     }
 
     void start() {
@@ -101,15 +101,15 @@ final class RemoteSync {
 
     private synchronized void tickSafe() {
         if (!configured(p)) {
-            status = "المزامنة غير مفعّلة";
+            status = I18n.t("المزامنة غير مفعّلة");
             return;
         }
         try {
             pullSettings();
             pullCmds();
             pushIfChanged();
-            status = "✓ " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
-                    .format(new java.util.Date()) + " — تعمل (rev " + p.getInt("sync_rev", 0) + ")";
+            status = I18n.t("✓ {0} — تعمل (rev {1})", new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                    .format(new java.util.Date()), p.getInt("sync_rev", 0));
         } catch (Exception e) {
             status = "✗ " + e.getMessage();
             AppLog.info("SYNC", "round failed: " + e);
@@ -152,8 +152,8 @@ final class RemoteSync {
         }
         c.disconnect();
         if (r.code == 401 || r.code == 403)
-            throw new Exception("المفتاح مرفوض (" + r.code + ") — تحقق من صلاحياته");
-        if (r.code == 404 && !path.startsWith("sync/")) throw new Exception("المستودع غير موجود");
+            throw new Exception(I18n.t("المفتاح مرفوض ({0}) — تحقق من صلاحياته", r.code));
+        if (r.code == 404 && !path.startsWith("sync/")) throw new Exception(I18n.t("المستودع غير موجود"));
         return r;
     }
 
