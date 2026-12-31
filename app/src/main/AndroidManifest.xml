@@ -27,6 +27,7 @@
         android:required="false" />
 
     <application
+        android:name=".App"
         android:allowBackup="false"
         android:supportsRtl="true"
         android:banner="@drawable/banner"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opens the test app on a running emulator at several screen sizes and takes a picture of each.
-#   shoot.sh <phone-up|phone-wide|screen|tablet7|tablet|tv|tv-4k> <out folder>
+#   shoot.sh <phone-up|phone-lang|phone-wide|screen|tablet7|tablet|tv|tv-4k> <out folder>
 # <name>.png = first install (new look). OLD=1 adds old-<name>.png = an installation from before the new look.
 set -u
 KIND=$1; OUT=$2; mkdir -p "$OUT"
@@ -16,6 +16,7 @@ case $KIND in
   tv) SIZES="tv-1080p:-:- tv-720p:1280x720:213" ;;
   tv-4k) SIZES="tv-4k:-:-" ;;
   phone-up) SIZES="phone-small-up:720x1280:320 phone-up:1080x2340:450 fold-open:1812x2176:420" ;;
+  phone-lang) SIZES="phone-lang:1080x2340:450" ;;
   phone-wide) SIZES="phone-wide:2340x1080:450 phone-small-wide:1280x720:320" ;;
   screen) SIZES="screen-wide:1920x1080:160 screen-up:1080x1920:160" ;;
   tablet7) SIZES="tablet7-up:800x1280:213 tablet7-wide:1280x800:213" ;;
@@ -56,6 +57,19 @@ states() {
     a exec-out screencap -p > "$OUT/$1-$v.png"
   done
 }
+# the same screen in German and English, with some settings pages
+langs() {
+  for l in de en; do
+    sed "s#\"lang\">ar<#\"lang\">$l<#" "$HERE/first.xml" > lang.xml
+    picture "$1-$l" lang.xml
+    for m in home adhan quran azkar screen maint; do
+      a shell am start -n $PKG/.MainActivity --es shot $m > /dev/null
+      sleep 4
+      a exec-out screencap -p > "$OUT/$1-$l-$m.png"
+    done
+    a logcat -d | grep -aE "AndroidRuntime: " | head -20 | cut -c1-220
+  done
+}
 turned() {       # name, size: turns the running app without a restart
   a shell wm size "$2"; sleep 12
   a exec-out screencap -p > "$OUT/$1.png"
@@ -67,7 +81,9 @@ for s in $SIZES; do
   picture "$name" "$HERE/first.xml"
   [ "${OLD:-0}" = 1 ] && picture "old-$name" old.xml
   case $name in
-    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml ;;      # asks for the mosque
+    tv-1080p) sed '/url_v2/d' "$HERE/first.xml" > none.xml; picture tv-1080p-no-mosque none.xml; langs tv-1080p ;;      # asks for the mosque
+    phone-wide) langs phone-wide ;;
+    phone-lang) langs phone-up ;;
     phone-up) states phone-up; picture phone-up-again "$HERE/first.xml"; turned phone-up-turned 2340x1080 ;;
     tablet-wide) states tablet-wide; picture tablet-wide-again "$HERE/first.xml"; turned tablet-wide-turned 1600x2560 ;;
   esac

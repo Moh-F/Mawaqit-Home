@@ -103,7 +103,7 @@ final class LogCloud {
             if (!"crash".equals(reason)) AppLog.info("LOGCLOUD", "uploaded (" + reason + ") -> HTTP " + code);
             return code == 200 || code == 201;
         } catch (Throwable e) {
-            p.edit().putString("log_cloud_last", "فشل: " + e.getClass().getSimpleName()).apply();
+            p.edit().putString("log_cloud_last", I18n.t("فشل: {0}", e.getClass().getSimpleName())).apply();
             return false;
         } finally {
             busy = false;

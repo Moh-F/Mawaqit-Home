@@ -24,7 +24,7 @@ public final class HaHook {
     private HaHook() {}
 
     static final String[] KEYS = {"fajr", "dhuhr", "asr", "maghrib", "isha"};
-    static final String[] NAMES = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
+    static final String[] NAMES = {I18n.ar("الفجر"), I18n.ar("الظهر"), I18n.ar("العصر"), I18n.ar("المغرب"), I18n.ar("العشاء")};
 
     static boolean on(SharedPreferences p) {
         return p.getBoolean("ha_on", false) && p.getString("ha_url", "").startsWith("http");
@@ -120,7 +120,7 @@ public final class HaHook {
                         + String.format(Locale.US, "%tR", Calendar.getInstance())).apply();
             } catch (Exception e) {
                 AppLog.error("HA", "send " + event + " failed", e);
-                p.edit().putString("ha_last", event + " • فشل: " + e.getClass().getSimpleName()).apply();
+                p.edit().putString("ha_last", I18n.t("{0} • فشل: {1}", event, e.getClass().getSimpleName())).apply();
             }
         }).start();
     }

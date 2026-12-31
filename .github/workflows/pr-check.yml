@@ -14,7 +14,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Every text goes through I18n and is translated
+        run: java tools/i18n/Check.java
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - run: gradle assembleDebug --stacktrace
+      - run: gradle assembleDebug testDebugUnitTest --stacktrace

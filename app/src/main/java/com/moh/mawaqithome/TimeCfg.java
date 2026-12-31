@@ -32,7 +32,7 @@ public final class TimeCfg {
     }
 
     private static String ampm(String s) {
-        return s.replace("AM", "ص").replace("PM", "م");
+        return I18n.rtl() ? s.replace("AM", I18n.ar("ص")).replace("PM", I18n.ar("م")) : s;
     }
 
     public static String time(SharedPreferences p, long ms) {
@@ -44,7 +44,7 @@ public final class TimeCfg {
         boolean h24 = p.getBoolean("h24", true);
         if (h24) return String.format(Locale.US, "%02d:%02d", minutes / 60, minutes % 60);
         int h = minutes / 60;
-        String suffix = h >= 12 ? "م" : "ص";
+        String suffix = ampm(h >= 12 ? "PM" : "AM");
         h = h % 12 == 0 ? 12 : h % 12;
         return String.format(Locale.US, "%d:%02d %s", h, minutes % 60, suffix);
     }

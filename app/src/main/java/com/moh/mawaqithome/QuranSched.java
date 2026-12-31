@@ -34,13 +34,13 @@ public final class QuranSched {
         JSONArray ar = new JSONArray();
         try {
             if (p.getBoolean("azk_m_on", true))
-                ar.put(new JSONObject().put("id", 9000001L).put("z", "ms").put("zt", "أذكار الصباح").put("t", "post")
+                ar.put(new JSONObject().put("id", 9000001L).put("z", "ms").put("zt", I18n.t("أذكار الصباح")).put("t", "post")
                         .put("p", 0).put("h", p.getInt("azk_m_off", 30)).put("d", 127).put("on", true));
             if (p.getBoolean("azk_e_on", true))
-                ar.put(new JSONObject().put("id", 9000002L).put("z", "ms").put("zt", "أذكار المساء").put("t", "post")
+                ar.put(new JSONObject().put("id", 9000002L).put("z", "ms").put("zt", I18n.t("أذكار المساء")).put("t", "post")
                         .put("p", 2).put("h", p.getInt("azk_e_off", 30)).put("d", 127).put("on", true));
             if (p.getBoolean("azk_s_on", false))
-                ar.put(new JSONObject().put("id", 9000003L).put("z", "sleep").put("zt", "أذكار النوم").put("t", "post")
+                ar.put(new JSONObject().put("id", 9000003L).put("z", "sleep").put("zt", I18n.t("أذكار النوم")).put("t", "post")
                         .put("p", 4).put("h", p.getInt("azk_s_off", 120)).put("d", 127).put("on", true));
         } catch (Exception ignored) {
         }

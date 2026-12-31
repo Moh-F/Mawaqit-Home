@@ -97,12 +97,12 @@ public class PrayerNotify extends BroadcastReceiver {
                         p.edit().putLong(AT_DONE, target).apply();
                         Notify.cancel(ctx, Notify.ID_PRAYER);
                         if (Notify.on(ctx, Notify.AT) && !calls(ctx, p, k))
-                            Notify.post(ctx, Notify.ID_PRAYER, "حان وقت صلاة " + name, TimeCfg.time(p, target),
+                            Notify.post(ctx, Notify.ID_PRAYER, I18n.t("حان وقت صلاة {0}", name), TimeCfg.time(p, target),
                                     Notify.openApp(ctx), 0L, 20 * 60_000L);
                     } else if (Notify.on(ctx, Notify.BEFORE) && NotifyRule.beforeDue(now, target, lead, p.getLong(BEFORE_DONE, 0L))) {
                         p.edit().putLong(BEFORE_DONE, target).apply();
-                        Notify.post(ctx, Notify.ID_PRAYER, "صلاة " + name + " بعد " + minutes(NotifyRule.minutes(target - now)),
-                                "الأذان الساعة " + TimeCfg.time(p, target), Notify.openApp(ctx), target, target - now + 30_000L);
+                        Notify.post(ctx, Notify.ID_PRAYER, I18n.t("صلاة {0} بعد {1}", name, minutes(NotifyRule.minutes(target - now))),
+                                I18n.t("الأذان الساعة {0}", TimeCfg.time(p, target)), Notify.openApp(ctx), target, target - now + 30_000L);
                     }
                 }
             }
@@ -114,10 +114,10 @@ public class PrayerNotify extends BroadcastReceiver {
     private static String name(int k, long target) {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(target);
-        return k == 1 && c.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY ? "الجمعة" : MainActivity.PRAYER_NAMES[k];
+        return k == 1 && c.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY ? I18n.t("الجمعة") : MainActivity.PRAYER_NAMES[k];
     }
 
     static String minutes(int m) {
-        return m == 1 ? "دقيقة" : m == 2 ? "دقيقتين" : m <= 10 ? m + " دقائق" : m + " دقيقة";
+        return m == 1 ? I18n.t("دقيقة") : m == 2 ? I18n.t("دقيقتين") : m <= 10 ? I18n.t("{0} دقائق", m) : I18n.t("{0} دقيقة", m);
     }
 }

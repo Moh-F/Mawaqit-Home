@@ -137,9 +137,9 @@ public class MainActivity extends Activity {
     // Tab kinds. The tab list is: favorites, TV, mobile, all, <custom categories>, settings
     private static final int K_FAV = 0, K_TV = 1, K_MOBILE = 2, K_ALL = 3, K_CUSTOM = 4, K_SYS = 5;
 
-    private static final String[] STAGE_NAMES = {
+    private static final String[] STAGE_NAMES = I18n.table(new String[] {
             "إخفاء الأيقونات وتكبير الصفحة", "تعتيم الشاشة", "شاشة سوداء", "نوم الجهاز (يطفئ التلفزيون)"
-    };
+    });
     private static final int[] STAGE_DEFAULTS = {10, 15, 20, 0};
     private static final int[] MINUTE_OPTIONS = {0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30,
             40, 45, 60, 90, 120};
@@ -150,11 +150,11 @@ public class MainActivity extends Activity {
             {0, 0}, {3, 0}, {3, 3}, {0, 3}, {-3, 3}, {-3, 0}, {-3, -3}, {0, -3}, {3, -3}
     };
 
-    private static final String MOVE_HINT = "↔ وضع التحريك: يمين/يسار للتحريك • OK للتثبيت";
+    private final String MOVE_HINT = I18n.t("↔ وضع التحريك: يمين/يسار للتحريك • OK للتثبيت");
     private static final String APP_DETAILS_ACTION = "android.settings.APPLICATION_DETAILS_SETTINGS";
-    static final String[] PRAYER_NAMES = {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"};
-    private static final String[] MONTHS = {"كانون الثاني", "شباط", "آذار", "نيسان", "أيار",
-            "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"};
+    static final String[] PRAYER_NAMES = I18n.table(new String[] {"الفجر", "الظهر", "العصر", "المغرب", "العشاء"});
+    private static final String[] MONTHS = I18n.table(new String[] {"كانون الثاني", "شباط", "آذار", "نيسان", "أيار",
+            "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"});
     private static final String[] CAT_ICONS = {"📁", "📡", "🎬", "🛠", "🎮", "📚", "🎵", "⭐",
             "🏠", "🌐", "📺", "🔧"};
 
@@ -183,7 +183,7 @@ public class MainActivity extends Activity {
     }
 
     // "#..." entries are handled inside the launcher itself.
-    private static final Shortcut[] SHORTCUTS = {
+    private static final Shortcut[] SHORTCUTS = I18n.table(new Shortcut[] {
             new Shortcut("🕌", "إعدادات Mawaqit Home", "#settings"),
             new Shortcut("⚙️", "إعدادات الجهاز", "android.settings.SETTINGS"),
             new Shortcut("📶", "الشبكة / Wi-Fi", "android.settings.WIFI_SETTINGS",
@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
             new Shortcut("📤", "نسخ احتياطي للإعدادات", "#backup"),
             new Shortcut("📥", "استعادة الإعدادات", "#restore"),
             new Shortcut("🔄", "تحديث الصفحة", "#reload")
-    };
+    });
 
     // ---------------------------------------------------------------- State
 
@@ -375,7 +375,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- Tasks
 
     private final Runnable retryTask = new Runnable() {
-        @Override public void run() { webView.loadUrl(url); }
+        @Override public void run() { webView.loadUrl(I18n.page(url)); }
     };
 
     private final Runnable reloadTask = new Runnable() {
@@ -461,7 +461,7 @@ public class MainActivity extends Activity {
             prefetchSounds();
             if (!pageOk || weatherFailed) {
                 AppLog.info("NET", "back online -> refreshing");
-                if (!pageOk) webView.loadUrl(url);
+                if (!pageOk) webView.loadUrl(I18n.page(url));
                 if (weatherFailed) fetchWeather();
             }
         }
@@ -658,7 +658,7 @@ public class MainActivity extends Activity {
         shiftLayer.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        webView.loadUrl(url);                      // start the network as early as possible
+        webView.loadUrl(I18n.page(url));                      // start the network as early as possible
         buildWeatherCard();
         buildCdCard();
         buildMoonCard();
@@ -762,10 +762,10 @@ public class MainActivity extends Activity {
             Stats.pingAsync(MainActivity.this, (msg, warn, minBuild, blocked) -> runOnUiThread(() -> {
                 if (isFinishing()) return;
                 if (blocked) {
-                    dialog("⛔ Mawaqit Home").setMessage("تم حظر هذا الجهاز من قبل المطوّر.\n" + deviceCode())
-                            .setPositiveButton("حسناً", null).show();
+                    dialog("⛔ Mawaqit Home").setMessage(I18n.t("تم حظر هذا الجهاز من قبل المطوّر.\n{0}", deviceCode()))
+                            .setPositiveButton(I18n.t("حسناً"), null).show();
                 } else if (msg != null) {
-                    dialog(warn ? "⚠ رسالة من المطوّر" : "رسالة من المطوّر").setMessage(msg).setPositiveButton("حسناً", null).show();
+                    dialog(warn ? I18n.t("⚠ رسالة من المطوّر") : I18n.t("رسالة من المطوّر")).setMessage(msg).setPositiveButton(I18n.t("حسناً"), null).show();
                 }
                 if (minBuild > Updater.currentCode(MainActivity.this)) checkUpdate(false);
             }));
@@ -776,10 +776,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        String shot = intent.getStringExtra("shot");      // test builds only: tools/screens opens a settings page
+        if (shot != null && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            openScreen(shot);
+            return;
+        }
         setIntent(intent);
         String old = url;
         resolveUrl(intent);
-        if (!url.equals(old)) webView.loadUrl(url);
+        if (!url.equals(old)) webView.loadUrl(I18n.page(url));
         if (intent.getBooleanExtra("wake", false)) doWake();
         boolean homeKey = intent.getBooleanExtra("from_home", false)
                 || (intent.getCategories() != null && intent.getCategories().contains(Intent.CATEGORY_HOME));
@@ -826,8 +831,8 @@ public class MainActivity extends Activity {
         if (hc > prefs.getLong("home_conflict_shown", 0L)) {
             prefs.edit().putLong("home_conflict_shown", hc).apply();
             final String who = prefs.getString("home_conflict", "");
-            handler.postDelayed(() -> showBubble("⚠ تطبيق آخر يفرض نفسه كواجهة رئيسية: " + who
-                    + " — عطّله أو أوقف خيار «Home override» فيه، وإلا يتبادل الظهور مع Mawaqit Home", 60_000L), 3000L);
+            handler.postDelayed(() -> showBubble(I18n.t("⚠ تطبيق آخر يفرض نفسه كواجهة رئيسية: {0} — عطّله أو أوقف خيار «Home override» فيه، وإلا "
+                        + "يتبادل الظهور مع Mawaqit Home", who), 60_000L), 3000L);
         }
         if (prefs.getBoolean("home_watch", true) && !HomeWatch.enabled(this)) {
             if (!HomeWatch.enableSelf(this) && !AdbShell.blocked(this)
@@ -990,7 +995,7 @@ public class MainActivity extends Activity {
         int now = Updater.currentCode(this);
         int last = prefs.getInt("last_code", 0);
         if (last != 0 && last != now) {
-            String n = "✓ تم تحديث التطبيق إلى الإصدار " + Updater.currentName(this);
+            String n = I18n.t("✓ تم تحديث التطبيق إلى الإصدار {0}", Updater.currentName(this));
             prefs.edit().putString("notice", n).apply();
             AppLog.info("UPDATE", "updated " + last + " -> " + now);
         }
@@ -1191,8 +1196,8 @@ public class MainActivity extends Activity {
         if (adhanRunning || annView != null) return;                  // the adhan plays from the device: no network notice over it
         boolean on = online();
         if (on && pageOk) return;
-        showBubble(on ? "⚠ تعذّر تحميل الصفحة… إعادة المحاولة"
-                : "⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…", 0L);
+        showBubble(on ? I18n.t("⚠ تعذّر تحميل الصفحة… إعادة المحاولة")
+                : I18n.t("⚠ لا يوجد اتصال بالإنترنت — بانتظار الشبكة…"), 0L);
         bubbleNet = true;
     }
 
@@ -1515,8 +1520,8 @@ public class MainActivity extends Activity {
         return Math.max(30, Math.min(300, prefs.getInt(k, 100))) / 100f;
     }
 
-    private static final String[] WX_COL_NAMES = {"تلقائي", "ذهبي", "أبيض", "أخضر فاتح", "أزرق فاتح", "برتقالي", "وردي", "رمادي", "لون الواجهة"};
-    private static final String[] WX_BG_NAMES = {"تلقائي (حسب الوقت)", "أسود", "أخضر داكن", "أزرق داكن", "بنفسجي داكن", "رمادي داكن"};
+    private static final String[] WX_COL_NAMES = I18n.table(new String[] {"تلقائي", "ذهبي", "أبيض", "أخضر فاتح", "أزرق فاتح", "برتقالي", "وردي", "رمادي", "لون الواجهة"});
+    private static final String[] WX_BG_NAMES = I18n.table(new String[] {"تلقائي (حسب الوقت)", "أسود", "أخضر داكن", "أزرق داكن", "بنفسجي داكن", "رمادي داكن"});
 
     /** Colour chosen for a weather element, or the built-in colour when left on automatic. */
     private int wcol(String key, int auto) {
@@ -1563,11 +1568,11 @@ public class MainActivity extends Activity {
     private void buildWeatherCard() {
         weatherCard = new LinearLayout(this);
         weatherCard.setOrientation(LinearLayout.VERTICAL);
-        weatherCard.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        weatherCard.setLayoutDirection(I18n.layoutDir());
 
         weatherCity = text(12, true);
         weatherCity.setTextColor(0xFFF4C95D);
-        weatherCity.setTextDirection(View.TEXT_DIRECTION_RTL);
+        weatherCity.setTextDirection(I18n.textDir());
         weatherCity.setGravity(Gravity.CENTER);
         weatherCity.setSingleLine(true);
         weatherCity.setEllipsize(null);
@@ -1590,7 +1595,7 @@ public class MainActivity extends Activity {
             main.setOrientation(LinearLayout.HORIZONTAL);
 
             wDay[i] = text(12, true);
-            wDay[i].setTextDirection(View.TEXT_DIRECTION_RTL);
+            wDay[i].setTextDirection(I18n.textDir());
             wIcon[i] = text(26, false);
             wIcon[i].setGravity(Gravity.CENTER);
             wIcon[i].setText("—");
@@ -1599,7 +1604,7 @@ public class MainActivity extends Activity {
             wTemp[i].setText("--°");
             wSub[i] = text(10, false);
             wSub[i].setTextColor(0xE6FFFFFF);
-            wSub[i].setTextDirection(View.TEXT_DIRECTION_RTL);
+            wSub[i].setTextDirection(I18n.textDir());
             wSub[i].setText("💧 —");
 
             main.addView(wDay[i]);
@@ -1628,9 +1633,9 @@ public class MainActivity extends Activity {
 
         weatherAge = text(10, false);
         weatherAge.setTextColor(0x99FFFFFF);
-        weatherAge.setTextDirection(View.TEXT_DIRECTION_RTL);
+        weatherAge.setTextDirection(I18n.textDir());
         weatherAge.setGravity(Gravity.CENTER);
-        weatherAge.setText("جارٍ التحميل…");
+        weatherAge.setText(I18n.t("جارٍ التحميل…"));
         weatherCard.addView(weatherAge, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1717,7 +1722,7 @@ public class MainActivity extends Activity {
         wSep.setVisibility(prefs.getBoolean("w_city", true) && prefs.getBoolean("w_line", true)
                 ? View.VISIBLE : View.GONE);
         weatherCard.setLayoutDirection(prefs.getInt("w_flip", 0) == 1
-                ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
+                ? View.LAYOUT_DIRECTION_LTR : I18n.layoutDir());
         daysBox.setOrientation(cols ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         for (int i = 0; i < 3; i++) {
             LinearLayout row = dayView[i];
@@ -1750,7 +1755,7 @@ public class MainActivity extends Activity {
             wSub[i].setTextColor(wcol("w_det_col", 0xE6FFFFFF));
             for (int k = 0; k < 5; k++) wFld[i][k].setTextColor(wcol("w_det_col", 0xE6FFFFFF));
             setPx(wSub[i], dsz());
-            int al = prefs.getInt("w_align", 0);            // 0 right, 1 centre, 2 left (day text)
+            int al = prefs.getInt("w_align", I18n.rtl() ? 0 : 2);            // 0 right, 1 centre, 2 left (day text)
             wDay[i].setGravity(cols ? Gravity.CENTER : (al == 1 ? Gravity.CENTER
                     : al == 2 ? Gravity.LEFT : Gravity.RIGHT));
             wTemp[i].setGravity(Gravity.CENTER);
@@ -1923,7 +1928,7 @@ public class MainActivity extends Activity {
         boolean two = prefs.getInt("w_city_lines", 1) == 2;
         final int gp = gCity();
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(
-                "📍 " + (manualLocation() ? "الموقع:" : "مدينتك الحالية:"));
+                "📍 " + (manualLocation() ? I18n.t("الموقع:") : I18n.t("مدينتك الحالية:")));
         if (two) {
             sb.append("\n");
             weatherCity.setLineSpacing(gp, 1f);
@@ -1982,7 +1987,7 @@ public class MainActivity extends Activity {
         if (weather == null) return;
         updateWeatherHeader();
         applyWeatherStyle();
-        String[] names = {"اليوم", "غداً", "بعد غد"};
+        String[] names = {I18n.t("اليوم"), I18n.t("غداً"), I18n.t("بعد غد")};
         String sep = prefs.getInt("w_layout", 0) == 1 ? "\n" : "  ";
         boolean fh = prefs.getBoolean("w_hum", true), fr = prefs.getBoolean("w_rain", true),
                 fw = prefs.getBoolean("w_wind", false), ff = prefs.getBoolean("w_feels", true),
@@ -1998,13 +2003,13 @@ public class MainActivity extends Activity {
             if (fw && wind >= 0) sb.append(sb.length() > 0 ? sep : "").append("💨 ").append(wind).append(" km/h");
             if (fu && d.uv >= 0) sb.append(sb.length() > 0 ? sep : "").append("☀ UV ").append(d.uv);
             if (ff && i == 0 && weather.curFeels > -900)
-                sb.append(sb.length() > 0 ? sep : "").append("🌡 يُحسّ ").append(weather.curFeels).append("°");
+                sb.append(sb.length() > 0 ? sep : "").append(I18n.t("🌡 يُحسّ ")).append(weather.curFeels).append("°");
             wSub[i].setText(sb);
             wSub[i].setVisibility(sb.length() == 0 || (prefs.getInt("w_layout", 0) != 1
                     && prefs.getInt("w_lines", 1) == 1) ? View.GONE : View.VISIBLE);
             String[] ft = {fh ? "💧 " + (hum >= 0 ? hum + "%" : "—") : "", fr && d.rain >= 0 ? "🌧 " + d.rain + "%" : "",
                     fw && wind >= 0 ? "💨 " + wind + " km/h" : "", fu && d.uv >= 0 ? "☀ UV " + d.uv : "",
-                    ff && i == 0 && weather.curFeels > -900 ? "🌡 يُحسّ " + weather.curFeels + "°" : ""};
+                    ff && i == 0 && weather.curFeels > -900 ? I18n.t("🌡 يُحسّ {0}°", weather.curFeels) : ""};
             for (int k = 0; k < 5; k++) wFld[i][k].setText(ft[k]);
             if (i == 0) {
                 wIcon[i].setText(weather.curIcon);
@@ -2022,11 +2027,11 @@ public class MainActivity extends Activity {
 
     private void updateWeatherAge() {
         if (weatherAt == 0L) {
-            weatherAge.setText(weatherFailed ? "⚠ تعذّر التحميل" : "جارٍ التحميل…");
+            weatherAge.setText(weatherFailed ? I18n.t("⚠ تعذّر التحميل") : I18n.t("جارٍ التحميل…"));
             return;
         }
         long min = (System.currentTimeMillis() - weatherAt) / 60000L;
-        String s = min < 1 ? "آخر تحديث: الآن" : "آخر تحديث: منذ " + min + " د";
+        String s = min < 1 ? I18n.t("آخر تحديث: الآن") : I18n.t("آخر تحديث: منذ {0} د", min);
         if (weatherFailed) s += "  ⚠";
         weatherAge.setText(s);
     }
@@ -2034,13 +2039,13 @@ public class MainActivity extends Activity {
     private void startWeatherMove() {
         wMove = true;
         if (railOpen) closeRail(false);
-        showBubble("↕↔ حرّك بطاقة الطقس بالأسهم • OK للتثبيت", 0L);
+        showBubble(I18n.t("↕↔ حرّك بطاقة الطقس بالأسهم • OK للتثبيت"), 0L);
     }
 
     private void endWeatherMove() {
         wMove = false;
         hideBubble();
-        toast("تم حفظ موضع البطاقة");
+        toast(I18n.t("تم حفظ موضع البطاقة"));
     }
 
     private void adjustWeather(int dx, int dy) {
@@ -2072,7 +2077,7 @@ public class MainActivity extends Activity {
                 if (c != null) {
                     MosqueTimes.store(prefs, url, c, "page");
                     mqFailed = false;
-                    applyMosqueTimes("صفحة المسجد (Mawaqit)");
+                    applyMosqueTimes(I18n.t("صفحة المسجد (Mawaqit)"));
                     handler.postDelayed(MainActivity.this::checkPageMatch, 3000L);
                 } else {
                     AppLog.info("PRAYER", "calendar not in the shown page -> downloading the mosque page");
@@ -2097,8 +2102,8 @@ public class MainActivity extends Activity {
             for (int i = 0; i < 5; i++) {
                 int m = parseClock(shown[i]);
                 boolean ok = sameClock(m, t0[i]) || (t1 != null && sameClock(m, t1[i]));
-                if (!ok) diff.append(PRAYER_NAMES[i]).append(": الصفحة ").append(shown[i])
-                        .append(" / التطبيق ").append(hm(t0[i])).append("  ");
+                if (!ok) diff.append(PRAYER_NAMES[i]).append(I18n.t(": الصفحة ")).append(shown[i])
+                        .append(I18n.t(" / التطبيق ")).append(hm(t0[i])).append("  ");
             }
             boolean ok = diff.length() == 0;
             String was = prefs.getString("mq_match", "");
@@ -2141,8 +2146,8 @@ public class MainActivity extends Activity {
         int m = MosqueTimes.parseHm(s);
         if (m < 0) return -1;
         String l = s.toLowerCase(Locale.US);
-        boolean pm = l.contains("pm") || s.contains("م");
-        boolean am = l.contains("am") || s.contains("ص");
+        boolean pm = l.contains("pm") || s.contains(I18n.ar("م"));
+        boolean am = l.contains("am") || s.contains(I18n.ar("ص"));
         if (pm && m < 12 * 60) m += 12 * 60;
         if (am && m >= 12 * 60) m -= 12 * 60;
         return m;
@@ -2177,11 +2182,11 @@ public class MainActivity extends Activity {
                         if (fc != null) {
                             MosqueTimes.store(prefs, u, fc, "download");
                             mqFailed = false;
-                            applyMosqueTimes("صفحة المسجد (Mawaqit، تنزيل)");
+                            applyMosqueTimes(I18n.t("صفحة المسجد (Mawaqit، تنزيل)"));
                             handler.postDelayed(MainActivity.this::checkPageMatch, 3000L);
                         } else {
                             mqFailed = true;
-                            applyMosqueTimes("أوقات المسجد المحفوظة (بدون اتصال)");
+                            applyMosqueTimes(I18n.t("أوقات المسجد المحفوظة (بدون اتصال)"));
                             handler.removeCallbacks(prayerTask);
                             handler.postDelayed(prayerTask, PRAYER_RETRY_MS);
                         }
@@ -2236,40 +2241,42 @@ public class MainActivity extends Activity {
         int[] t = WakeScheduler.load(prefs);
         StringBuilder sb = new StringBuilder();
         if (t == null) {
-            sb.append("تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد.\nالأذان لا يُرفع إلا بأوقات المسجد نفسه، فتأكد من الإنترنت ورابط الصفحة ثم اضغط «تحديث الصفحة».");
+            sb.append(I18n.t("تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد.\n"
+                        + "الأذان لا يُرفع إلا بأوقات المسجد نفسه، فتأكد من الإنترنت ورابط الصفحة ثم اضغط «تحديث "
+                        + "الصفحة»."));
         } else {
-            sb.append("المصدر: ").append(prefs.getString("prayers_src", "—")).append("\n");
+            sb.append(I18n.t("المصدر: ")).append(prefs.getString("prayers_src", "—")).append("\n");
             String mq = prefs.getString("mq_name", "");
-            if (!mq.isEmpty()) sb.append("المسجد: ").append(mq).append("\n");
+            if (!mq.isEmpty()) sb.append(I18n.t("المسجد: ")).append(mq).append("\n");
             long mqAt = prefs.getLong("mq_at", 0L);
-            if (mqAt > 0) sb.append("آخر قراءة ناجحة لصفحة المسجد: ").append(TimeCfg.dateTime(prefs, mqAt))
-                    .append(MosqueTimes.fresh(prefs, url) ? "  ● أونلاين" : "  (محفوظة)").append("\n");
+            if (mqAt > 0) sb.append(I18n.t("آخر قراءة ناجحة لصفحة المسجد: ")).append(TimeCfg.dateTime(prefs, mqAt))
+                    .append(MosqueTimes.fresh(prefs, url) ? I18n.t("  ● أونلاين") : I18n.t("  (محفوظة)")).append("\n");
             String mt = prefs.getString("mq_match", "");
-            if (!mt.isEmpty()) sb.append("مطابقة الصفحة: ").append("ok".equals(mt) ? "✓ مطابقة"
+            if (!mt.isEmpty()) sb.append(I18n.t("مطابقة الصفحة: ")).append("ok".equals(mt) ? I18n.t("✓ مطابقة")
                     : "✗ " + prefs.getString("mq_match_txt", "")).append("  (")
                     .append(TimeCfg.dateTime(prefs, prefs.getLong("mq_match_at", 0L))).append(")\n");
             String la = prefs.getString("mq_last_adhan", "");
-            if (!la.isEmpty()) sb.append("آخر أذان: ").append(la).append("\n");
+            if (!la.isEmpty()) sb.append(I18n.t("آخر أذان: ")).append(la).append("\n");
             long ts = prefs.getLong("prayers_ts", 0L);
             if (ts > 0) {
-                sb.append("آخر قراءة: ").append(TimeCfg.dateTime(prefs, ts))
-                        .append("  (تتجدد كل ساعة)\n");
+                sb.append(I18n.t("آخر قراءة: ")).append(TimeCfg.dateTime(prefs, ts))
+                        .append(I18n.t("  (تتجدد كل ساعة)\n"));
             }
             sb.append("\n");
             for (int i = 0; i < 5; i++) {
                 sb.append(PRAYER_NAMES[i]).append("  ").append(TimeCfg.hm(prefs, t[i])).append("\n");
             }
             long nw = prefs.getLong("next_wake", 0L);
-            sb.append("\nالإيقاظ القادم: ");
+            sb.append(I18n.t("\nالإيقاظ القادم: "));
             if (nw > 0) {
                 sb.append(TimeCfg.dateTime(prefs, nw));
             } else {
-                sb.append("غير مجدول");
+                sb.append(I18n.t("غير مجدول"));
             }
-            sb.append("  (").append(WakeScheduler.LEAD_MIN).append(" د قبل الأذان)");
+            sb.append("  (").append(WakeScheduler.LEAD_MIN).append(I18n.t(" د قبل الأذان)"));
         }
-        dialog("أوقات الصلاة والإيقاظ").setMessage(sb.toString())
-                .setPositiveButton("حسناً", null).show();
+        dialog(I18n.t("أوقات الصلاة والإيقاظ")).setMessage(sb.toString())
+                .setPositiveButton(I18n.t("حسناً"), null).show();
     }
 
     // ------------------------------------------------- Sleep / admin / ADB
@@ -2418,7 +2425,7 @@ public class MainActivity extends Activity {
     }
 
     private static final int[] BG_UNIT_MIN = {1, 60, 1440};
-    private static final String[] BG_UNIT_NAMES = {"دقائق", "ساعات", "أيام"};
+    private static final String[] BG_UNIT_NAMES = I18n.table(new String[] {"دقائق", "ساعات", "أيام"});
 
     private int bgMinutes() {
         if (!prefs.contains("bg_every")) return prefs.getInt("bg_min", 360);
@@ -2426,10 +2433,10 @@ public class MainActivity extends Activity {
     }
 
     private String bgEveryText() {
-        if (prefs.getInt("bg_mode", 0) == 1) return "يومياً الساعة " + prefs.getInt("bg_hour", 4) + ":00";
+        if (prefs.getInt("bg_mode", 0) == 1) return I18n.t("يومياً الساعة {0}:00", prefs.getInt("bg_hour", 4));
         int unit = Math.max(0, Math.min(2, prefs.getInt("bg_unit", 1)));
-        if (!prefs.contains("bg_every")) return "كل " + (bgMinutes() / 60) + " ساعة";
-        return "كل " + prefs.getInt("bg_every", 6) + " " + BG_UNIT_NAMES[unit];
+        if (!prefs.contains("bg_every")) return I18n.t("كل {0} ساعة", bgMinutes() / 60);
+        return I18n.t("كل {0} {1}", prefs.getInt("bg_every", 6), BG_UNIT_NAMES[unit]);
     }
 
     private boolean bgDue() {
@@ -2454,11 +2461,11 @@ public class MainActivity extends Activity {
                         .putString("bg_credit", credit == null ? "" : credit).apply();
                 AppLog.info("BG", "new " + (bgVideo() ? "video" : "picture") + ": " + credit);
                 applyPageCss();
-                if (manual) toast("تم تغيير الخلفية ✓");
+                if (manual) toast(I18n.t("تم تغيير الخلفية ✓"));
             } else {
                 bgRetryAt = System.currentTimeMillis() + 2 * 60_000L;
                 AppLog.info("BG", "failed: " + err);
-                if (manual) toast("تعذّر التحميل: " + err);
+                if (manual) toast(I18n.t("تعذّر التحميل: {0}", err));
             }
         });
     }
@@ -2466,7 +2473,7 @@ public class MainActivity extends Activity {
     private void bgFetch(final boolean manual) {
         if (bgBusy) return;
         bgBusy = true;
-        if (manual) toast("جارٍ تحميل خلفية جديدة…");
+        if (manual) toast(I18n.t("جارٍ تحميل خلفية جديدة…"));
         Backgrounds.quality = prefs.getInt("bg_q", 0);
         String[] th = smartOn() ? smartTheme() : null;
         Backgrounds.smartQ = th == null ? null : th[1];
@@ -2488,9 +2495,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static final String[] TOPIC_NAMES = {"طبيعة ومناظر", "غيوم وسماء", "بحر وماء", "غابات وجبال",
+    private static final String[] TOPIC_NAMES = I18n.table(new String[] {"طبيعة ومناظر", "غيوم وسماء", "بحر وماء", "غابات وجبال",
             "مدن ليلاً", "نجوم وفضاء", "صحراء", "شلالات وأنهار", "🔥 مدفأة ونار", "🕌 إسلامي متنوع", "🕌 مساجد",
-            "🕋 الكعبة ومكة", "🕌 المدينة المنورة", "🌙 رمضان والهلال"};
+            "🕋 الكعبة ومكة", "🕌 المدينة المنورة", "🌙 رمضان والهلال"});
     private static final String[] TOPIC_Q = {"nature landscape", "clouds sky timelapse", "ocean sea waves",
             "forest mountains", "city night", "stars night sky milky way", "desert dunes", "waterfall river",
             "fireplace fire", "islamic mix", "mosque", "kaaba mecca", "medina mosque", "ramadan crescent moon"};
@@ -2499,9 +2506,9 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final boolean vid = bgVideo();
-        l.add("🎞  نوع الخلفية:  " + (vid ? "فيديو قصير متحرك" : "صور ثابتة"));
-        a.add(() -> choice("نوع الخلفية", new String[]{"صور ثابتة (Bing / ويكيميديا / روابطي)",
-                "فيديو قصير متحرك (ويكيميديا / Pexels / روابطي)"}, vid ? 1 : 0, i -> {
+        l.add(I18n.t("🎞  نوع الخلفية:  {0}", vid ? I18n.t("فيديو قصير متحرك") : I18n.t("صور ثابتة")));
+        a.add(() -> choice(I18n.t("نوع الخلفية"), new String[]{I18n.t("صور ثابتة (Bing / ويكيميديا / روابطي)"),
+                I18n.t("فيديو قصير متحرك (ويكيميديا / Pexels / روابطي)")}, vid ? 1 : 0, i -> {
             prefs.edit().putInt("bg_type", i).apply();
             applyPageCss();
             showBgSettings();
@@ -2510,22 +2517,22 @@ public class MainActivity extends Activity {
             final int src = bgSources();
             StringBuilder sn = new StringBuilder();
             if ((src & Backgrounds.BING) != 0) sn.append("Bing ");
-            if ((src & Backgrounds.WIKI) != 0) sn.append("ويكيميديا ");
-            if ((src & Backgrounds.OWN) != 0) sn.append("روابطي ");
-            if ((src & Backgrounds.ISLAMIC) != 0) sn.append("إسلامية(ويكيميديا) ");
-            if ((src & Backgrounds.PIX_IS) != 0) sn.append("إسلامية(Pixabay) ");
-            if ((src & Backgrounds.PEX_IS) != 0) sn.append("إسلامية(Pexels) ");
-            l.add("🌐  المصادر:  " + (src == 0 ? "متوقفة (خلفية Mawaqit الأصلية)" : sn.toString().trim()));
+            if ((src & Backgrounds.WIKI) != 0) sn.append(I18n.t("ويكيميديا "));
+            if ((src & Backgrounds.OWN) != 0) sn.append(I18n.t("روابطي "));
+            if ((src & Backgrounds.ISLAMIC) != 0) sn.append(I18n.t("إسلامية(ويكيميديا) "));
+            if ((src & Backgrounds.PIX_IS) != 0) sn.append(I18n.t("إسلامية(Pixabay) "));
+            if ((src & Backgrounds.PEX_IS) != 0) sn.append(I18n.t("إسلامية(Pexels) "));
+            l.add(I18n.t("🌐  المصادر:  {0}", src == 0 ? I18n.t("متوقفة (خلفية Mawaqit الأصلية)") : sn.toString().trim()));
             a.add(() -> {
                 final int[] bits = {1, 2, 8, 16, 32, 4};
                 final boolean[] on = new boolean[bits.length];
                 for (int i = 0; i < bits.length; i++) on[i] = (src & bits[i]) != 0;
-                dialog("مصادر الصور (اختر واحداً أو أكثر)")
-                        .setMultiChoiceItems(new String[]{"Bing — صورة اليوم (مناظر عالمية)",
-                                "Wikimedia Commons — مناظر مميزة", "🕌 إسلامية — Wikimedia (مساجد، كعبة، عمارة، زخارف)",
-                                "🕌 إسلامية — Pixabay (يحتاج المفتاح)", "🕌 إسلامية — Pexels (يحتاج المفتاح)",
-                                "روابطي الخاصة"}, on, null)
-                        .setPositiveButton("حفظ", (d, w) -> {
+                dialog(I18n.t("مصادر الصور (اختر واحداً أو أكثر)"))
+                        .setMultiChoiceItems(new String[]{I18n.t("Bing — صورة اليوم (مناظر عالمية)"),
+                                I18n.t("Wikimedia Commons — مناظر مميزة"), I18n.t("🕌 إسلامية — Wikimedia (مساجد، كعبة، عمارة، زخارف)"),
+                                I18n.t("🕌 إسلامية — Pixabay (يحتاج المفتاح)"), I18n.t("🕌 إسلامية — Pexels (يحتاج المفتاح)"),
+                                I18n.t("روابطي الخاصة")}, on, null)
+                        .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                             int v = 0;
                             for (int i = 0; i < bits.length; i++) if (on[i]) v |= bits[i];
                             prefs.edit().putInt("bg_src", v).apply();
@@ -2533,177 +2540,175 @@ public class MainActivity extends Activity {
                             else if (!bgFile().exists()) bgFetch(true);
                             showBgSettings();
                         })
-                        .setNegativeButton("إلغاء", (d, w) -> showBgSettings()).show();
+                        .setNegativeButton(I18n.t("إلغاء"), (d, w) -> showBgSettings()).show();
             });
             final String links = prefs.getString("bg_links", "");
-            l.add("🔗  روابطي الخاصة:  " + Backgrounds.links(links).size() + " رابط  — أضفها من الجوال");
+            l.add(I18n.t("🔗  روابطي الخاصة:  {0} رابط  — أضفها من الجوال", Backgrounds.links(links).size()));
             a.add(this::showLinkInput);
         } else {
             final int vs = bgVSrc();
             StringBuilder sn = new StringBuilder();
-            if ((vs & Backgrounds.V_WIKI) != 0) sn.append("ويكيميديا ");
+            if ((vs & Backgrounds.V_WIKI) != 0) sn.append(I18n.t("ويكيميديا "));
             if ((vs & Backgrounds.V_PEXELS) != 0) sn.append("Pexels ");
             if ((vs & Backgrounds.V_PIXABAY) != 0) sn.append("Pixabay ");
-            if ((vs & Backgrounds.V_OWN) != 0) sn.append("روابطي ");
-            l.add("🌐  مصادر الفيديو:  " + (vs == 0 ? "متوقفة" : sn.toString().trim()));
+            if ((vs & Backgrounds.V_OWN) != 0) sn.append(I18n.t("روابطي "));
+            l.add(I18n.t("🌐  مصادر الفيديو:  {0}", vs == 0 ? I18n.t("متوقفة") : sn.toString().trim()));
             a.add(() -> {
                 final boolean[] on = {(vs & 1) != 0, (vs & 2) != 0, (vs & 8) != 0, (vs & 4) != 0};
-                dialog("مصادر الفيديو (اختر واحداً أو أكثر)")
-                        .setMultiChoiceItems(new String[]{"Wikimedia Commons — بلا مفتاح",
-                                "Pexels — مجاني (يحتاج مفتاح API مجاني)", "Pixabay — مجاني (يحتاج مفتاح API مجاني)",
-                                "روابطي الخاصة (mp4 / webm)"}, on, null)
-                        .setPositiveButton("حفظ", (d, w) -> {
+                dialog(I18n.t("مصادر الفيديو (اختر واحداً أو أكثر)"))
+                        .setMultiChoiceItems(new String[]{I18n.t("Wikimedia Commons — بلا مفتاح"),
+                                I18n.t("Pexels — مجاني (يحتاج مفتاح API مجاني)"), I18n.t("Pixabay — مجاني (يحتاج مفتاح API مجاني)"),
+                                I18n.t("روابطي الخاصة (mp4 / webm)")}, on, null)
+                        .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                             int v = (on[0] ? 1 : 0) | (on[1] ? 2 : 0) | (on[2] ? 8 : 0) | (on[3] ? 4 : 0);
                             prefs.edit().putInt("bg_vsrc", v).apply();
                             if (v == 0) applyPageCss();
                             else if (prefs.getString("bg_vurl", "").isEmpty()) bgFetch(true);
                             showBgSettings();
                         })
-                        .setNegativeButton("إلغاء", (d, w) -> showBgSettings()).show();
+                        .setNegativeButton(I18n.t("إلغاء"), (d, w) -> showBgSettings()).show();
             });
             final String key = prefs.getString("bg_pexels", "");
-            l.add("🔑  مفتاح Pexels:  " + (key.length() > 8 ? "محفوظ ✓" : "غير مُدخل (من pexels.com/api مجاناً)"));
-            a.add(() -> promptText("مفتاح Pexels API", "الصق المفتاح هنا", key, v -> {
+            l.add(I18n.t("🔑  مفتاح Pexels:  {0}", key.length() > 8 ? I18n.t("محفوظ ✓") : I18n.t("غير مُدخل (من pexels.com/api مجاناً)")));
+            a.add(() -> promptText(I18n.t("مفتاح Pexels API"), I18n.t("الصق المفتاح هنا"), key, v -> {
                 prefs.edit().putString("bg_pexels", v).apply();
                 showBgSettings();
             }));
             final String pk = prefs.getString("bg_pixabay", "");
-            l.add("🔑  مفتاح Pixabay:  " + (pk.length() > 8 ? "محفوظ ✓" : "غير مُدخل (من pixabay.com/api/docs مجاناً)"));
-            a.add(() -> promptText("مفتاح Pixabay API", "الصق المفتاح هنا", pk, v -> {
+            l.add(I18n.t("🔑  مفتاح Pixabay:  {0}", pk.length() > 8 ? I18n.t("محفوظ ✓") : I18n.t("غير مُدخل (من pixabay.com/api/docs مجاناً)")));
+            a.add(() -> promptText(I18n.t("مفتاح Pixabay API"), I18n.t("الصق المفتاح هنا"), pk, v -> {
                 prefs.edit().putString("bg_pixabay", v).apply();
                 showBgSettings();
             }));
             final String vl = prefs.getString("bg_vlinks", "");
-            l.add("🔗  روابط فيديو خاصة:  " + Backgrounds.links(vl).size() + " رابط  — أضفها من الجوال");
+            l.add(I18n.t("🔗  روابط فيديو خاصة:  {0} رابط  — أضفها من الجوال", Backgrounds.links(vl).size()));
             a.add(this::showLinkInput);
             String tq = prefs.getString("bg_topic", "nature landscape");
             int ti = Math.max(0, Arrays.asList(TOPIC_Q).indexOf(tq));
-            l.add("🎬  موضوع الفيديو:  " + TOPIC_NAMES[ti]);
-            a.add(() -> choice("موضوع الفيديو", TOPIC_NAMES, ti, i -> {
+            l.add(I18n.t("🎬  موضوع الفيديو:  {0}", TOPIC_NAMES[ti]));
+            a.add(() -> choice(I18n.t("موضوع الفيديو"), TOPIC_NAMES, ti, i -> {
                 prefs.edit().putString("bg_topic", TOPIC_Q[i]).apply();
                 showBgSettings();
             }, this::showBgSettings));
         }
         final boolean daily = prefs.getInt("bg_mode", 0) == 1;
-        l.add("⏱  طريقة التغيير:  " + bgEveryText());
-        a.add(() -> choice("متى تتغير الخلفية؟", new String[]{"كل مدة محددة (دقائق / ساعات / أيام)",
-                "يومياً في ساعة محددة"}, daily ? 1 : 0, i -> {
+        l.add(I18n.t("⏱  طريقة التغيير:  {0}", bgEveryText()));
+        a.add(() -> choice(I18n.t("متى تتغير الخلفية؟"), new String[]{I18n.t("كل مدة محددة (دقائق / ساعات / أيام)"),
+                I18n.t("يومياً في ساعة محددة")}, daily ? 1 : 0, i -> {
             prefs.edit().putInt("bg_mode", i).apply();
             if (i == 0) {
-                choice("وحدة المدة", BG_UNIT_NAMES, prefs.getInt("bg_unit", 1), u -> {
+                choice(I18n.t("وحدة المدة"), BG_UNIT_NAMES, prefs.getInt("bg_unit", 1), u -> {
                     prefs.edit().putInt("bg_unit", u).apply();
-                    numberDialog("عدد " + BG_UNIT_NAMES[u] + " بين كل تغيير وآخر", "bg_every",
+                    numberDialog(I18n.t("عدد {0} بين كل تغيير وآخر", BG_UNIT_NAMES[u]), "bg_every",
                             u == 0 ? 10 : u == 1 ? 6 : 1, 1, u == 0 ? 120 : u == 1 ? 72 : 30, "", null, null,
                             this::showBgSettings, this::showBgSettings);
                 }, this::showBgSettings);
             } else {
-                numberDialog("ساعة التغيير اليومي (0–23)", "bg_hour", 4, 0, 23, "", null, null,
+                numberDialog(I18n.t("ساعة التغيير اليومي (0–23)"), "bg_hour", 4, 0, 23, "", null, null,
                         this::showBgSettings, this::showBgSettings);
             }
         }, this::showBgSettings));
         if (vid) {
-            l.add("📺  طريقة عرض الفيديو:  " + (prefs.getInt("bg_vmode", 2) == 2 ? "أصلي (مشغّل النظام)" : prefs.getInt("bg_vmode", 2) == 1 ? "لوحة رسم" : "مباشر"));
-            a.add(() -> choice("طريقة عرض الفيديو", new String[]{"مباشر داخل الصفحة",
-                    "لوحة رسم داخل الصفحة", "أصلي — مشغّل فيديو النظام (الأفضل)"}, prefs.getInt("bg_vmode", 2), i -> {
+            l.add(I18n.t("📺  طريقة عرض الفيديو:  {0}", prefs.getInt("bg_vmode", 2) == 2 ? I18n.t("أصلي (مشغّل النظام)") : prefs.getInt("bg_vmode", 2) == 1 ? I18n.t("لوحة رسم") : I18n.t("مباشر")));
+            a.add(() -> choice(I18n.t("طريقة عرض الفيديو"), new String[]{I18n.t("مباشر داخل الصفحة"),
+                    I18n.t("لوحة رسم داخل الصفحة"), I18n.t("أصلي — مشغّل فيديو النظام (الأفضل)")}, prefs.getInt("bg_vmode", 2), i -> {
                 prefs.edit().putInt("bg_vmode", i).apply();
                 applyPageCss();
                 showBgSettings();
             }, this::showBgSettings));
         }
- l.add("✨  جودة الصور/الفيديو:  " + new String[]{"عادية", "عالية (1080p / 1920)", "قصوى (صور 2560)"}[prefs.getInt("bg_q", 0) % 3]);
-        a.add(() -> choice("جودة الصور والفيديو", new String[]{"عادية (أخف وأسرع)", "عالية — 1080p / عرض 1920",
-                "قصوى — صور 2560 (الفيديو يبقى 1080p)"}, prefs.getInt("bg_q", 0), i -> {
+ l.add(I18n.t("✨  جودة الصور/الفيديو:  {0}", new String[]{I18n.t("عادية"), I18n.t("عالية (1080p / 1920)"), I18n.t("قصوى (صور 2560)")}[prefs.getInt("bg_q", 0) % 3]));
+        a.add(() -> choice(I18n.t("جودة الصور والفيديو"), new String[]{I18n.t("عادية (أخف وأسرع)"), I18n.t("عالية — 1080p / عرض 1920"),
+                I18n.t("قصوى — صور 2560 (الفيديو يبقى 1080p)")}, prefs.getInt("bg_q", 0), i -> {
             prefs.edit().putInt("bg_q", i).apply();
             bgFetch(true);
             showBgSettings();
         }, this::showBgSettings));
         final int sm = prefs.getInt("bg_sm", 0);
-        l.add("🧠  خلفية ذكية:  " + (sm == 0 ? "متوقفة" : "مفعّلة (" + Integer.bitCount(sm) + " قواعد)"));
+        l.add(I18n.t("🧠  خلفية ذكية:  {0}", sm == 0 ? I18n.t("متوقفة") : I18n.t("مفعّلة ({0} قواعد)", Integer.bitCount(sm))));
         a.add(() -> {
             final int[] bits = {1, 2, 4, 8};
             final boolean[] on = new boolean[4];
             for (int i = 0; i < 4; i++) on[i] = (sm & bits[i]) != 0;
-            dialog("الخلفية الذكية — تختار الموضوع تلقائياً")
-                    .setMultiChoiceItems(new String[]{"حسب الوقت: نهار / غروب / ليل + الفصل",
-                            "حسب الطقس: ثلج / مطر / عاصفة / ضباب / حرّ / صقيع",
-                            "يوم الجمعة: مكة والمدينة",
-                            "قبل الصلاة: مساجد وأجواء الأذان"}, on, null)
-                    .setPositiveButton("حفظ", (d, w) -> {
+            dialog(I18n.t("الخلفية الذكية — تختار الموضوع تلقائياً"))
+                    .setMultiChoiceItems(new String[]{I18n.t("حسب الوقت: نهار / غروب / ليل + الفصل"),
+                            I18n.t("حسب الطقس: ثلج / مطر / عاصفة / ضباب / حرّ / صقيع"),
+                            I18n.t("يوم الجمعة: مكة والمدينة"),
+                            I18n.t("قبل الصلاة: مساجد وأجواء الأذان")}, on, null)
+                    .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                         int v = 0;
                         for (int i = 0; i < 4; i++) if (on[i]) v |= bits[i];
                         prefs.edit().putInt("bg_sm", v).putString("bg_smartkey", "").apply();
                         if (v != 0) bgFetch(true);
                         showBgSettings();
                     })
-                    .setNegativeButton("إلغاء", (d, w) -> showBgSettings()).show();
+                    .setNegativeButton(I18n.t("إلغاء"), (d, w) -> showBgSettings()).show();
         });
         if (vid) {
-            l.add("🔊  صوت الفيديو:  " + (prefs.getInt("bg_vol", 0) == 0 ? "صامت" : prefs.getInt("bg_vol", 0) + "%"));
-            a.add(() -> numberDialog("صوت الفيديو (خفيف = 5–15%)", "bg_vol", 0, 0, 100, "%", "صامت", () -> {
+            l.add(I18n.t("🔊  صوت الفيديو:  {0}", prefs.getInt("bg_vol", 0) == 0 ? I18n.t("صامت") : prefs.getInt("bg_vol", 0) + "%"));
+            a.add(() -> numberDialog(I18n.t("صوت الفيديو (خفيف = 5–15%)"), "bg_vol", 0, 0, 100, "%", I18n.t("صامت"), () -> {
                 float v = prefs.getInt("bg_vol", 0) / 100f;
                 for (int i = 0; i < 2; i++) try {
                     if (vmp[i] != null) vmp[i].setVolume(v, v);
                 } catch (Exception ignored) {
                 }
             }, this::showBgSettings, this::showBgSettings));
-            l.add("🌊  حركة هادئة مستمرة (تقريب بطيء):  " + (prefs.getBoolean("bg_drift", true) ? "نعم" : "لا"));
+            l.add(I18n.t("🌊  حركة هادئة مستمرة (تقريب بطيء):  {0}", prefs.getBoolean("bg_drift", true) ? I18n.t("نعم") : I18n.t("لا")));
             a.add(() -> {
                 prefs.edit().putBoolean("bg_drift", !prefs.getBoolean("bg_drift", true)).apply();
                 applyNativeVideo();
                 showBgSettings();
             });
         }
-        l.add("🎞  مدة الانتقال الناعم بين الخلفيات:  " + prefs.getInt("bg_fade", 2) + " ث");
-        a.add(() -> numberDialog("مدة الانتقال الناعم (ثوانٍ، 0 = فوري)", "bg_fade", 2, 0, 10, " ث", "فوري", null,
+        l.add(I18n.t("🎞  مدة الانتقال الناعم بين الخلفيات:  {0} ث", prefs.getInt("bg_fade", 2)));
+        a.add(() -> numberDialog(I18n.t("مدة الانتقال الناعم (ثوانٍ، 0 = فوري)"), "bg_fade", 2, 0, 10, I18n.t(" ث"), I18n.t("فوري"), null,
                 this::applyPageCss, this::showBgSettings));
-        l.add("🌑  تعتيم الخلفية (لتبقى الأوقات واضحة):  " + prefs.getInt("bg_dim", 35) + "%");
-        a.add(() -> numberDialog("تعتيم الخلفية", "bg_dim", 35, 0, 85, "%", null, this::applyPageCss,
+        l.add(I18n.t("🌑  تعتيم الخلفية (لتبقى الأوقات واضحة):  {0}%", prefs.getInt("bg_dim", 35)));
+        a.add(() -> numberDialog(I18n.t("تعتيم الخلفية"), "bg_dim", 35, 0, 85, "%", null, this::applyPageCss,
                 this::showBgSettings, this::showBgSettings));
-        l.add("🔄  تغيير الخلفية الآن");
+        l.add(I18n.t("🔄  تغيير الخلفية الآن"));
         a.add(() -> {
-            if (!bgEnabled()) toast("اختر مصدراً أولاً");
+            if (!bgEnabled()) toast(I18n.t("اختر مصدراً أولاً"));
             else bgFetch(true);
             showBgSettings();
         });
         String cr = prefs.getString("bg_credit", "");
-        l.add("©  المصدر الحالي:  " + (cr.isEmpty() ? "—" : cr));
+        l.add(I18n.t("©  المصدر الحالي:  {0}", cr.isEmpty() ? "—" : cr));
         a.add(this::showBgSettings);
-        menu("الخلفية من الإنترنت (صور / فيديو)", l, a, this::backToGroup);
+        menu(I18n.t("الخلفية من الإنترنت (صور / فيديو)"), l, a, this::backToGroup);
     }
 
     private void showAdminDialog() {
         final boolean on = adminActive();
         Intent probe = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
         if (!on && probe.resolveActivity(getPackageManager()) == null) {
-            dialog("«مدير الجهاز» غير متاح").setMessage("نظام هذا الجهاز (Fire OS) يحجب شاشة تفعيل «مدير الجهاز» "
-                    + "بالكامل، فلا يمكن استعمالها للنوم هنا. تبقى الشاشة السوداء مع التعتيم الكامل، "
-                    + "ويعمل النوم الحقيقي فقط عند توفر ADB الذاتي.")
-                    .setPositiveButton("حسناً", null).show();
+            dialog(I18n.t("«مدير الجهاز» غير متاح")).setMessage(I18n.t("نظام هذا الجهاز (Fire OS) يحجب شاشة تفعيل «مدير الجهاز» بالكامل، فلا يمكن استعمالها للنوم "
+                        + "هنا. تبقى الشاشة السوداء مع التعتيم الكامل، ويعمل النوم الحقيقي فقط عند توفر ADB الذاتي."))
+                    .setPositiveButton(I18n.t("حسناً"), null).show();
             return;
         }
-        dialog("صلاحية «مدير الجهاز» (نوم الجهاز)")
-                .setMessage("تسمح للانشر بقفل الجهاز/إطفاء الشاشة بعد التعتيم الكامل بدون ADB. "
-                        + "الحالة الحالية: " + (on ? "مفعّلة ✓" : "غير مفعّلة")
-                        + "\n\nعند التفعيل ستظهر نافذة من أندرويد، وافق عليها. وإن لم تناسبك ألغها من هنا.")
-                .setPositiveButton(on ? "إلغاء الصلاحية" : "تفعيل", (d, w) -> {
+        dialog(I18n.t("صلاحية «مدير الجهاز» (نوم الجهاز)"))
+                .setMessage(I18n.t("تسمح للانشر بقفل الجهاز/إطفاء الشاشة بعد التعتيم الكامل بدون ADB. الحالة الحالية: {0}\n"
+                        + "\nعند التفعيل ستظهر نافذة من أندرويد، وافق عليها. وإن لم تناسبك ألغها من هنا.", on ? I18n.t("مفعّلة ✓") : I18n.t("غير مفعّلة")))
+                .setPositiveButton(on ? I18n.t("إلغاء الصلاحية") : I18n.t("تفعيل"), (d, w) -> {
                     try {
                         ComponentName cn = new ComponentName(this, AdminReceiver.class);
                         if (on) {
                             ((DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE)).removeActiveAdmin(cn);
-                            toast("أُلغيت الصلاحية");
+                            toast(I18n.t("أُلغيت الصلاحية"));
                         } else {
                             Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
                             i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, cn);
                             i.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                                    "لقفل الشاشة بعد التعتيم الكامل");
+                                    I18n.t("لقفل الشاشة بعد التعتيم الكامل"));
                             startActivity(i);
                         }
                     } catch (Exception e) {
                         AppLog.error("ADMIN", "request failed", e);
-                        toast("هذا الجهاز لا يدعم هذه الصلاحية");
+                        toast(I18n.t("هذا الجهاز لا يدعم هذه الصلاحية"));
                     }
                 })
-                .setNegativeButton("إغلاق", null).show();
+                .setNegativeButton(I18n.t("إغلاق"), null).show();
     }
 
     // ------------------------------------------------------------- Updates
@@ -2715,13 +2720,13 @@ public class MainActivity extends Activity {
                 if (destroyed) return;
                 prefs.edit().putLong("upd_checked", System.currentTimeMillis()).apply();
                 if (info == null) {
-                    if (manual) dialog("تعذّر فحص التحديث").setMessage(err)
-                            .setPositiveButton("حسناً", null).show();
+                    if (manual) dialog(I18n.t("تعذّر فحص التحديث")).setMessage(err)
+                            .setPositiveButton(I18n.t("حسناً"), null).show();
                     return;
                 }
                 if (info.code <= Updater.currentCode(MainActivity.this)) {
                     pendingInfo = null;
-                    if (manual) toast("أنت على آخر إصدار ✓ (" + Updater.currentName(MainActivity.this) + ")");
+                    if (manual) toast(I18n.t("أنت على آخر إصدار ✓ ({0})", Updater.currentName(MainActivity.this)));
                     return;
                 }
                 pendingInfo = info;
@@ -2738,9 +2743,9 @@ public class MainActivity extends Activity {
                     } else if (prefs.getInt("upd_notified", 0) != info.code) {
                         prefs.edit().putInt("upd_notified", info.code).apply();
                         if (!resumed && Notify.on(MainActivity.this, Notify.UPDATE) && Notify.post(MainActivity.this,
-                                Notify.ID_UPDATE, "تحديث متاح لـ Mawaqit Home", info.name, Notify.openApp(MainActivity.this)
+                                Notify.ID_UPDATE, I18n.t("تحديث متاح لـ Mawaqit Home"), info.name, Notify.openApp(MainActivity.this)
                                         .putExtra("ntf_update", true).putExtra("ntf_time", System.currentTimeMillis()), 0L, 0L)) return;
-                        showBubble("⬆ تحديث متاح: " + info.name + " — ⚙ ← إعدادات Mawaqit Home ← التحديثات",
+                        showBubble(I18n.t("⬆ تحديث متاح: {0} — ⚙ ← إعدادات Mawaqit Home ← التحديثات", info.name),
                                 12000L);
                     }
                 }
@@ -2752,17 +2757,15 @@ public class MainActivity extends Activity {
 
     private void askInstall() {
         if (pendingInfo == null) return;
-        dialog("تحديث متاح").setMessage("الإصدار الجديد: " + pendingInfo.name
-                + "\nإصدارك الحالي: " + Updater.currentName(this)
-                + "\n\nسيُنزَّل ويُثبَّت فوق النسخة الحالية وتبقى كل إعداداتك.")
-                .setPositiveButton("تحديث الآن", (d, w) -> {
+        dialog(I18n.t("تحديث متاح")).setMessage(I18n.t("الإصدار الجديد: {0}\nإصدارك الحالي: {1}\n\nسيُنزَّل ويُثبَّت فوق النسخة الحالية وتبقى كل إعداداتك.", pendingInfo.name, Updater.currentName(this)))
+                .setPositiveButton(I18n.t("تحديث الآن"), (d, w) -> {
                     pendingReturn = null;                       // do not step back into the settings menu
                     handler.post(() -> {
                         if (topDlg != null) topDlg.dismiss();
                     });
                     downloadUpdate(true);
                 })
-                .setNegativeButton("لاحقاً", null).show();
+                .setNegativeButton(I18n.t("لاحقاً"), null).show();
     }
 
     /** interactive = the user asked: show progress, then install right away. */
@@ -2773,10 +2776,10 @@ public class MainActivity extends Activity {
             return;
         }
         updBusy = true;
-        if (interactive) showBubble("⬇ جارٍ تنزيل التحديث…", 0L);
+        if (interactive) showBubble(I18n.t("⬇ جارٍ تنزيل التحديث…"), 0L);
         Updater.download(this, pendingInfo, new Updater.DownloadCb() {
             @Override public void progress(int pct) {
-                if (interactive && !destroyed) bubble.setText("⬇ جارٍ تنزيل التحديث… " + pct + "%");
+                if (interactive && !destroyed) bubble.setText(I18n.t("⬇ جارٍ تنزيل التحديث… {0}%", pct));
             }
 
             @Override public void done(File apk, String err) {
@@ -2785,7 +2788,7 @@ public class MainActivity extends Activity {
                 if (apk == null) {
                     if (interactive) {
                         hideBubble();
-                        dialog("فشل التنزيل").setMessage(err).setPositiveButton("حسناً", null).show();
+                        dialog(I18n.t("فشل التنزيل")).setMessage(err).setPositiveButton(I18n.t("حسناً"), null).show();
                     }
                     return;
                 }
@@ -2801,7 +2804,7 @@ public class MainActivity extends Activity {
         if (readyApk == null || updBusy) return;
         updBusy = true;
         long idle = background ? SystemClock.elapsedRealtime() - lastInput : 0L;
-        if (!background) showBubble("⚙ جارٍ تثبيت التحديث… سيعاد تشغيل التطبيق", 0L);
+        if (!background) showBubble(I18n.t("⚙ جارٍ تثبيت التحديث… سيعاد تشغيل التطبيق"), 0L);
         final File apkF = readyApk;
         Updater.install(this, readyApk, idle, new AdbShell.Callback() {
             @Override public void done(boolean ok, String output) {
@@ -2813,11 +2816,11 @@ public class MainActivity extends Activity {
                 if (ok) return;
                 if (background) return;
                 // No ADB on this device (phone / new Google TV): use the system installer instead.
-                showBubble("⚙ فتح مثبّت أندرويد… وافق على التحديث", 8000L);
-                Updater.installViaSession(MainActivity.this, apkF, () -> dialog("تعذّر تثبيت التحديث")
-                        .setMessage("لم ينجح التثبيت. اسمح لـ Mawaqit Home بتثبيت التطبيقات من "
-                                + "إعدادات أندرويد (تثبيت تطبيقات غير معروفة) ثم أعد المحاولة.\n\n" + output)
-                        .setPositiveButton("حسناً", null).show());
+                showBubble(I18n.t("⚙ فتح مثبّت أندرويد… وافق على التحديث"), 8000L);
+                Updater.installViaSession(MainActivity.this, apkF, () -> dialog(I18n.t("تعذّر تثبيت التحديث"))
+                        .setMessage(I18n.t("لم ينجح التثبيت. اسمح لـ Mawaqit Home بتثبيت التطبيقات من إعدادات أندرويد (تثبيت تطبيقات "
+                        + "غير معروفة) ثم أعد المحاولة.\n\n{0}", output))
+                        .setPositiveButton(I18n.t("حسناً"), null).show());
             }
         });
     }
@@ -2826,10 +2829,10 @@ public class MainActivity extends Activity {
 
     // ---- fonts, text scale, accent colour
 
-    static final String[] FONT_NAMES = {"الخط الافتراضي للنظام", "Tajawal — عصري واضح", "Almarai — حديث مريح",
+    static final String[] FONT_NAMES = I18n.table(new String[] {"الخط الافتراضي للنظام", "Tajawal — عصري واضح", "Almarai — حديث مريح",
             "Amiri — نسخ كلاسيكي", "Scheherazade — خط المصحف", "Lalezar — عناوين عريضة",
             "Cairo — عصري أنيق", "Noto Naskh — نسخ مريح", "Noto Kufi — كوفي حديث", "Reem Kufi — كوفي هندسي",
-            "El Messiri — فخم", "Aref Ruqaa — رقعة", "Mada — بسيط نظيف", "Changa — جريء", "Markazi — كتابي"};
+            "El Messiri — فخم", "Aref Ruqaa — رقعة", "Mada — بسيط نظيف", "Changa — جريء", "Markazi — كتابي"});
     private static final String[][] FONT_FILES = {null, {"Tajawal-Regular", "Tajawal-Bold"},
             {"Almarai-Regular", "Almarai-Bold"}, {"Amiri-Regular", "Amiri-Bold"},
             {"ScheherazadeNew-Regular", "ScheherazadeNew-Bold"}, {"Lalezar-Regular", "Lalezar-Regular"},
@@ -2838,7 +2841,7 @@ public class MainActivity extends Activity {
             {"ElMessiri-Regular", "ElMessiri-Bold"}, {"ArefRuqaa-Regular", "ArefRuqaa-Bold"},
             {"Mada-Regular", "Mada-Bold"}, {"Changa-Regular", "Changa-Bold"},
             {"MarkaziText-Regular", "MarkaziText-Bold"}};
-    static final String[] ACC_NAMES = {"ذهبي", "أبيض", "أخضر", "أزرق", "وردي", "برتقالي", "سماوي"};
+    static final String[] ACC_NAMES = I18n.table(new String[] {"ذهبي", "أبيض", "أخضر", "أزرق", "وردي", "برتقالي", "سماوي"});
     private static final int[] ACC = {0xFFF4C95D, 0xFFFFFFFF, 0xFF7BE0A0, 0xFF6AB7FF, 0xFFFF8FC0,
             0xFFFFA14A, 0xFF5FE3E3};
     private Typeface tfReg = Typeface.DEFAULT, tfBold = Typeface.DEFAULT_BOLD;
@@ -2952,7 +2955,7 @@ public class MainActivity extends Activity {
 
         nameLabel = text(13, false);
         nameLabel.setGravity(Gravity.CENTER);
-        nameLabel.setTextDirection(View.TEXT_DIRECTION_RTL);
+        nameLabel.setTextDirection(I18n.textDir());
         nameLabel.setEllipsize(TextUtils.TruncateAt.END);
         strip.addView(nameLabel);
 
@@ -2961,11 +2964,11 @@ public class MainActivity extends Activity {
         applyStripStyle();
     }
 
-    private static final String[] STRIP_STYLES = {"داكن", "شفاف", "متدرج أخضر (مثل الصفحة)",
-            "يتبع لون الصفحة تلقائياً"};
+    private static final String[] STRIP_STYLES = I18n.table(new String[] {"داكن", "شفاف", "متدرج أخضر (مثل الصفحة)",
+            "يتبع لون الصفحة تلقائياً"});
 
-    static final String[] PAL_NAMES = {"أخضر زمردي", "أزرق ليلي", "بنفسجي", "ذهبي بنّي", "رمادي فحمي",
-            "أحمر عنابي", "تركوازي", "وردي", "برتقالي", "أسود نقي", "أزرق سماوي", "زيتي", "لون مخصص…"};
+    static final String[] PAL_NAMES = I18n.table(new String[] {"أخضر زمردي", "أزرق ليلي", "بنفسجي", "ذهبي بنّي", "رمادي فحمي",
+            "أحمر عنابي", "تركوازي", "وردي", "برتقالي", "أسود نقي", "أزرق سماوي", "زيتي", "لون مخصص…"});
     static final int[] PAL_TOP = {0xFF14503C, 0xFF16396B, 0xFF4A2A78, 0xFF6B4A14, 0xFF3A4048, 0xFF6E1E2E, 0xFF0F6B6B, 0xFF8A2F5C, 0xFF9A4A10, 0xFF1A1A1A, 0xFF1E6FA8, 0xFF4A5A1C};
     static final int[] PAL_BOT = {0xFF04140E, 0xFF050E22, 0xFF150A26, 0xFF1E1404, 0xFF0C0E10, 0xFF1E050C, 0xFF03181A, 0xFF220A18, 0xFF241002, 0xFF000000, 0xFF06182A, 0xFF121804};
 
@@ -3093,7 +3096,7 @@ public class MainActivity extends Activity {
     private void buildBubble() {
         bubble = text(18, true);
         bubble.setTextColor(0xFFF4C95D);
-        bubble.setTextDirection(View.TEXT_DIRECTION_RTL);
+        bubble.setTextDirection(I18n.textDir());
         bubble.setGravity(Gravity.CENTER);
         bubble.setPadding(dp(22), dp(10), dp(22), dp(10));
         GradientDrawable bg = new GradientDrawable();
@@ -3168,8 +3171,8 @@ public class MainActivity extends Activity {
             Tab tb = tabs.get(i);
             TextView t = text(19, false);
             t.setText(tb.icon + "   " + tb.name);
-            t.setTextDirection(View.TEXT_DIRECTION_RTL);
-            t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+            t.setTextDirection(I18n.textDir());
+            t.setGravity(I18n.start() | Gravity.CENTER_VERTICAL);
             t.setPadding(dp(14), 0, dp(14), 0);
             t.setFocusable(true);
             t.setClickable(true);
@@ -3247,7 +3250,7 @@ public class MainActivity extends Activity {
     // ---- upright phones: detected from the screen itself, see PortraitLayout
 
     /** Which way the app is shown: 0 automatic (TV wide; phones and tablets as they are held), 1 wide, 2 upright. */
-    private static final String[] ORIENT_NAMES = {"تلقائي (حسب الشاشة ومسكة الجهاز)", "عرضي دائماً", "طولي دائماً"};
+    private static final String[] ORIENT_NAMES = I18n.table(new String[] {"تلقائي (حسب الشاشة ومسكة الجهاز)", "عرضي دائماً", "طولي دائماً"});
 
     private void applyOrientation(SharedPreferences p) {
         if (isTvDevice(this)) {
@@ -3451,26 +3454,26 @@ public class MainActivity extends Activity {
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showPortraitSettings;
         final int m = Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)));
-        l.add("🔄  شكل الشاشة:  " + ORIENT_NAMES[m]);
-        a.add(() -> choice("شكل الشاشة", ORIENT_NAMES, m, i -> {
+        l.add(I18n.t("🔄  شكل الشاشة:  {0}", ORIENT_NAMES[m]));
+        a.add(() -> choice(I18n.t("شكل الشاشة"), ORIENT_NAMES, m, i -> {
             prefs.edit().putInt("po_mode", i).apply();
             applyOrientation(prefs);
             showPortraitSettings();
         }, back));
-        l.add("🔠  حجم خط الأوقات بالشكل الطولي:  " + prefs.getInt("po_text", 100) + "%");
-        a.add(() -> numberDialog("حجم خط الأوقات (طولي)", "po_text", 100, 60, 130, "%", null, this::relayout, back, back));
-        l.add("🌦  مساحة بطاقات الطقس والعدّاد:  " + prefs.getInt("po_cards", 25) + "%");
-        a.add(() -> numberDialog("مساحة البطاقات تحت الصلوات (طولي)", "po_cards", 25, 10, 45, "%", null, this::relayout, back, back));
-        l.add("☰  صفوف أيقونات التطبيقات:  " + Math.max(1, Math.min(3, prefs.getInt("po_rows", 1))));
-        a.add(() -> choice("صفوف الأيقونات (طولي)", new String[]{"صف واحد", "صفان", "ثلاثة صفوف"},
+        l.add(I18n.t("🔠  حجم خط الأوقات بالشكل الطولي:  {0}%", prefs.getInt("po_text", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم خط الأوقات (طولي)"), "po_text", 100, 60, 130, "%", null, this::relayout, back, back));
+        l.add(I18n.t("🌦  مساحة بطاقات الطقس والعدّاد:  {0}%", prefs.getInt("po_cards", 25)));
+        a.add(() -> numberDialog(I18n.t("مساحة البطاقات تحت الصلوات (طولي)"), "po_cards", 25, 10, 45, "%", null, this::relayout, back, back));
+        l.add(I18n.t("☰  صفوف أيقونات التطبيقات:  {0}", Math.max(1, Math.min(3, prefs.getInt("po_rows", 1)))));
+        a.add(() -> choice(I18n.t("صفوف الأيقونات (طولي)"), new String[]{I18n.t("صف واحد"), I18n.t("صفان"), I18n.t("ثلاثة صفوف")},
                 Math.max(1, Math.min(3, prefs.getInt("po_rows", 1))) - 1, i -> {
                     prefs.edit().putInt("po_rows", i + 1).apply();
                     relayout();
                     showPortraitSettings();
                 }, back));
-        l.add("🔲  حجم الأيقونات:  " + prefs.getInt("po_tile", 60) + " dp");
-        a.add(() -> numberDialog("حجم أيقونات الشريط (طولي)", "po_tile", 60, 40, 100, " dp", null, this::relayout, back, back));
-        menu("📱 الشكل الطولي (الجوال)", l, a, this::showGroupScreen);
+        l.add(I18n.t("🔲  حجم الأيقونات:  {0} dp", prefs.getInt("po_tile", 60)));
+        a.add(() -> numberDialog(I18n.t("حجم أيقونات الشريط (طولي)"), "po_tile", 60, 40, 100, " dp", null, this::relayout, back, back));
+        menu(I18n.t("📱 الشكل الطولي (الجوال)"), l, a, this::showGroupScreen);
     }
 
     private void onSized(int w, int h) {
@@ -3621,27 +3624,27 @@ public class MainActivity extends Activity {
         String text;
         int dot, bgc;
         if (!WakeScheduler.mosqueChosen(prefs)) {
-            text = "🕌 اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: ⚙ الإعدادات ← المسجد والوقت ← رابط صفحة المسجد";
+            text = I18n.t("🕌 اختر مسجدك لتظهر أوقات الصلاة ويُرفع الأذان: ⚙ الإعدادات ← المسجد والوقت ← رابط صفحة المسجد");
             dot = 0;
             bgc = 0xE68A5200;
         } else if (!have && !mqFailed) {                    // first start: nothing went wrong, the page is still being read
-            text = "⏳ جارٍ قراءة الأوقات…";
+            text = I18n.t("⏳ جارٍ قراءة الأوقات…");
             dot = 0xFFF4C95D;
             bgc = 0x59000000;
         } else if (!have) {
-            text = "⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ";
+            text = I18n.t("⚠ تعذّر جلب أوقات الصلاة الصحيحة من صفحة المسجد — لن يُرفع الأذان حتى تُقرأ");
             dot = 0;
             bgc = 0xCCB3261E;
         } else if (mismatch) {
-            text = "⚠ أوقات التطبيق لا تطابق صفحة المسجد — " + prefs.getString("mq_match_txt", "");
+            text = I18n.t("⚠ أوقات التطبيق لا تطابق صفحة المسجد — {0}", prefs.getString("mq_match_txt", ""));
             dot = 0;
             bgc = 0xCCB3261E;
         } else if (fresh) {
-            text = "● أونلاين";
+            text = I18n.t("● أونلاين");
             dot = 0xFF34D058;
             bgc = 0x59000000;
         } else {
-            text = "⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم";
+            text = I18n.t("⚠ تعذّر جلب الأوقات من صفحة المسجد — الأذان بأوقات المسجد المحفوظة لليوم");
             dot = 0;
             bgc = 0xCCB3261E;
         }
@@ -3798,12 +3801,12 @@ public class MainActivity extends Activity {
 
     private void buildTabs() {
         tabs.clear();
-        tabs.add(mkTab("fav", "المفضلة", "★", K_FAV, null));
-        tabs.add(mkTab("tv", "تطبيقات التلفزيون", "📺", K_TV, null));
-        tabs.add(mkTab("mobile", "تطبيقات الجوال", "📱", K_MOBILE, null));
-        tabs.add(mkTab("all", "كل التطبيقات", "🗂", K_ALL, null));
+        tabs.add(mkTab("fav", I18n.t("المفضلة"), "★", K_FAV, null));
+        tabs.add(mkTab("tv", I18n.t("تطبيقات التلفزيون"), "📺", K_TV, null));
+        tabs.add(mkTab("mobile", I18n.t("تطبيقات الجوال"), "📱", K_MOBILE, null));
+        tabs.add(mkTab("all", I18n.t("كل التطبيقات"), "🗂", K_ALL, null));
         for (Cat c : cats) tabs.add(mkTab(c.id, c.name, c.icon, K_CUSTOM, c));
-        tabs.add(mkTab("sys", "الإعدادات", "⚙️", K_SYS, null));
+        tabs.add(mkTab("sys", I18n.t("الإعدادات"), "⚙️", K_SYS, null));
     }
 
     private int tabIndexById(String id) {
@@ -3903,14 +3906,14 @@ public class MainActivity extends Activity {
             }
             if (list.isEmpty()) {
                 TextView hint = text(15, false);
-                hint.setTextDirection(View.TEXT_DIRECTION_RTL);
+                hint.setTextDirection(I18n.textDir());
                 hint.setPadding(dp(14), 0, dp(14), 0);
                 hint.setGravity(Gravity.CENTER_VERTICAL);
                 hint.setText(tab.kind == K_FAV
-                        ? "لا توجد مفضلة بعد. اضغط مطولاً على OK فوق أي تطبيق واختر «إضافة إلى المفضلة» ★"
+                        ? I18n.t("لا توجد مفضلة بعد. اضغط مطولاً على OK فوق أي تطبيق واختر «إضافة إلى المفضلة» ★")
                         : tab.kind == K_CUSTOM
-                        ? "التصنيف فارغ. اضغط مطولاً على OK فوق أي تطبيق واختر «التصنيفات»، أو من ⚙ ← الشريط والتصنيفات"
-                        : "لا توجد تطبيقات هنا");
+                        ? I18n.t("التصنيف فارغ. اضغط مطولاً على OK فوق أي تطبيق واختر «التصنيفات»، أو من ⚙ ← الشريط والتصنيفات")
+                        : I18n.t("لا توجد تطبيقات هنا"));
                 lines.get(0).addView(hint);
             }
         }
@@ -4028,9 +4031,9 @@ public class MainActivity extends Activity {
         return f;
     }
 
-    static final String[] ICON_STYLES = {"الأصلية كما هي", "مربع بزوايا مدورة", "دائرة", "مجسّمة (ظل وتدرج)",
+    static final String[] ICON_STYLES = I18n.table(new String[] {"الأصلية كما هي", "مربع بزوايا مدورة", "دائرة", "مجسّمة (ظل وتدرج)",
             "مسطحة (لون واحد)", "زجاجية شفافة", "تملأ الإطار (مدورة)", "تملأ الإطار (دائرة)", "مربع حاد",
-            "▭ مستطيلة (بانر التطبيق إن وُجد)", "▭ مستطيلة مجسّمة"};
+            "▭ مستطيلة (بانر التطبيق إن وُجد)", "▭ مستطيلة مجسّمة"});
 
     private boolean rectIcons() {
         return prefs.getInt("icon_style", 0) >= 9 && !portrait();     // phone apps have no banners: square tiles
@@ -4444,8 +4447,8 @@ public class MainActivity extends Activity {
             tt.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(21));
             tt.setTypeface(tf(true));
             tt.setTextColor(acc());
-            tt.setTextDirection(View.TEXT_DIRECTION_RTL);
-            tt.setGravity((centerTitle ? Gravity.CENTER_HORIZONTAL : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
+            tt.setTextDirection(I18n.textDir());
+            tt.setGravity((centerTitle ? Gravity.CENTER_HORIZONTAL : I18n.start()) | Gravity.CENTER_VERTICAL);
             tt.setPadding(dp(16), dp(14), dp(16), dp(10));
             root.addView(tt, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -4509,8 +4512,8 @@ public class MainActivity extends Activity {
                 mt.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(16));
                 mt.setTextColor(Color.WHITE);
                 mt.setLineSpacing(0f, 1.15f);
-                mt.setTextDirection(View.TEXT_DIRECTION_RTL);
-                mt.setGravity(Gravity.RIGHT);
+                mt.setTextDirection(I18n.textDir());
+                mt.setGravity(I18n.start());
                 mt.setPadding(dp(16), dp(4), dp(16), dp(8));
                 sv.addView(mt, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -4570,7 +4573,7 @@ public class MainActivity extends Activity {
             }
             if (!any) {                                    // plain close button
                 TextView bt = new TextView(MainActivity.this);
-                bt.setText("إغلاق");
+                bt.setText(I18n.t("إغلاق"));
                 bt.setTextColor(Color.WHITE);
                 bt.setGravity(Gravity.CENTER);
                 bt.setMinHeight(dp(46));
@@ -4705,8 +4708,8 @@ public class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(17));
         t.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_selected}, {}},
                 new int[]{acc(), 0xFFFFFFFF}));
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
-        t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        t.setTextDirection(I18n.textDir());
+        t.setGravity(I18n.start() | Gravity.CENTER_VERTICAL);
         t.setPadding(dp(18), dp(11), dp(18), dp(11));
         t.setMinHeight(dp(50));
         GradientDrawable on = new GradientDrawable();
@@ -4745,11 +4748,11 @@ public class MainActivity extends Activity {
             pendingAt = android.os.SystemClock.elapsedRealtime();
             pick.on(which);
         });
-        if (back != null) b.setNegativeButton("رجوع", (d, w) -> {
+        if (back != null) b.setNegativeButton(I18n.t("رجوع"), (d, w) -> {
             pendingReturn = null;
             back.run();
         });
-        else b.setNegativeButton("إغلاق", (d, w) -> pendingReturn = null);
+        else b.setNegativeButton(I18n.t("إغلاق"), (d, w) -> pendingReturn = null);
         final Dlg d = b.create();
         d.show();
         final ListView lv = d.getListView();
@@ -4801,20 +4804,19 @@ public class MainActivity extends Activity {
      * pick a number on that scale, like the Tizen app. 0 = leave the TV as it is.
      */
     private void tvVolumeDialog(final String title, final String key, final String zero, final Runnable back) {
-        toast("جاري قراءة صوت التلفاز…");
+        toast(I18n.t("جاري قراءة صوت التلفاز…"));
         TvVolume.bg(() -> {
             final TvVolume.Level lv = TvVolume.read(this);
             final String why = lv == null ? TvVolume.whyNot(this) : null;
             runOnUiThread(() -> {
                 if (isFinishing()) return;
                 if (lv == null) {
-                    dialog("صوت التلفاز").setMessage("تعذّرت قراءة رقم صوت التلفاز الآن:\n" + why
-                            + "\n\nيبقى صوت الأذان بالنسبة المئوية.")
-                            .setPositiveButton("حسناً", (d, w) -> back.run()).show();
+                    dialog(I18n.t("صوت التلفاز")).setMessage(I18n.t("تعذّرت قراءة رقم صوت التلفاز الآن:\n{0}\n\nيبقى صوت الأذان بالنسبة المئوية.", why))
+                            .setPositiveButton(I18n.t("حسناً"), (d, w) -> back.run()).show();
                     return;
                 }
                 AppLog.info("TVVOL", "read " + lv.cur + " of " + lv.max + " (" + lv.src + ")");
-                numberDialog(title + " — الآن " + lv.cur + " من " + lv.max + " • " + lv.srcName(), key, 0, 0, lv.max,
+                numberDialog(I18n.t("{0} — الآن {1} من {2} • {3}", title, lv.cur, lv.max, lv.srcName()), key, 0, 0, lv.max,
                         "", zero, null, back, back);
             });
         });
@@ -4833,10 +4835,10 @@ public class MainActivity extends Activity {
         tv.setTextColor(acc());
         tv.setGravity(Gravity.CENTER);
         TextView hint = text(13, false);
-        hint.setTextDirection(View.TEXT_DIRECTION_RTL);
+        hint.setTextDirection(I18n.textDir());
         hint.setSingleLine(false);
         hint.setGravity(Gravity.CENTER);
-        hint.setText("▲ ▶ زيادة  •  ▼ ◀ نقصان  •  الضغط المطوّل يسرّع  •  OK حفظ");
+        hint.setText(I18n.t("▲ ▶ زيادة  •  ▼ ◀ نقصان  •  الضغط المطوّل يسرّع  •  OK حفظ"));
         final Runnable refresh = () -> {
             tv.setText(val[0] == 0 && zero != null ? zero : val[0] + unit);
             prefs.edit().putInt(key, val[0]).apply();
@@ -4877,10 +4879,10 @@ public class MainActivity extends Activity {
             if (back != null) back.run();
         };
         final Dlg d = dialog(title).setView(box)
-                .setPositiveButton("حفظ", (dd, w) -> {
+                .setPositiveButton(I18n.t("حفظ"), (dd, w) -> {
                     if (done != null) done.run();
                 })
-                .setNegativeButton("إلغاء", (dd, w) -> restore.run())
+                .setNegativeButton(I18n.t("إلغاء"), (dd, w) -> restore.run())
                 .create();
         d.setOnCancelListener(x -> restore.run());
         d.setOnKeyListener((dd, code, ev) -> {
@@ -4924,8 +4926,8 @@ public class MainActivity extends Activity {
             TextView a = new TextView(this);
             a.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(16));
             a.setTextColor(Color.WHITE);
-            a.setTextDirection(View.TEXT_DIRECTION_RTL);
-            a.setGravity(Gravity.RIGHT);
+            a.setTextDirection(I18n.textDir());
+            a.setGravity(I18n.start());
             a.setLineSpacing(0f, 1.15f);
             a.setText(rtl);
             box.addView(a, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -4948,7 +4950,7 @@ public class MainActivity extends Activity {
         }
         sv.addView(box);
         DlgBuilder b = dialog(title).setView(sv);
-        b.setPositiveButton(posLabel == null ? "حسناً" : posLabel, (d, w) -> {
+        b.setPositiveButton(posLabel == null ? I18n.t("حسناً") : posLabel, (d, w) -> {
             if (pos != null) pos.run();
         });
         if (neuLabel != null) b.setNeutralButton(neuLabel, (d, w) -> {
@@ -4972,7 +4974,7 @@ public class MainActivity extends Activity {
             else if (first.equals("#restore")) restoreSettings();
             else if (first.equals("#reload")) {
                 webView.reload();
-                toast("جارٍ تحديث الصفحة…");
+                toast(I18n.t("جارٍ تحديث الصفحة…"));
             }
             return;
         }
@@ -4992,7 +4994,7 @@ public class MainActivity extends Activity {
         }
         AdbShell.run(this, "am start -a " + s.actions[0], new AdbShell.Callback() {
             @Override public void done(boolean ok, String output) {
-                if (!ok) toast("غير متاح (جرّب ⚙ ← إعدادات Mawaqit Home ← اتصال ADB الذاتي)");
+                if (!ok) toast(I18n.t("غير متاح (جرّب ⚙ ← إعدادات Mawaqit Home ← اتصال ADB الذاتي)"));
             }
         });
     }
@@ -5001,23 +5003,23 @@ public class MainActivity extends Activity {
         final boolean fav = favs.contains(a.pkg);
         final List<String> items = new ArrayList<>();
         final List<Runnable> acts = new ArrayList<>();
-        items.add("↔ تحريك");
+        items.add(I18n.t("↔ تحريك"));
         acts.add(() -> startMove(a));
-        items.add(fav ? "★ حذف من المفضلة" : "☆ إضافة إلى المفضلة");
+        items.add(fav ? I18n.t("★ حذف من المفضلة") : I18n.t("☆ إضافة إلى المفضلة"));
         acts.add(() -> toggleFavorite(a));
-        items.add("📂 التصنيفات…");
+        items.add(I18n.t("📂 التصنيفات…"));
         acts.add(() -> {
             if (cats.isEmpty()) {
-                toast("لا توجد تصنيفات مخصصة بعد: ⚙ ← الشريط والتصنيفات");
+                toast(I18n.t("لا توجد تصنيفات مخصصة بعد: ⚙ ← الشريط والتصنيفات"));
             } else {
                 chooseAppCategories(a);
             }
         });
-        items.add("🙈 إخفاء من اللانشر");
+        items.add(I18n.t("🙈 إخفاء من اللانشر"));
         acts.add(() -> hideApp(a));
-        items.add("ℹ معلومات التطبيق");
+        items.add(I18n.t("ℹ معلومات التطبيق"));
         acts.add(() -> openPackageScreen(APP_DETAILS_ACTION, a.pkg));
-        items.add("🗑 إلغاء التثبيت");
+        items.add(I18n.t("🗑 إلغاء التثبيت"));
         acts.add(() -> openPackageScreen(Intent.ACTION_DELETE, a.pkg));
         dialog(a.label).setItems(items.toArray(new String[0]), (d, which) -> acts.get(which).run())
                 .show();
@@ -5030,9 +5032,9 @@ public class MainActivity extends Activity {
             names[i] = cats.get(i).icon + "  " + cats.get(i).name;
             on[i] = cats.get(i).pkgs.contains(a.pkg);
         }
-        dialog("تصنيفات: " + a.label)
+        dialog(I18n.t("تصنيفات: {0}", a.label))
                 .setMultiChoiceItems(names, on, (d, which, checked) -> on[which] = checked)
-                .setPositiveButton("حفظ", (d, w) -> {
+                .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                     for (int i = 0; i < on.length; i++) {
                         Cat c = cats.get(i);
                         c.pkgs.remove(a.pkg);
@@ -5041,7 +5043,7 @@ public class MainActivity extends Activity {
                     saveCats();
                     showTab(currentTab, -1);
                 })
-                .setNegativeButton("إلغاء", null).show();
+                .setNegativeButton(I18n.t("إلغاء"), null).show();
     }
 
     private void openPackageScreen(String action, String pkg) {
@@ -5050,7 +5052,7 @@ public class MainActivity extends Activity {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception e) {
-            toast("غير متاح على هذا الجهاز");
+            toast(I18n.t("غير متاح على هذا الجهاز"));
         }
     }
 
@@ -5078,11 +5080,11 @@ public class MainActivity extends Activity {
     }
 
     private static String minLabel(int m) {
-        return m == 0 ? "متوقف" : m + " د";
+        return m == 0 ? I18n.t("متوقف") : I18n.t("{0} د", m);
     }
 
     private static String onOff(boolean b) {
-        return b ? "تشغيل" : "إيقاف";
+        return b ? I18n.t("تشغيل") : I18n.t("إيقاف");
     }
 
     private static int indexOf(int[] arr, int v, int def) {
@@ -5095,32 +5097,31 @@ public class MainActivity extends Activity {
         curScreen = "top";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🕌  الأذان:  " + onOff(prefs.getBoolean("adhan_on", false)) + "  •  الصوت، التنبيه، الدعاء، ما بعده");
+        l.add(I18n.t("🕌  الأذان:  {0}  •  الصوت، التنبيه، الدعاء، ما بعده", onOff(prefs.getBoolean("adhan_on", false))));
         a.add(this::showAdhanSettings);
-        l.add("🕋  الإقامة:  " + onOff(prefs.getBoolean("iq_on", false)) + "  •  العدّاد ومدّة الصلاة");
+        l.add(I18n.t("🕋  الإقامة:  {0}  •  العدّاد ومدّة الصلاة", onOff(prefs.getBoolean("iq_on", false))));
         a.add(this::showIqamaSettings);
-        l.add("📖  القرآن الكريم:  الاستماع، القراءة المجدولة، القارئ، المظهر");
+        l.add(I18n.t("📖  القرآن الكريم:  الاستماع، القراءة المجدولة، القارئ، المظهر"));
         a.add(this::showQuranSettings);
-        l.add("📿  الأذكار:  الصباح، المساء، النوم، بعد الصلاة");
+        l.add(I18n.t("📿  الأذكار:  الصباح، المساء، النوم، بعد الصلاة"));
         a.add(this::showAzkarSettings);
-        l.add("🕒  المسجد والوقت:  رابط المسجد، الساعة، المنطقة الزمنية");
+        l.add(I18n.t("🕒  المسجد والوقت:  رابط المسجد، الساعة، المنطقة الزمنية"));
         a.add(this::showGroupMosque);
-        l.add("🗓  المناسبات والعدّادات:  رمضان، العيد، الأيام البيض، أحداثي");
+        l.add(I18n.t("🗓  المناسبات والعدّادات:  رمضان، العيد، الأيام البيض، أحداثي"));
         a.add(this::showGroupEvents);
-        l.add("🖥  الشاشة والمظهر:  الطقس، القمر، الخلفية، الخط والألوان");
+        l.add(I18n.t("🖥  الشاشة والمظهر:  الطقس، القمر، الخلفية، الخط والألوان"));
         a.add(this::showGroupScreen);
-        l.add("☰  شريط التطبيقات:  الأيقونات، الشريط، قائمة التصنيفات");
+        l.add(I18n.t("☰  شريط التطبيقات:  الأيقونات، الشريط، قائمة التصنيفات"));
         a.add(this::showStripHome);
-        l.add("🌙  التعتيم وحماية الشاشة:  الليل، شاشة التوقف، إطفاء الجهاز");
+        l.add(I18n.t("🌙  التعتيم وحماية الشاشة:  الليل، شاشة التوقف، إطفاء الجهاز"));
         a.add(this::showGroupSleep);
-        l.add("📺  التلفاز والجهاز:  الشاشة الرئيسية، الإقلاع، Home Assistant، ADB");
+        l.add(I18n.t("📺  التلفاز والجهاز:  الشاشة الرئيسية، الإقلاع، Home Assistant، ADB"));
         a.add(this::showGroupSystem);
-        l.add("☁  المزامنة والنسخ الاحتياطي:  " + (RemoteSync.configured(prefs) ? "المزامنة تعمل" : "المزامنة متوقفة"));
+        l.add(I18n.t("☁  المزامنة والنسخ الاحتياطي:  {0}", RemoteSync.configured(prefs) ? I18n.t("المزامنة تعمل") : I18n.t("المزامنة متوقفة")));
         a.add(this::showGroupSync);
-        l.add("🛠  الصيانة والتحديثات:  " + (pendingInfo != null ? "⬆ تحديث متاح  •  " : "")
-                + "الحالة، السجل، الإصدار " + Updater.currentName(this));
+        l.add(I18n.t("🛠  الصيانة والتحديثات:  {0}الحالة، السجل، الإصدار {1}", pendingInfo != null ? I18n.t("⬆ تحديث متاح  •  ") : "", Updater.currentName(this)));
         a.add(this::showGroupMaint);
-        menu("إعدادات Mawaqit Home", l, a, null);
+        menu(I18n.t("إعدادات Mawaqit Home"), l, a, null);
     }
 
     /** The settings screen that was open, so a change that rebuilds the screen (font, rows…) comes back to it. */
@@ -5171,7 +5172,7 @@ public class MainActivity extends Activity {
     /** Makes Mawaqit Home the default Home app: through self-ADB when it works, else by opening the system chooser. */
     private void forceLauncher(final boolean manual) {
         if (isDefaultHome()) {
-            if (manual) toast("اللانشر هو الشاشة الرئيسية ✓");
+            if (manual) toast(I18n.t("اللانشر هو الشاشة الرئيسية ✓"));
             return;
         }
         prefs.edit().putLong("home_try_at", System.currentTimeMillis()).apply();
@@ -5182,7 +5183,7 @@ public class MainActivity extends Activity {
                     + getPackageName() + " 0", (ok, out) -> {
                 boolean now = isDefaultHome();
                 AppLog.info("HOME", "result: " + now + " " + out);
-                if (manual) toast(now ? "تم: اللانشر هو الشاشة الرئيسية ✓" : "لم ينجح بالأمر — اختر Mawaqit Home من النافذة التالية");
+                if (manual) toast(now ? I18n.t("تم: اللانشر هو الشاشة الرئيسية ✓") : I18n.t("لم ينجح بالأمر — اختر Mawaqit Home من النافذة التالية"));
                 if (!now && manual) openHomeChooser();
             });
             return;
@@ -5194,7 +5195,7 @@ public class MainActivity extends Activity {
     /** Switches the Home-button service on: by itself (WRITE_SECURE_SETTINGS), through self-ADB, or with help. */
     private void enableHomeWatch(final boolean manual) {
         if (HomeWatch.enabled(this) || HomeWatch.enableSelf(this)) {
-            if (manual) toast("زر Home يفتح Mawaqit Home ✓");
+            if (manual) toast(I18n.t("زر Home يفتح Mawaqit Home ✓"));
             return;
         }
         prefs.edit().putLong("hw_try_at", System.currentTimeMillis()).apply();
@@ -5205,7 +5206,7 @@ public class MainActivity extends Activity {
                 boolean on = HomeWatch.enabled(this);
                 AppLog.info("HOMEWATCH", "adb enable -> " + on);
                 if (manual) {
-                    if (on) toast("تم ✓ زر Home يفتح Mawaqit Home");
+                    if (on) toast(I18n.t("تم ✓ زر Home يفتح Mawaqit Home"));
                     else showHomeWatchHelp();
                 }
             });
@@ -5216,19 +5217,21 @@ public class MainActivity extends Activity {
 
     private void showHomeWatchHelp() {
         String pkg = getPackageName();
-        showInfo("تفعيل زر Home",
-                "على Fire TV لا يمكن تفعيلها من الجهاز نفسه. نفّذ مرة واحدة من الكمبيوتر (نفس الشبكة، تصحيح ADB مفعّل) هذين الأمرين، "
-                        + "وبعدها يفعّلها التطبيق بنفسه دائماً حتى بعد التحديث وإعادة التشغيل:",
-                "adb connect IP-الجهاز\nadb shell pm grant " + pkg + " android.permission.WRITE_SECURE_SETTINGS\n"
-                        + "adb shell settings put secure enabled_accessibility_services " + pkg + "/" + HomeWatch.class.getName()
-                        + "\nadb shell settings put secure accessibility_enabled 1",
-                "فتح إعدادات إمكانية الوصول", () -> {
+        showInfo(I18n.t("تفعيل زر Home"),
+                I18n.t("على Fire TV لا يمكن تفعيلها من الجهاز نفسه. نفّذ مرة واحدة من الكمبيوتر (نفس الشبكة، تصحيح "
+                        + "ADB مفعّل) هذين الأمرين، وبعدها يفعّلها التطبيق بنفسه دائماً حتى بعد التحديث وإعادة "
+                        + "التشغيل:"),
+                I18n.t("adb connect IP-الجهاز\n"
+                        + "adb shell pm grant {0} android.permission.WRITE_SECURE_SETTINGS\n"
+                        + "adb shell settings put secure enabled_accessibility_services {1}/{2}\n"
+                        + "adb shell settings put secure accessibility_enabled 1", pkg, pkg, HomeWatch.class.getName()),
+                I18n.t("فتح إعدادات إمكانية الوصول"), () -> {
                     try {
                         startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
                     } catch (Exception e) {
-                        toast("غير متاحة على هذا الجهاز");
+                        toast(I18n.t("غير متاحة على هذا الجهاز"));
                     }
-                }, "حسناً", null, null, null);
+                }, I18n.t("حسناً"), null, null, null);
     }
 
     private void openSystemHome() {
@@ -5239,13 +5242,13 @@ public class MainActivity extends Activity {
                 String p = r.activityInfo.packageName;
                 if (p.equals(getPackageName()) || p.equals("com.android.settings")) continue;
                 startActivity(new Intent(h).setClassName(p, r.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                toast("واجهة الجهاز الأصلية — يعود Mawaqit Home تلقائياً بعد 3 دقائق");
+                toast(I18n.t("واجهة الجهاز الأصلية — يعود Mawaqit Home تلقائياً بعد 3 دقائق"));
                 return;
             }
         } catch (Exception e) {
             AppLog.error("HOME", "open system home failed", e);
         }
-        toast("لم أجد واجهة الجهاز الأصلية");
+        toast(I18n.t("لم أجد واجهة الجهاز الأصلية"));
     }
 
     private void openHomeChooser() {
@@ -5256,13 +5259,13 @@ public class MainActivity extends Activity {
         }
         try {
             Intent h = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(Intent.createChooser(h, "اختر Mawaqit Home واضغط «دائماً»"));
+            startActivity(Intent.createChooser(h, I18n.t("اختر Mawaqit Home واضغط «دائماً»")));
             return;
         } catch (Exception ignored) {
         }
-        showInfo("اجعل اللانشر الرئيسي", "جهازك لا يعرض شاشة اختيار الشاشة الرئيسية. من الكمبيوتر بأمر ADB:",
+        showInfo(I18n.t("اجعل اللانشر الرئيسي"), I18n.t("جهازك لا يعرض شاشة اختيار الشاشة الرئيسية. من الكمبيوتر بأمر ADB:"),
                 "adb shell cmd package set-home-activity " + getPackageName() + "/" + MainActivity.class.getName(),
-                "حسناً", null, null, null, null, null);
+                I18n.t("حسناً"), null, null, null, null, null);
     }
 
     // ---- settings: grouped menus
@@ -5285,29 +5288,29 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         String u = url == null ? "" : url.replaceFirst("^https://(www\\.)?", "");
-        l.add("🔗  رابط صفحة المسجد (mawaqit):  " + (u.length() > 42 ? u.substring(0, 41) + "…" : u));
+        l.add(I18n.t("🔗  رابط صفحة المسجد (mawaqit):  {0}", u.length() > 42 ? u.substring(0, 41) + "…" : u));
         a.add(this::promptUrl);
-        l.add("🕒  الوقت والتاريخ والمنطقة الزمنية");
+        l.add(I18n.t("🕒  الوقت والتاريخ والمنطقة الزمنية"));
         a.add(this::showTimeSettings);
-        l.add("🟢  حالة أوقات الصلاة بأعلى الشاشة (أونلاين):  " + onOff(prefs.getBoolean("times_badge", true)));
+        l.add(I18n.t("🟢  حالة أوقات الصلاة بأعلى الشاشة (أونلاين):  {0}", onOff(prefs.getBoolean("times_badge", true))));
         a.add(() -> {
             prefs.edit().putBoolean("times_badge", !prefs.getBoolean("times_badge", true)).apply();
             updateTimesBadge();
             showGroupMosque();
         });
-        menu("🕒 المسجد والوقت", l, a, this::showLauncherSettings);
+        menu(I18n.t("🕒 المسجد والوقت"), l, a, this::showLauncherSettings);
     }
 
     // ---- where to go when an adhan / reading ends (AfterEvent)
 
-    private static final String[] AFTER_MODES = {"الصفحة الرئيسية للانشر", "آخر تطبيق، فقط إذا كان يشغّل فيديو أو صوتاً",
-            "آخر تطبيق مفتوح، حتى بدون تشغيل", "تطبيق معيّن…"};
+    private static final String[] AFTER_MODES = I18n.table(new String[] {"الصفحة الرئيسية للانشر", "آخر تطبيق، فقط إذا كان يشغّل فيديو أو صوتاً",
+            "آخر تطبيق مفتوح، حتى بدون تشغيل", "تطبيق معيّن…"});
 
     private String afterLabel(String ev) {
         int m = AfterEvent.mode(prefs, ev);
         if (m != AfterEvent.APP) return AFTER_MODES[m];
         AppEntry e = byPkg.get(prefs.getString(AfterEvent.appKey(ev), ""));
-        return e == null ? "التطبيق المختار غير مثبّت (الصفحة الرئيسية)" : "فتح " + e.label;
+        return e == null ? I18n.t("التطبيق المختار غير مثبّت (الصفحة الرئيسية)") : I18n.t("فتح {0}", e.label);
     }
 
     /** The one row of an event ("after the adhan: …"); it goes into that event's own settings page. */
@@ -5330,7 +5333,7 @@ public class MainActivity extends Activity {
     private void chooseAfterApp(final String name, final String ev, final Runnable back) {
         final List<AppEntry> all = new ArrayList<>(entries);
         if (all.isEmpty()) {
-            toast("لا توجد تطبيقات مثبّتة");
+            toast(I18n.t("لا توجد تطبيقات مثبّتة"));
             back.run();
             return;
         }
@@ -5338,7 +5341,7 @@ public class MainActivity extends Activity {
         String cur = AfterEvent.mode(prefs, ev) == AfterEvent.APP ? prefs.getString(AfterEvent.appKey(ev), "") : "";
         String[] names = new String[all.size()];
         for (int i = 0; i < names.length; i++) names[i] = all.get(i).label;
-        choice(name + " — اختر التطبيق", names, indexOfPkg(all, cur), i -> {
+        choice(I18n.t("{0} — اختر التطبيق", name), names, indexOfPkg(all, cur), i -> {
             prefs.edit().putInt(AfterEvent.key(ev), AfterEvent.APP).putString(AfterEvent.appKey(ev), all.get(i).pkg).apply();
             back.run();
         }, () -> chooseAfter(name, ev, back));
@@ -5348,11 +5351,11 @@ public class MainActivity extends Activity {
         openTab("events", this::showGroupEvents);
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🗓  المناسبات الهجرية والتذكير (عرفة، عاشوراء، الأيام البيض…)");
+        l.add(I18n.t("🗓  المناسبات الهجرية والتذكير (عرفة، عاشوراء، الأيام البيض…)"));
         a.add(this::showOccSettings);
-        l.add("⏳  العدّادات (رمضان، العيد، الفجر والمغرب، أحداثي):  " + onOff(prefs.getBoolean("cd_show", false)));
+        l.add(I18n.t("⏳  العدّادات (رمضان، العيد، الفجر والمغرب، أحداثي):  {0}", onOff(prefs.getBoolean("cd_show", false))));
         a.add(this::showCountdownSettings);
-        menu("🗓 المناسبات والعدّادات", l, a, this::showLauncherSettings);
+        menu(I18n.t("🗓 المناسبات والعدّادات"), l, a, this::showLauncherSettings);
     }
 
     private void showGroupScreen() {
@@ -5360,33 +5363,42 @@ public class MainActivity extends Activity {
         curScreen = "screen";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🌦  بطاقة الطقس:  " + onOff(prefs.getBoolean("w_show", true)));
+        int li = Math.max(0, Arrays.asList(I18n.CODES).indexOf(I18n.lang()));
+        l.add(I18n.t("🌐  اللغة / Language:  {0}", I18n.NAMES[li]));
+        a.add(() -> choice(I18n.t("اللغة / Language"), I18n.NAMES, li, i -> {
+            prefs.edit().putString(I18n.KEY, I18n.CODES[i]).apply();
+            I18n.use(I18n.CODES[i]);
+            AppLog.info("SETTINGS", "language " + I18n.lang());
+            KeepAlive.sync(this);
+            recreate();
+        }, this::showGroupScreen));
+        l.add(I18n.t("🌦  بطاقة الطقس:  {0}", onOff(prefs.getBoolean("w_show", true))));
         a.add(this::showWeatherSettings);
-        l.add("🌙  القمر حسب طوره:  " + onOff(prefs.getBoolean("moon_show", true)));
+        l.add(I18n.t("🌙  القمر حسب طوره:  {0}", onOff(prefs.getBoolean("moon_show", true))));
         a.add(this::showMoonSettings);
-        l.add("🖼  صور الخلفية من الإنترنت:  " + (bgEnabled() ? "تعمل" : "متوقفة"));
+        l.add(I18n.t("🖼  صور الخلفية من الإنترنت:  {0}", bgEnabled() ? I18n.t("تعمل") : I18n.t("متوقفة")));
         a.add(this::showBgSettings);
-        l.add("⏱  حجم ثواني الساعة:  " + prefs.getInt("pg_sec", 100) + "% من الساعة والدقائق");
-        a.add(() -> numberDialog("حجم الثواني (100 = بحجم الساعة والدقائق)", "pg_sec", 100, 30, 100, "%", null,
+        l.add(I18n.t("⏱  حجم ثواني الساعة:  {0}% من الساعة والدقائق", prefs.getInt("pg_sec", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم الثواني (100 = بحجم الساعة والدقائق)"), "pg_sec", 100, 30, 100, "%", null,
                 this::applyPageCss, this::showGroupScreen, this::showGroupScreen));
-        l.add("🎯  تحريك عناصر صفحة المواقيت");
+        l.add(I18n.t("🎯  تحريك عناصر صفحة المواقيت"));
         a.add(this::showPageElements);
-        l.add("📛  اسم الجهاز بأعلى الشاشة:  " + onOff(prefs.getBoolean("dev_name", true)));
+        l.add(I18n.t("📛  اسم الجهاز بأعلى الشاشة:  {0}", onOff(prefs.getBoolean("dev_name", true))));
         a.add(() -> {
             prefs.edit().putBoolean("dev_name", !prefs.getBoolean("dev_name", true)).apply();
             updateDevLabel();
             updateTimesBadge();
             showGroupScreen();
         });
-        l.add("✨  أفضل شكل لهذه الشاشة");
+        l.add(I18n.t("✨  أفضل شكل لهذه الشاشة"));
         a.add(this::showBestLook);
         if (!isTvDevice(this)) {
-            l.add("📱  الشكل الطولي / العرضي:  " + ORIENT_NAMES[Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)))]);
+            l.add(I18n.t("📱  الشكل الطولي / العرضي:  {0}", ORIENT_NAMES[Math.max(0, Math.min(2, prefs.getInt("po_mode", 0)))]));
             a.add(this::showPortraitSettings);
         }
-        l.add("🎨  الخط والألوان والأصوات وقائمة الإعدادات");
+        l.add(I18n.t("🎨  الخط والألوان والأصوات وقائمة الإعدادات"));
         a.add(this::showMotionSettings);
-        menu("🖥 الشاشة والمظهر", l, a, this::showLauncherSettings);
+        menu(I18n.t("🖥 الشاشة والمظهر"), l, a, this::showLauncherSettings);
     }
 
     private void showGroupSleep() {
@@ -5394,16 +5406,16 @@ public class MainActivity extends Activity {
         curScreen = "sleep";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🌒  التعتيم الليلي بين العشاء والفجر:  " + onOff(prefs.getBoolean("nd_on", true)));
+        l.add(I18n.t("🌒  التعتيم الليلي بين العشاء والفجر:  {0}", onOff(prefs.getBoolean("nd_on", true))));
         a.add(this::showNightSettings);
-        l.add("💤  حماية الشاشة وشاشة التوقف وإطفاء الجهاز");
+        l.add(I18n.t("💤  حماية الشاشة وشاشة التوقف وإطفاء الجهاز"));
         a.add(this::showSaverSettings);
-        l.add("🖥  تحريك الشاشة قليلاً (يحمي من الاحتراق):  " + onOff(prefs.getBoolean("px_shift", true)));
+        l.add(I18n.t("🖥  تحريك الشاشة قليلاً (يحمي من الاحتراق):  {0}", onOff(prefs.getBoolean("px_shift", true))));
         a.add(() -> {
             prefs.edit().putBoolean("px_shift", !prefs.getBoolean("px_shift", true)).apply();
             showGroupSleep();
         });
-        menu("🌙 التعتيم وحماية الشاشة", l, a, this::showLauncherSettings);
+        menu(I18n.t("🌙 التعتيم وحماية الشاشة"), l, a, this::showLauncherSettings);
     }
 
     private void showGroupSystem() {
@@ -5411,13 +5423,13 @@ public class MainActivity extends Activity {
         curScreen = "system";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🏠  Mawaqit Home هو الشاشة الرئيسية:  " + (isDefaultHome() ? "مفعّل ✓" : "غير مفعّل ✗ — اضغط للتفعيل"));
+        l.add(I18n.t("🏠  Mawaqit Home هو الشاشة الرئيسية:  {0}", isDefaultHome() ? I18n.t("مفعّل ✓") : I18n.t("غير مفعّل ✗ — اضغط للتفعيل")));
         a.add(() -> {
             forceLauncher(true);
             handler.postDelayed(this::showGroupSystem, 1500L);
         });
-        l.add("⌂  زر Home في جهاز التحكم يفتح Mawaqit Home:  " + (!prefs.getBoolean("home_watch", true) ? "متوقف"
-                : HomeWatch.enabled(this) ? "يعمل ✓" : "غير مفعّل ✗ — اضغط للتفعيل"));
+        l.add(I18n.t("⌂  زر Home في جهاز التحكم يفتح Mawaqit Home:  {0}", !prefs.getBoolean("home_watch", true) ? I18n.t("متوقف")
+                : HomeWatch.enabled(this) ? I18n.t("يعمل ✓") : I18n.t("غير مفعّل ✗ — اضغط للتفعيل")));
         a.add(() -> {
             if (!HomeWatch.enabled(this) && prefs.getBoolean("home_watch", true)) {
                 enableHomeWatch(true);
@@ -5427,40 +5439,40 @@ public class MainActivity extends Activity {
                 showGroupSystem();
             }
         });
-        l.add("🚀  التشغيل عند إقلاع الجهاز:  " + onOff(prefs.getBoolean("boot", true)));
+        l.add(I18n.t("🚀  التشغيل عند إقلاع الجهاز:  {0}", onOff(prefs.getBoolean("boot", true))));
         a.add(() -> {
             prefs.edit().putBoolean("boot", !prefs.getBoolean("boot", true)).apply();
             showGroupSystem();
         });
-        l.add("🛡  بعد الإقلاع: إعادته للواجهة وتثبيته رئيسياً:  " + onOff(prefs.getBoolean("boot_guard", true)));
+        l.add(I18n.t("🛡  بعد الإقلاع: إعادته للواجهة وتثبيته رئيسياً:  {0}", onOff(prefs.getBoolean("boot_guard", true))));
         a.add(() -> {
             prefs.edit().putBoolean("boot_guard", !prefs.getBoolean("boot_guard", true)).apply();
             showGroupSystem();
         });
         l.add("🏡  Home Assistant:  " + onOff(HaHook.on(prefs)));
         a.add(this::showHaSettings);
-        l.add("🔌  اتصال ADB الذاتي:  " + (AdbShell.selfBlocked(this) ? "محظور" : "متاح"));
+        l.add(I18n.t("🔌  اتصال ADB الذاتي:  {0}", AdbShell.selfBlocked(this) ? I18n.t("محظور") : I18n.t("متاح")));
         a.add(this::showAdbDialog);
         if (Platform.get(this) == Platform.FIRE_TV || AdbShell.selfBlocked(this) || AdbBridge.on(this)) {
-            l.add("🌉  جسر ADB:  " + bridgeState());
+            l.add(I18n.t("🌉  جسر ADB:  {0}", bridgeState()));
             a.add(this::showBridge);
         }
-        l.add("🔒  مدير الجهاز (لإطفاء الشاشة):  " + (adminActive() ? "مفعّل" : "غير مفعّل"));
+        l.add(I18n.t("🔒  مدير الجهاز (لإطفاء الشاشة):  {0}", adminActive() ? I18n.t("مفعّل") : I18n.t("غير مفعّل")));
         a.add(this::showAdminDialog);
-        l.add("⚙  فتح إعدادات الجهاز (أندرويد / Fire TV)");
+        l.add(I18n.t("⚙  فتح إعدادات الجهاز (أندرويد / Fire TV)"));
         a.add(() -> {
             HomeWatch.suspend(this, 5 * 60_000L);
             try {
                 startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Exception e) {
-                toast("تعذّر فتح الإعدادات");
+                toast(I18n.t("تعذّر فتح الإعدادات"));
             }
         });
-        l.add("🏠  فتح واجهة الجهاز الأصلية (3 دقائق)");
+        l.add(I18n.t("🏠  فتح واجهة الجهاز الأصلية (3 دقائق)"));
         a.add(this::openSystemHome);
-        l.add("ℹ  هذا الجهاز:  " + Platform.name(this) + "  •  HDMI-CEC " + (Platform.canCec(this) ? "متاح" : "غير متاح"));
+        l.add(I18n.t("ℹ  هذا الجهاز:  {0}  •  HDMI-CEC {1}", Platform.name(this), Platform.canCec(this) ? I18n.t("متاح") : I18n.t("غير متاح")));
         a.add(this::showGroupSystem);
-        menu("📺 التلفاز والجهاز", l, a, this::showLauncherSettings);
+        menu(I18n.t("📺 التلفاز والجهاز"), l, a, this::showLauncherSettings);
     }
 
     private void showGroupSync() {
@@ -5468,11 +5480,11 @@ public class MainActivity extends Activity {
         curScreen = "sync";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("☁  المزامنة والتحكم عن بعد (GitHub):  " + onOff(RemoteSync.configured(prefs)));
+        l.add(I18n.t("☁  المزامنة والتحكم عن بعد (GitHub):  {0}", onOff(RemoteSync.configured(prefs))));
         a.add(this::showSyncSettings);
-        l.add("💾  النسخ الاحتياطي وملفات التعريف (رمضان وغيره)");
+        l.add(I18n.t("💾  النسخ الاحتياطي وملفات التعريف (رمضان وغيره)"));
         a.add(this::showBackupMenu);
-        menu("☁ المزامنة والنسخ الاحتياطي", l, a, this::showLauncherSettings);
+        menu(I18n.t("☁ المزامنة والنسخ الاحتياطي"), l, a, this::showLauncherSettings);
     }
 
     private void showGroupMaint() {
@@ -5480,26 +5492,26 @@ public class MainActivity extends Activity {
         curScreen = "maint";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📊  لوحة الحالة (كود الجهاز، الإنترنت، الصفحة، الأوقات)");
+        l.add(I18n.t("📊  لوحة الحالة (كود الجهاز، الإنترنت، الصفحة، الأوقات)"));
         a.add(this::showStatus);
-        l.add("🔄  التحديثات:  " + (pendingInfo != null ? "⬆ " + pendingInfo.name + " متاح" : Updater.currentName(this)));
+        l.add(I18n.t("🔄  التحديثات:  {0}", pendingInfo != null ? I18n.t("⬆ {0} متاح", pendingInfo.name) : Updater.currentName(this)));
         a.add(this::showUpdateSettings);
-        l.add("🔗  العناوين ورموز QR (الأخطاء أونلاين، التحكم عن بعد، السجل)");
+        l.add(I18n.t("🔗  العناوين ورموز QR (الأخطاء أونلاين، التحكم عن بعد، السجل)"));
         a.add(this::showLinks);
-        l.add("📋  سجل الأخطاء ومشاركته");
+        l.add(I18n.t("📋  سجل الأخطاء ومشاركته"));
         a.add(this::showLogDialog);
-        l.add("🔒  مراقب تجمّد الصفحة (يعيد التحميل تلقائياً):  " + onOff(prefs.getBoolean("watchdog", true)));
+        l.add(I18n.t("🔒  مراقب تجمّد الصفحة (يعيد التحميل تلقائياً):  {0}", onOff(prefs.getBoolean("watchdog", true))));
         a.add(() -> {
             prefs.edit().putBoolean("watchdog", !prefs.getBoolean("watchdog", true)).apply();
             showGroupMaint();
         });
-        l.add("🔁  إعادة تشغيل التطبيق");
+        l.add(I18n.t("🔁  إعادة تشغيل التطبيق"));
         a.add(this::restartApp);
-        l.add("↩  إعادة ضبط اللانشر");
+        l.add(I18n.t("↩  إعادة ضبط اللانشر"));
         a.add(this::showReset);
-        l.add("ℹ  حول التطبيق:  الإصدار " + Updater.currentName(this));
+        l.add(I18n.t("ℹ  حول التطبيق:  الإصدار {0}", Updater.currentName(this)));
         a.add(this::showAbout);
-        menu("🛠 الصيانة والتحديثات", l, a, this::showLauncherSettings);
+        menu(I18n.t("🛠 الصيانة والتحديثات"), l, a, this::showLauncherSettings);
     }
 
     private void restartApp() {
@@ -5521,68 +5533,68 @@ public class MainActivity extends Activity {
     private String statusText() {
         long now = System.currentTimeMillis();
         StringBuilder sb = new StringBuilder();
-        sb.append("🌐 الإنترنت: ").append(online() ? "متصل ✓" : "غير متصل ✗").append("\n");
-        sb.append("📄 الصفحة: ").append(pageOk ? "تعمل ✓" : "لم تُحمَّل ✗");
-        if (pageLoadedAt > 0) sb.append("\n      آخر تحميل: ").append(TimeCfg.dateTime(prefs, pageLoadedAt));
+        sb.append(I18n.t("🌐 الإنترنت: ")).append(online() ? I18n.t("متصل ✓") : I18n.t("غير متصل ✗")).append("\n");
+        sb.append(I18n.t("📄 الصفحة: ")).append(pageOk ? I18n.t("تعمل ✓") : I18n.t("لم تُحمَّل ✗"));
+        if (pageLoadedAt > 0) sb.append(I18n.t("\n      آخر تحميل: ")).append(TimeCfg.dateTime(prefs, pageLoadedAt));
         sb.append("\n");
         long ts = prefs.getLong("prayers_ts", 0L);
-        sb.append("🕌 أوقات الصلاة: ");
+        sb.append(I18n.t("🕌 أوقات الصلاة: "));
         if (ts > 0) {
-            sb.append(prefs.getString("prayers_src", "—")).append("\n      آخر قراءة: ")
+            sb.append(prefs.getString("prayers_src", "—")).append(I18n.t("\n      آخر قراءة: "))
                     .append(TimeCfg.dateTime(prefs, ts));
-        } else sb.append("لم تُقرأ بعد");
+        } else sb.append(I18n.t("لم تُقرأ بعد"));
         sb.append("\n");
         long nw = prefs.getLong("next_wake", 0L);
-        sb.append("⏰ الإيقاظ القادم: ").append(nw > 0 ? TimeCfg.dateTime(prefs, nw) : "غير مجدول").append("\n");
-        sb.append("🌦 الطقس: ");
+        sb.append(I18n.t("⏰ الإيقاظ القادم: ")).append(nw > 0 ? TimeCfg.dateTime(prefs, nw) : I18n.t("غير مجدول")).append("\n");
+        sb.append(I18n.t("🌦 الطقس: "));
         if (weatherAt > 0) {
-            sb.append(currentCity()).append("\n      آخر تحديث: ").append(TimeCfg.dateTime(prefs, weatherAt));
-        } else sb.append(weatherFailed ? "فشل التحميل ✗" : "جارٍ التحميل…");
+            sb.append(currentCity()).append(I18n.t("\n      آخر تحديث: ")).append(TimeCfg.dateTime(prefs, weatherAt));
+        } else sb.append(weatherFailed ? I18n.t("فشل التحميل ✗") : I18n.t("جارٍ التحميل…"));
         sb.append("\n");
         int as = prefs.getInt("adb_state", 0);
-        sb.append("🔌 ADB الذاتي: ").append(as == 0 ? "لم يُجرَّب بعد" : as == 1 ? "يعمل ✓" : "غير متصل ✗").append("\n");
-        sb.append("🔖 كود الجهاز: ").append(deviceCode()).append('\n');
-        sb.append("🔄 الإصدار: ").append(Updater.currentName(this));
-        if (pendingInfo != null) sb.append("   ⬆ متاح: ").append(pendingInfo.name);
+        sb.append(I18n.t("🔌 ADB الذاتي: ")).append(as == 0 ? I18n.t("لم يُجرَّب بعد") : as == 1 ? I18n.t("يعمل ✓") : I18n.t("غير متصل ✗")).append("\n");
+        sb.append(I18n.t("🔖 كود الجهاز: ")).append(deviceCode()).append('\n');
+        sb.append(I18n.t("🔄 الإصدار: ")).append(Updater.currentName(this));
+        if (pendingInfo != null) sb.append(I18n.t("   ⬆ متاح: ")).append(pendingInfo.name);
         sb.append("\n");
-        sb.append("🕒 الآن: ").append(TimeCfg.dateTime(prefs, now)).append("\n      ")
-                .append(TimeCfg.zoneId()).append(TimeCfg.dst() ? " — توقيت صيفي" : " — توقيت شتوي").append("\n");
+        sb.append(I18n.t("🕒 الآن: ")).append(TimeCfg.dateTime(prefs, now)).append("\n      ")
+                .append(TimeCfg.zoneId()).append(TimeCfg.dst() ? I18n.t(" — توقيت صيفي") : I18n.t(" — توقيت شتوي")).append("\n");
         if (Updater.skewAt > 0) {
             double sec = Math.abs(Updater.skewMs) / 1000.0;
-            sb.append("⏱ ساعة الجهاز مقابل الإنترنت: ")
-                    .append(sec < 2 ? "مضبوطة ✓" : String.format(Locale.US, "%.0f ث %s", sec,
-                            Updater.skewMs > 0 ? "متأخرة" : "متقدمة")).append("\n");
+            sb.append(I18n.t("⏱ ساعة الجهاز مقابل الإنترنت: "))
+                    .append(sec < 2 ? I18n.t("مضبوطة ✓") : String.format(Locale.US, I18n.t("%.0f ث %s"), sec,
+                            Updater.skewMs > 0 ? I18n.t("متأخرة") : I18n.t("متقدمة"))).append("\n");
         }
         File f = AppLog.file();
-        sb.append("📋 السجل: ").append(f != null ? (f.length() / 1024) + " KB" : "—");
+        sb.append(I18n.t("📋 السجل: ")).append(f != null ? (f.length() / 1024) + " KB" : "—");
         return sb.toString();
     }
 
     /** The permanent code of this device (DeviceId), left to right inside Arabic text. */
     private String deviceCode() {
         String c = DeviceId.code(this);
-        return c.isEmpty() ? "يظهر بعد أول اتصال بالإنترنت" : "\u2066" + c + "\u2069";
+        return c.isEmpty() ? I18n.t("يظهر بعد أول اتصال بالإنترنت") : "\u2066" + c + "\u2069";
     }
 
     private void showStatus() {
-        showInfo("لوحة الحالة", statusText(), null, "حسناً", null, "تحديث", this::showStatus,
+        showInfo(I18n.t("لوحة الحالة"), statusText(), null, I18n.t("حسناً"), null, I18n.t("تحديث"), this::showStatus,
                 null, null);
     }
 
     private void showReset() {
-        showInfo("إعادة ضبط اللانشر",
-                "• إعادة الإعدادات: يعيد المظهر والأوقات وكل الخيارات إلى الأصل، ويحتفظ بالمفضلة "
-                        + "والتصنيفات والتطبيقات المخفية والرابط. الشكل يصبح مثل أول تثبيت: مرتّباً حسب مقاس هذه الشاشة.\n\n"
-                        + "• إعادة كاملة: يمسح كل شيء (عدا اتصال ADB).",
-                null, "إعادة الإعدادات", () -> doReset(false), "إعادة كاملة", () -> doReset(true),
-                "إلغاء", null);
+        showInfo(I18n.t("إعادة ضبط اللانشر"),
+                I18n.t("• إعادة الإعدادات: يعيد المظهر والأوقات وكل الخيارات إلى الأصل، ويحتفظ بالمفضلة والتصنيفات "
+                        + "والتطبيقات المخفية والرابط. الشكل يصبح مثل أول تثبيت: مرتّباً حسب مقاس هذه الشاشة.\n"
+                        + "\n• إعادة كاملة: يمسح كل شيء (عدا اتصال ADB)."),
+                null, I18n.t("إعادة الإعدادات"), () -> doReset(false), I18n.t("إعادة كاملة"), () -> doReset(true),
+                I18n.t("إلغاء"), null);
     }
 
     private void doReset(boolean full) {
         java.util.Set<String> soft = new java.util.HashSet<>(Arrays.asList(
                 "favs", "order", "hidden", "cats", "url_v2"));
         java.util.Set<String> always = new java.util.HashSet<>(Arrays.asList(
-                "last_code", "adb_state", "adb_ts"));
+                "last_code", "adb_state", "adb_ts", I18n.KEY));
         Map<String, Object> keep = new HashMap<>();
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
             if (always.contains(e.getKey()) || e.getKey().startsWith("br_") || (!full && soft.contains(e.getKey()))) {
@@ -5602,7 +5614,7 @@ public class MainActivity extends Activity {
         ed.apply();
         lastPos.clear();
         AppLog.info("SETTINGS", "reset " + (full ? "full" : "settings"));
-        toast("تمت إعادة الضبط");
+        toast(I18n.t("تمت إعادة الضبط"));
         recreate();
     }
 
@@ -5611,48 +5623,48 @@ public class MainActivity extends Activity {
     private static final String[] TZ_IDS = {"", "Europe/Berlin", "Europe/London", "Europe/Paris",
             "Europe/Istanbul", "Asia/Riyadh", "Asia/Dubai", "Asia/Amman", "Asia/Damascus",
             "Asia/Baghdad", "Africa/Cairo", "Africa/Casablanca", "America/New_York", "UTC"};
-    private static final String[] TZ_NAMES = {"تلقائي (حسب ساعة الجهاز)", "ألمانيا — برلين",
+    private static final String[] TZ_NAMES = I18n.table(new String[] {"تلقائي (حسب ساعة الجهاز)", "ألمانيا — برلين",
             "بريطانيا — لندن", "فرنسا — باريس", "تركيا — إسطنبول", "السعودية — الرياض",
             "الإمارات — دبي", "الأردن — عمّان", "سوريا — دمشق", "العراق — بغداد", "مصر — القاهرة",
-            "المغرب — الدار البيضاء", "أمريكا — نيويورك", "UTC", "كتابة معرّف يدوياً…"};
+            "المغرب — الدار البيضاء", "أمريكا — نيويورك", "UTC", "كتابة معرّف يدوياً…"});
 
     private void showTimeSettings() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final boolean h24 = prefs.getBoolean("h24", true);
-        l.add("🕒  نظام الساعة:  " + (h24 ? "24 ساعة" : "12 ساعة"));
-        a.add(() -> choice("نظام الساعة", new String[]{"24 ساعة", "12 ساعة (ص / م)"}, h24 ? 0 : 1,
+        l.add(I18n.t("🕒  نظام الساعة:  {0}", h24 ? I18n.t("24 ساعة") : I18n.t("12 ساعة")));
+        a.add(() -> choice(I18n.t("نظام الساعة"), new String[]{I18n.t("24 ساعة"), I18n.t("12 ساعة (ص / م)")}, h24 ? 0 : 1,
                 i -> {
                     prefs.edit().putBoolean("h24", i == 0).apply();
                     showTimeSettings();
                 }, this::showTimeSettings));
         String tz = prefs.getString("tz", "");
-        l.add("🌍  المنطقة الزمنية:  " + (tz.isEmpty() ? "تلقائي — " + TimeCfg.zoneId() : tz));
+        l.add(I18n.t("🌍  المنطقة الزمنية:  {0}", tz.isEmpty() ? I18n.t("تلقائي — {0}", TimeCfg.zoneId()) : tz));
         a.add(() -> {
             int cur = Arrays.asList(TZ_IDS).indexOf(prefs.getString("tz", ""));
-            choice("المنطقة الزمنية (تؤثر على كل الأوقات وعلى منبّه الأذان)", TZ_NAMES, cur,
+            choice(I18n.t("المنطقة الزمنية (تؤثر على كل الأوقات وعلى منبّه الأذان)"), TZ_NAMES, cur,
                     i -> {
                         if (i < TZ_IDS.length) applyTz(TZ_IDS[i]);
-                        else promptText("معرّف المنطقة", "Europe/Berlin", "", v -> {
+                        else promptText(I18n.t("معرّف المنطقة"), "Europe/Berlin", "", v -> {
                             if (TimeCfg.valid(v)) applyTz(v);
                             else {
-                                toast("معرّف غير معروف");
+                                toast(I18n.t("معرّف غير معروف"));
                                 showTimeSettings();
                             }
                         });
                     }, this::showTimeSettings);
         });
-        l.add("☀  التوقيت الصيفي:  تلقائي — حالياً " + (TimeCfg.dst() ? "صيفي" : "شتوي"));
+        l.add(I18n.t("☀  التوقيت الصيفي:  تلقائي — حالياً {0}", TimeCfg.dst() ? I18n.t("صيفي") : I18n.t("شتوي")));
         a.add(this::showTimeSettings);
-        l.add("📅  الآن:  " + TimeCfg.dateTime(prefs, System.currentTimeMillis()));
+        l.add(I18n.t("📅  الآن:  {0}", TimeCfg.dateTime(prefs, System.currentTimeMillis())));
         a.add(this::showTimeSettings);
         if (Updater.skewAt > 0) {
             double sec = Math.abs(Updater.skewMs) / 1000.0;
-            l.add("⏱  ساعة الجهاز مقابل الإنترنت:  " + (sec < 2 ? "مضبوطة ✓"
-                    : String.format(Locale.US, "%.0f ث %s", sec, Updater.skewMs > 0 ? "متأخرة" : "متقدمة")));
+            l.add(I18n.t("⏱  ساعة الجهاز مقابل الإنترنت:  {0}", sec < 2 ? I18n.t("مضبوطة ✓")
+                    : String.format(Locale.US, I18n.t("%.0f ث %s"), sec, Updater.skewMs > 0 ? I18n.t("متأخرة") : I18n.t("متقدمة"))));
             a.add(this::showTimeSettings);
         }
-        menu("الوقت والتاريخ", l, a, this::backToGroup);
+        menu(I18n.t("الوقت والتاريخ"), l, a, this::backToGroup);
     }
 
     private void applyTz(String id) {
@@ -5678,7 +5690,7 @@ public class MainActivity extends Activity {
         v.setText(value);
         v.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(ltr ? 13 : 16));
         v.setTextColor(Color.WHITE);
-        v.setTextDirection(ltr ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL);
+        v.setTextDirection(ltr ? View.TEXT_DIRECTION_LTR : I18n.textDir());
         v.setGravity(Gravity.CENTER);
         v.setLineSpacing(0f, 1.1f);
         box.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -5692,15 +5704,15 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setPadding(dp(16), dp(4), dp(16), dp(8));
-        aboutRow(box, "الإصدار", Updater.currentName(this) + "   (build " + Updater.currentCode(this) + ")", false);
-        aboutRow(box, "حقوق النشر", "© Moh-F — جميع الحقوق محفوظة", false);
-        aboutRow(box, "بيانات الطقس", "Open-Meteo.com (CC BY 4.0)", false);
-        aboutRow(box, "أوقات الصلاة", "صفحة المسجد على Mawaqit فقط (بدون أي مصدر بديل)", false);
-        aboutRow(box, "الخطوط", "Tajawal · Almarai · Amiri · Scheherazade · Lalezar (OFL)", false);
-        aboutRow(box, "الصفحة", url, true);
-        aboutRow(box, "ملف السجل", AppLog.file() != null ? AppLog.file().getAbsolutePath() : "—", true);
+        aboutRow(box, I18n.t("الإصدار"), Updater.currentName(this) + "   (build " + Updater.currentCode(this) + ")", false);
+        aboutRow(box, I18n.t("حقوق النشر"), I18n.t("© Moh-F — جميع الحقوق محفوظة"), false);
+        aboutRow(box, I18n.t("بيانات الطقس"), "Open-Meteo.com (CC BY 4.0)", false);
+        aboutRow(box, I18n.t("أوقات الصلاة"), I18n.t("صفحة المسجد على Mawaqit فقط (بدون أي مصدر بديل)"), false);
+        aboutRow(box, I18n.t("الخطوط"), "Tajawal · Almarai · Amiri · Scheherazade · Lalezar (OFL)", false);
+        aboutRow(box, I18n.t("الصفحة"), url, true);
+        aboutRow(box, I18n.t("ملف السجل"), AppLog.file() != null ? AppLog.file().getAbsolutePath() : "—", true);
         sv.addView(box);
-        dialog("Mawaqit Home").centered().setView(sv).setPositiveButton("حسناً", null).show();
+        dialog("Mawaqit Home").centered().setView(sv).setPositiveButton(I18n.t("حسناً"), null).show();
     }
 
     private TextView addressView(String addr) {
@@ -5739,7 +5751,7 @@ public class MainActivity extends Activity {
 
     /** Dialog with a QR code + address (own line) for a phone/laptop on the same network. */
     private Dlg qrDialog(String title, String msg, String addr, String okLabel, final Runnable onClose) {
-        return qrDialog(title, msg, addr, okLabel, onClose, "إلغاء", onClose);
+        return qrDialog(title, msg, addr, okLabel, onClose, I18n.t("إلغاء"), onClose);
     }
 
     private Dlg qrDialog(String title, String msg, String addr, String okLabel, final Runnable onOk,
@@ -5755,7 +5767,7 @@ public class MainActivity extends Activity {
         t.setSingleLine(false);
         t.setText(msg);
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         box.addView(t);
         sv.addView(box);
         DlgBuilder b = dialog(title).setView(sv);
@@ -5776,7 +5788,7 @@ public class MainActivity extends Activity {
     private void phoneInput(final String title, final String initial, final TextCb cb) {
         final String ip = localIp();
         if (ip == null) {
-            toast("لا توجد شبكة محلية — أدخل النص يدوياً");
+            toast(I18n.t("لا توجد شبكة محلية — أدخل النص يدوياً"));
             return;
         }
         final String token = newToken();
@@ -5800,19 +5812,20 @@ public class MainActivity extends Activity {
                     }
                     cb.on(ft);
                 });
-                return PhoneServer.Resp.html("<h2>✓ وصل النص إلى الشاشة</h2>");
+                return PhoneServer.Resp.html("<h2>"
+                    + I18n.t("✓ وصل النص إلى الشاشة") + "</h2>");
             }
-            return PhoneServer.Resp.html("<h2>" + esc(title) + "</h2><form method=post action='/" + token + "'>"
-                    + "<textarea name=t rows=6 style='width:100%;direction:ltr;font-size:18px'>" + esc(initial)
-                    + "</textarea><p><button style='font-size:22px;padding:12px 28px'>💾 إرسال إلى الشاشة</button></p></form>");
+            return PhoneServer.Resp.html("<h2>" + esc(title) + "</h2><form method=post action='/" + token + "'><textarea name=t rows=6 style='width:100%;direction:ltr;font-size:18px'>" + esc(initial)
+                    + "</textarea><p><button style='font-size:22px;padding:12px 28px'>"
+                    + I18n.t("💾 إرسال إلى الشاشة") + "</button></p></form>");
         });
         if (!ok) {
-            toast("تعذّر تشغيل الخادم");
+            toast(I18n.t("تعذّر تشغيل الخادم"));
             return;
         }
         handler.postDelayed(phoneSrv::stop, 10L * 60 * 1000);
-        dh[0] = qrDialog(title, "امسح الرمز بالجوال (نفس الواي فاي) أو افتح العنوان، اكتب النص ثم اضغط «إرسال».",
-                addr, "إغلاق", null);
+        dh[0] = qrDialog(title, I18n.t("امسح الرمز بالجوال (نفس الواي فاي) أو افتح العنوان، اكتب النص ثم اضغط «إرسال»."),
+                addr, I18n.t("إغلاق"), null);
     }
 
     /** Screen capture of the launcher, shared through a QR code to a phone / laptop. */
@@ -5824,11 +5837,11 @@ public class MainActivity extends Activity {
     private void shareScreenshot(long delayMs) {
         final String ip = localIp();
         if (ip == null) {
-            toast("لا توجد شبكة محلية");
+            toast(I18n.t("لا توجد شبكة محلية"));
             return;
         }
-        toast(delayMs > 2000 ? "افتح القائمة المطلوبة — سيُلتقط المشهد بعد " + (delayMs / 1000) + " ثوانٍ"
-                : "سيُلتقط المشهد بعد لحظة…");
+        toast(delayMs > 2000 ? I18n.t("افتح القائمة المطلوبة — سيُلتقط المشهد بعد {0} ثوانٍ", delayMs / 1000)
+                : I18n.t("سيُلتقط المشهد بعد لحظة…"));
         handler.postDelayed(() -> {
             try {
                 int w = root.getWidth(), h = root.getHeight();
@@ -5898,21 +5911,22 @@ public class MainActivity extends Activity {
                 boolean ok = phoneSrv.start(8767, (m, path, body) -> {
                     if (!path.startsWith("/" + token)) return new PhoneServer.Resp(404, "text/plain", new byte[0]);
                     if (path.endsWith(".jpg")) return new PhoneServer.Resp(200, "image/jpeg", jpg);
-                    return PhoneServer.Resp.html("<h2>لقطة الشاشة</h2><img src='/" + token
-                            + "/screen.jpg' style='width:100%'><p><a download='mawaqit-screen.jpg' href='/" + token
-                            + "/screen.jpg' style='font-size:22px'>⬇ تنزيل الصورة</a></p>");
+                    return PhoneServer.Resp.html("<h2>"
+                    + I18n.t("لقطة الشاشة") + "</h2><img src='/" + token
+                    + "/screen.jpg' style='width:100%'><p>"
+                    + "<a download='mawaqit-screen.jpg' href='/" + token + "/screen.jpg' style='font-size:22px'>"
+                    + I18n.t("⬇ تنزيل الصورة") + "</a></p>");
                 });
                 if (!ok) {
-                    toast("تعذّر تشغيل الخادم");
+                    toast(I18n.t("تعذّر تشغيل الخادم"));
                     return;
                 }
                 handler.postDelayed(phoneSrv::stop, 10L * 60 * 1000);
                 pendingReturn = null;
-                qrDialog("لقطة الشاشة", "امسح الرمز بالجوال أو الكمبيوتر (نفس الواي فاي) لعرض الصورة وتنزيلها. "
-                        + "ينتهي الرابط بعد 10 دقائق.", addr, "تم", null);
+                qrDialog(I18n.t("لقطة الشاشة"), I18n.t("امسح الرمز بالجوال أو الكمبيوتر (نفس الواي فاي) لعرض الصورة وتنزيلها. ينتهي الرابط بعد 10 دقائق."), addr, I18n.t("تم"), null);
             } catch (Throwable e) {
                 AppLog.error("SHOT", "screenshot failed", e);
-                toast("تعذّر التقاط الصورة");
+                toast(I18n.t("تعذّر التقاط الصورة"));
             }
         }, delayMs);
     }
@@ -5930,15 +5944,15 @@ public class MainActivity extends Activity {
         et.setSelection(et.getText().length());
         final String pTitle = title;
         dialog(title).setView(et)
-                .setPositiveButton("حفظ", (d, w) -> onOk.on(et.getText().toString().trim()))
-                .setNeutralButton("📱 من الجوال", (d, w) -> phoneInput(pTitle, et.getText().toString(), onOk))
-                .setNegativeButton("إلغاء", null).show();
+                .setPositiveButton(I18n.t("حفظ"), (d, w) -> onOk.on(et.getText().toString().trim()))
+                .setNeutralButton(I18n.t("📱 من الجوال"), (d, w) -> phoneInput(pTitle, et.getText().toString(), onOk))
+                .setNegativeButton(I18n.t("إلغاء"), null).show();
     }
 
     // ------------------------------------------------------------------ Countdown card
 
-    private static final String[] HIJRI_MONTHS = {"محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
-            "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"};
+    private static final String[] HIJRI_MONTHS = I18n.table(new String[] {"محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة",
+            "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"});
 
     private LinearLayout cdCard;
     private final List<TextView> cdLab = new ArrayList<>(), cdVal = new ArrayList<>();
@@ -5948,9 +5962,9 @@ public class MainActivity extends Activity {
         return Math.round(v * unit() * prefs.getInt("cd_size", 100) / 100f);
     }
 
-    private static final String[] CD_COL_NAMES = {"ذهبي", "أبيض", "أخضر فاتح", "أزرق فاتح", "برتقالي", "وردي", "رمادي", "لون الواجهة"};
+    private static final String[] CD_COL_NAMES = I18n.table(new String[] {"ذهبي", "أبيض", "أخضر فاتح", "أزرق فاتح", "برتقالي", "وردي", "رمادي", "لون الواجهة"});
     private static final int[] CD_COLS = {0xFFF4C95D, 0xFFFFFFFF, 0xFF7BE0A4, 0xFF8FD3FF, 0xFFFFB066, 0xFFFF8FA3, 0xFFBDBDBD, 0};
-    private static final String[] CD_BG_NAMES = {"حسب لون الواجهة (متدرّج)", "أسود", "أخضر داكن", "أزرق داكن", "بنفسجي داكن", "رمادي داكن"};
+    private static final String[] CD_BG_NAMES = I18n.table(new String[] {"حسب لون الواجهة (متدرّج)", "أسود", "أخضر داكن", "أزرق داكن", "بنفسجي داكن", "رمادي داكن"});
     private static final int[] CD_BGS = {0, 0xFF000000, 0xFF0B2A1C, 0xFF0B1B3F, 0xFF241238, 0xFF222222};
 
     private int cdCol(String key, int def) {
@@ -6072,7 +6086,7 @@ public class MainActivity extends Activity {
 
     private String hijriToday() {
         int[] h = gregToHijri(Calendar.getInstance(), prefs.getInt("hijri_adj", 0));
-        return h[2] + " " + HIJRI_MONTHS[Math.max(1, Math.min(12, h[1])) - 1] + " " + h[0] + " هـ";
+        return I18n.t("{0} {1} {2} هـ", h[2], HIJRI_MONTHS[Math.max(1, Math.min(12, h[1])) - 1], h[0]);
     }
 
     /** Next 1st/10th of a Hijri month strictly in the future (millis). */
@@ -6102,9 +6116,8 @@ public class MainActivity extends Activity {
         }
         long ms = tgt.getTimeInMillis() - t.getTimeInMillis();
         long days = ms / 86_400_000L, hrs = ms / 3_600_000L % 24, mins = ms / 60_000L % 60, secs = ms / 1000L % 60;
-        if (!full) return pad2(days * 24 + hrs) + " ساعة  " + pad2(mins) + " دقيقة";
-        return (months > 0 ? months + " شهر  " : "") + days + " يوم\n" + pad2(hrs) + " ساعة  " + pad2(mins) + " دقيقة  "
-                + pad2(secs) + " ثانية";
+        if (!full) return I18n.t("{0} ساعة  {1} دقيقة", pad2(days * 24 + hrs), pad2(mins));
+        return I18n.t("{0}{1} يوم\n{2} ساعة  {3} دقيقة  {4} ثانية", months > 0 ? I18n.t("{0} شهر  ", months) : "", days, pad2(hrs), pad2(mins), pad2(secs));
     }
 
     /** Two digits always ("07"), so a count never changes its width while it runs. */
@@ -6139,16 +6152,16 @@ public class MainActivity extends Activity {
         int adj = prefs.getInt("hijri_adj", 0);
         int hm = gregToHijri(Calendar.getInstance(), adj)[1];
         if (prefs.getBoolean("cd_ramadan", true) && hm != 9)
-            r.add(new String[]{"ram", "🌙 باقي على رمضان", remaining(nextHijri(9, 1), true), "1"});
+            r.add(new String[]{"ram", I18n.t("🌙 باقي على رمضان"), remaining(nextHijri(9, 1), true), "1"});
         if (prefs.getBoolean("cd_fitr", true))
-            r.add(new String[]{"fitr", "🎉 باقي على عيد الفطر", remaining(nextHijri(10, 1), true), "1"});
+            r.add(new String[]{"fitr", I18n.t("🎉 باقي على عيد الفطر"), remaining(nextHijri(10, 1), true), "1"});
         if (prefs.getBoolean("cd_adha", true))
-            r.add(new String[]{"adha", "🐑 باقي على عيد الأضحى", remaining(nextHijri(12, 10), true), "1"});
+            r.add(new String[]{"adha", I18n.t("🐑 باقي على عيد الأضحى"), remaining(nextHijri(12, 10), true), "1"});
         boolean showPray = !prefs.getBoolean("cd_pray_ramadan", true) || hm == 9;
         if (showPray && prefs.getBoolean("cd_fajr", true) && nextPrayer(0) > 0)
-            r.add(new String[]{"fajr", "🌅 باقي للفجر", remaining(nextPrayer(0), false), "0"});
+            r.add(new String[]{"fajr", I18n.t("🌅 باقي للفجر"), remaining(nextPrayer(0), false), "0"});
         if (showPray && prefs.getBoolean("cd_maghrib", true) && nextPrayer(3) > 0)
-            r.add(new String[]{"mag", "🌇 باقي للمغرب", remaining(nextPrayer(3), false), "0"});
+            r.add(new String[]{"mag", I18n.t("🌇 باقي للمغرب"), remaining(nextPrayer(3), false), "0"});
         occRows(r);
         try {
             JSONArray ev = new JSONArray(prefs.getString("cd_events", "[]"));
@@ -6165,7 +6178,7 @@ public class MainActivity extends Activity {
     private void buildCdCard() {
         cdCard = new LinearLayout(this);
         cdCard.setOrientation(LinearLayout.VERTICAL);
-        cdCard.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        cdCard.setLayoutDirection(I18n.layoutDir());
         cdCard.setVisibility(View.GONE);
         shiftLayer.addView(cdCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
@@ -6246,7 +6259,7 @@ public class MainActivity extends Activity {
                 lab.setTextColor(cdCol("cd_lab_col", 0));
                 lab.setSingleLine(true);
                 lab.setIncludeFontPadding(false);
-                lab.setTextDirection(View.TEXT_DIRECTION_RTL);
+                lab.setTextDirection(I18n.textDir());
                 lab.setGravity(cdAlignGravity());
                 lab.setTypeface(prefs.getBoolean("cd_lab_bold", true) ? tf(true) : tf(false));
                 TextView val = text(15, true);
@@ -6254,7 +6267,7 @@ public class MainActivity extends Activity {
                 val.setSingleLine(false);
                 val.setIncludeFontPadding(false);
                 val.setMaxLines("1".equals(r[3]) ? 2 : 1);
-                val.setTextDirection(View.TEXT_DIRECTION_RTL);
+                val.setTextDirection(I18n.textDir());
                 val.setGravity(cdAlignGravity());
                 val.setTypeface(prefs.getBoolean("cd_val_bold", true) ? tf(true) : tf(false));
                 val.setLineSpacing(fine("cd_f_vls", 0), 1f);
@@ -6345,10 +6358,10 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showCountdownSettings;
-        final String[][] tg = {{"cd_show", "⏳  بطاقة العدّادات", "0"}, {"cd_ramadan", "🌙  العدّاد لرمضان", "1"},
-                {"cd_fitr", "🎉  العدّاد لعيد الفطر", "1"}, {"cd_adha", "🐑  العدّاد لعيد الأضحى", "1"},
-                {"cd_fajr", "🌅  العدّاد للفجر (السحور)", "1"}, {"cd_maghrib", "🌇  العدّاد للمغرب (الإفطار)", "1"},
-                {"cd_pray_ramadan", "🕌  عدّادا الفجر والمغرب في رمضان فقط", "1"}};
+        final String[][] tg = {{"cd_show", I18n.t("⏳  بطاقة العدّادات"), "0"}, {"cd_ramadan", I18n.t("🌙  العدّاد لرمضان"), "1"},
+                {"cd_fitr", I18n.t("🎉  العدّاد لعيد الفطر"), "1"}, {"cd_adha", I18n.t("🐑  العدّاد لعيد الأضحى"), "1"},
+                {"cd_fajr", I18n.t("🌅  العدّاد للفجر (السحور)"), "1"}, {"cd_maghrib", I18n.t("🌇  العدّاد للمغرب (الإفطار)"), "1"},
+                {"cd_pray_ramadan", I18n.t("🕌  عدّادا الفجر والمغرب في رمضان فقط"), "1"}};
         for (final String[] t : tg) {
             l.add(t[1] + ":  " + onOff(prefs.getBoolean(t[0], "1".equals(t[2]))));
             a.add(() -> {
@@ -6357,16 +6370,16 @@ public class MainActivity extends Activity {
                 showCountdownSettings();
             });
         }
-        l.add("📅  التاريخ الهجري اليوم:  " + hijriToday() + "   (تصحيح: " + prefs.getInt("hijri_adj", 0) + " يوم)");
-        a.add(() -> choice("تصحيح التاريخ الهجري (إن اختلف عن إعلان بلدك)",
-                new String[]{"−2 يوم", "−1 يوم", "بلا تصحيح", "+1 يوم", "+2 يوم"}, prefs.getInt("hijri_adj", 0) + 2, i -> {
+        l.add(I18n.t("📅  التاريخ الهجري اليوم:  {0}   (تصحيح: {1} يوم)", hijriToday(), prefs.getInt("hijri_adj", 0)));
+        a.add(() -> choice(I18n.t("تصحيح التاريخ الهجري (إن اختلف عن إعلان بلدك)"),
+                new String[]{I18n.t("−2 يوم"), I18n.t("−1 يوم"), I18n.t("بلا تصحيح"), I18n.t("+1 يوم"), I18n.t("+2 يوم")}, prefs.getInt("hijri_adj", 0) + 2, i -> {
                     prefs.edit().putInt("hijri_adj", i - 2).apply();
                     cdRefreshNow();
                     showCountdownSettings();
                 }, back));
-        l.add("➕  إضافة حدث (عنوان وتاريخ)");
-        a.add(() -> promptText("عنوان الحدث", "مثال: سفر، عيد ميلاد", "", title -> promptText(
-                "تاريخ ووقت الحدث بالصيغة: 2026-12-31 20:00", "2026-12-31 20:00", "", v -> {
+        l.add(I18n.t("➕  إضافة حدث (عنوان وتاريخ)"));
+        a.add(() -> promptText(I18n.t("عنوان الحدث"), I18n.t("مثال: سفر، عيد ميلاد"), "", title -> promptText(
+                I18n.t("تاريخ ووقت الحدث بالصيغة: 2026-12-31 20:00"), "2026-12-31 20:00", "", v -> {
                     try {
                         java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).parse(v.trim());
                         JSONArray ev = new JSONArray(prefs.getString("cd_events", "[]"));
@@ -6375,7 +6388,7 @@ public class MainActivity extends Activity {
                         prefs.edit().putString("cd_events", ev.toString()).apply();
                         cdRefreshNow();
                     } catch (Exception e) {
-                        toast("الصيغة غير صحيحة — اكتب مثل 2026-12-31 20:00");
+                        toast(I18n.t("الصيغة غير صحيحة — اكتب مثل 2026-12-31 20:00"));
                     }
                     showCountdownSettings();
                 })));
@@ -6384,8 +6397,8 @@ public class MainActivity extends Activity {
             for (int i = 0; i < ev.length(); i++) {
                 final JSONObject o = ev.getJSONObject(i);
                 final int idx = i;
-                l.add("🗑  " + o.optString("t") + "  —  " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",
-                        java.util.Locale.US).format(new java.util.Date(o.optLong("ts"))) + "  (اضغط للحذف)");
+                l.add(I18n.t("🗑  {0}  —  {1}  (اضغط للحذف)", o.optString("t"), new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",
+                        java.util.Locale.US).format(new java.util.Date(o.optLong("ts")))));
                 a.add(() -> {
                     try {
                         JSONArray out = new JSONArray();
@@ -6399,27 +6412,27 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {
         }
-        l.add("↔  الإزاحة الأفقية:  " + prefs.getInt("cd_x", 0) + "%");
-        a.add(() -> numberDialog("الإزاحة الأفقية (0 = يسار، 100 = يمين)", "cd_x", 0, 0, 100, "%", null,
+        l.add(I18n.t("↔  الإزاحة الأفقية:  {0}%", prefs.getInt("cd_x", 0)));
+        a.add(() -> numberDialog(I18n.t("الإزاحة الأفقية (0 = يسار، 100 = يمين)"), "cd_x", 0, 0, 100, "%", null,
                 this::positionCd, back, back));
-        l.add("↕  الإزاحة الرأسية:  " + prefs.getInt("cd_y", 0) + "%");
-        a.add(() -> numberDialog("الإزاحة الرأسية (0 = أعلى، 100 = أسفل)", "cd_y", 0, 0, 100, "%", null,
+        l.add(I18n.t("↕  الإزاحة الرأسية:  {0}%", prefs.getInt("cd_y", 0)));
+        a.add(() -> numberDialog(I18n.t("الإزاحة الرأسية (0 = أعلى، 100 = أسفل)"), "cd_y", 0, 0, 100, "%", null,
                 this::positionCd, back, back));
-        l.add("🔲  حجم البطاقة:  " + prefs.getInt("cd_size", 100) + "%");
-        a.add(() -> numberDialog("حجم بطاقة العدّادات", "cd_size", 100, 40, 220, "%", null, this::cdRefreshNow, back, back));
-        l.add("🔆  شفافية البطاقة:  " + prefs.getInt("cd_alpha", 55) + "%");
-        a.add(() -> numberDialog("شفافية البطاقة", "cd_alpha", 55, 0, 100, "%", null, this::applyCdStyle, back, back));
-        l.add("🎨  الخطوط والألوان والمحاذاة");
+        l.add(I18n.t("🔲  حجم البطاقة:  {0}%", prefs.getInt("cd_size", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم بطاقة العدّادات"), "cd_size", 100, 40, 220, "%", null, this::cdRefreshNow, back, back));
+        l.add(I18n.t("🔆  شفافية البطاقة:  {0}%", prefs.getInt("cd_alpha", 55)));
+        a.add(() -> numberDialog(I18n.t("شفافية البطاقة"), "cd_alpha", 55, 0, 100, "%", null, this::applyCdStyle, back, back));
+        l.add(I18n.t("🎨  الخطوط والألوان والمحاذاة"));
         a.add(this::showCdFonts);
-        l.add("🔣  الرموز (الأيقونات)");
+        l.add(I18n.t("🔣  الرموز (الأيقونات)"));
         a.add(this::showCdIcons);
-        l.add("➖  الخط الفاصل بين العدّادات");
+        l.add(I18n.t("➖  الخط الفاصل بين العدّادات"));
         a.add(this::showCdSep);
-        l.add("↔  المسافات والهوامش (داخلي وخارجي)");
+        l.add(I18n.t("↔  المسافات والهوامش (داخلي وخارجي)"));
         a.add(this::showCdSpacing);
-        l.add("🖼  الإطار والخلفية والعرض");
+        l.add(I18n.t("🖼  الإطار والخلفية والعرض"));
         a.add(this::showCdFrame);
-        l.add("↺  إعادة كل ضبط المظهر إلى التلقائي");
+        l.add(I18n.t("↺  إعادة كل ضبط المظهر إلى التلقائي"));
         a.add(() -> {
             SharedPreferences.Editor ed = prefs.edit();
             for (String k : new ArrayList<>(prefs.getAll().keySet()))
@@ -6432,7 +6445,7 @@ public class MainActivity extends Activity {
             applyCdStyle();
             showCountdownSettings();
         });
-        menu("⏳ العدّادات", l, a, this::backToGroup);
+        menu(I18n.t("⏳ العدّادات"), l, a, this::backToGroup);
     }
 
     // --- countdown appearance: small generic helpers
@@ -6449,7 +6462,7 @@ public class MainActivity extends Activity {
 
     private void cdNum(List<String> l, List<Runnable> a, String label, final String key, final int def, final int min,
                        final int max, final String unit, final Runnable back, final boolean fineKey) {
-        l.add(label + ":  " + (prefs.contains(key) ? prefs.getInt(key, def) + unit : (fineKey ? "تلقائي (" + def + ")" : def + unit)));
+        l.add(label + ":  " + (prefs.contains(key) ? prefs.getInt(key, def) + unit : (fineKey ? I18n.t("تلقائي ({0})", def) : def + unit)));
         a.add(() -> numberDialog(label, key, def, min, max, unit, null, this::runStyleLive, back, back));
     }
 
@@ -6478,19 +6491,19 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showCdFonts;
-        cdNum(l, a, "حجم خط العنوان (باقي على…)", "cd_lab_pct", 100, 40, 300, "%", back, false);
-        cdNum(l, a, "حجم خط الأرقام (المدّة)", "cd_val_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون العنوان", "cd_lab_col", 0, CD_COL_NAMES, back);
-        cdColor(l, a, "لون الأرقام", "cd_val_col", 1, CD_COL_NAMES, back);
-        cdToggle(l, a, "خط العنوان عريض", "cd_lab_bold", true, back);
-        cdToggle(l, a, "خط الأرقام عريض", "cd_val_bold", true, back);
-        l.add("↔  محاذاة النص:  " + new String[]{"يمين", "وسط", "يسار"}[Math.max(0, Math.min(2, prefs.getInt("cd_align", 1)))]);
-        a.add(() -> choice("محاذاة النص", new String[]{"يمين", "وسط", "يسار"}, prefs.getInt("cd_align", 1), i -> {
+        cdNum(l, a, I18n.t("حجم خط العنوان (باقي على…)"), "cd_lab_pct", 100, 40, 300, "%", back, false);
+        cdNum(l, a, I18n.t("حجم خط الأرقام (المدّة)"), "cd_val_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون العنوان"), "cd_lab_col", 0, CD_COL_NAMES, back);
+        cdColor(l, a, I18n.t("لون الأرقام"), "cd_val_col", 1, CD_COL_NAMES, back);
+        cdToggle(l, a, I18n.t("خط العنوان عريض"), "cd_lab_bold", true, back);
+        cdToggle(l, a, I18n.t("خط الأرقام عريض"), "cd_val_bold", true, back);
+        l.add(I18n.t("↔  محاذاة النص:  {0}", new String[]{I18n.t("يمين"), I18n.t("وسط"), I18n.t("يسار")}[Math.max(0, Math.min(2, prefs.getInt("cd_align", 1)))]));
+        a.add(() -> choice(I18n.t("محاذاة النص"), new String[]{I18n.t("يمين"), I18n.t("وسط"), I18n.t("يسار")}, prefs.getInt("cd_align", 1), i -> {
             prefs.edit().putInt("cd_align", i).apply();
             cdRefreshNow();
             back.run();
         }, back));
-        menu("🎨 الخطوط والألوان", l, a, this::showCountdownSettings);
+        menu(I18n.t("🎨 الخطوط والألوان"), l, a, this::showCountdownSettings);
     }
 
     private void showCdIcons() {
@@ -6498,10 +6511,10 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showCdIcons;
-        cdToggle(l, a, "إظهار الرموز (🌙 🎉 🐑 …)", "cd_icon_show", true, back);
-        cdNum(l, a, "حجم الرمز نسبةً للنص", "cd_icon_pct", 100, 40, 300, "%", back, false);
-        cdNum(l, a, "المسافة بين الرمز والنص", "cd_f_icg", fineSteps(csc(4)), -20, 80, "", back, true);
-        menu("🔣 الرموز", l, a, this::showCountdownSettings);
+        cdToggle(l, a, I18n.t("إظهار الرموز (🌙 🎉 🐑 …)"), "cd_icon_show", true, back);
+        cdNum(l, a, I18n.t("حجم الرمز نسبةً للنص"), "cd_icon_pct", 100, 40, 300, "%", back, false);
+        cdNum(l, a, I18n.t("المسافة بين الرمز والنص"), "cd_f_icg", fineSteps(csc(4)), -20, 80, "", back, true);
+        menu(I18n.t("🔣 الرموز"), l, a, this::showCountdownSettings);
     }
 
     private void showCdSep() {
@@ -6509,14 +6522,14 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showCdSep;
-        cdToggle(l, a, "إظهار خط بين العدّادات", "cd_sep", false, back);
-        cdNum(l, a, "سماكة الخط", "cd_sep_th", 1, 1, 16, "", back, false);
-        cdNum(l, a, "طول الخط (من عرض العدّاد)", "cd_sep_len", 100, 10, 100, "%", back, false);
-        cdNum(l, a, "شفافية الخط", "cd_sep_a", 60, 5, 100, "%", back, false);
-        cdColor(l, a, "لون الخط", "cd_sep_col", 0, CD_COL_NAMES, back);
-        cdNum(l, a, "المسافة فوق الخط", "cd_f_sep1", fineSteps(csc(3)), -20, 120, "", back, true);
-        cdNum(l, a, "المسافة تحت الخط", "cd_f_sep2", fineSteps(csc(3)), -20, 120, "", back, true);
-        menu("➖ الخط الفاصل", l, a, this::showCountdownSettings);
+        cdToggle(l, a, I18n.t("إظهار خط بين العدّادات"), "cd_sep", false, back);
+        cdNum(l, a, I18n.t("سماكة الخط"), "cd_sep_th", 1, 1, 16, "", back, false);
+        cdNum(l, a, I18n.t("طول الخط (من عرض العدّاد)"), "cd_sep_len", 100, 10, 100, "%", back, false);
+        cdNum(l, a, I18n.t("شفافية الخط"), "cd_sep_a", 60, 5, 100, "%", back, false);
+        cdColor(l, a, I18n.t("لون الخط"), "cd_sep_col", 0, CD_COL_NAMES, back);
+        cdNum(l, a, I18n.t("المسافة فوق الخط"), "cd_f_sep1", fineSteps(csc(3)), -20, 120, "", back, true);
+        cdNum(l, a, I18n.t("المسافة تحت الخط"), "cd_f_sep2", fineSteps(csc(3)), -20, 120, "", back, true);
+        menu(I18n.t("➖ الخط الفاصل"), l, a, this::showCountdownSettings);
     }
 
     private void showCdSpacing() {
@@ -6524,24 +6537,24 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showCdSpacing;
-        l.add("— هامش داخلي (بين الحدّ والنص) —");
+        l.add(I18n.t("— هامش داخلي (بين الحدّ والنص) —"));
         a.add(back);
-        cdNum(l, a, "داخلي: أعلى", "cd_f_pt", fineSteps(csc(8)), -20, 150, "", back, true);
-        cdNum(l, a, "داخلي: أسفل", "cd_f_pb", fineSteps(csc(8)), -20, 150, "", back, true);
-        cdNum(l, a, "داخلي: يسار", "cd_f_pl", fineSteps(csc(10)), -20, 150, "", back, true);
-        cdNum(l, a, "داخلي: يمين", "cd_f_pr", fineSteps(csc(10)), -20, 150, "", back, true);
-        l.add("— هامش خارجي (بين البطاقة وحافة الشاشة) —");
+        cdNum(l, a, I18n.t("داخلي: أعلى"), "cd_f_pt", fineSteps(csc(8)), -20, 150, "", back, true);
+        cdNum(l, a, I18n.t("داخلي: أسفل"), "cd_f_pb", fineSteps(csc(8)), -20, 150, "", back, true);
+        cdNum(l, a, I18n.t("داخلي: يسار"), "cd_f_pl", fineSteps(csc(10)), -20, 150, "", back, true);
+        cdNum(l, a, I18n.t("داخلي: يمين"), "cd_f_pr", fineSteps(csc(10)), -20, 150, "", back, true);
+        l.add(I18n.t("— هامش خارجي (بين البطاقة وحافة الشاشة) —"));
         a.add(back);
-        cdNum(l, a, "خارجي: أعلى", "cd_f_mt", fineSteps(wsc(14)), 0, 300, "", back, true);
-        cdNum(l, a, "خارجي: أسفل", "cd_f_mb", fineSteps(wsc(14)), 0, 300, "", back, true);
-        cdNum(l, a, "خارجي: يسار", "cd_f_ml", fineSteps(wsc(14)), 0, 300, "", back, true);
-        cdNum(l, a, "خارجي: يمين", "cd_f_mr", fineSteps(wsc(14)), 0, 300, "", back, true);
-        l.add("— بين العناصر —");
+        cdNum(l, a, I18n.t("خارجي: أعلى"), "cd_f_mt", fineSteps(wsc(14)), 0, 300, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: أسفل"), "cd_f_mb", fineSteps(wsc(14)), 0, 300, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: يسار"), "cd_f_ml", fineSteps(wsc(14)), 0, 300, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: يمين"), "cd_f_mr", fineSteps(wsc(14)), 0, 300, "", back, true);
+        l.add(I18n.t("— بين العناصر —"));
         a.add(back);
-        cdNum(l, a, "بين العنوان والأرقام", "cd_f_lv", fineSteps(csc(2)), -30, 100, "", back, true);
-        cdNum(l, a, "بين سطري الأرقام (الأيام ↔ الساعات)", "cd_f_vls", 0, -30, 100, "", back, true);
-        cdNum(l, a, "بين العدّادات (عند عدم وجود خط)", "cd_f_rows", fineSteps(csc(6)), -20, 150, "", back, true);
-        menu("↔ المسافات والهوامش", l, a, this::showCountdownSettings);
+        cdNum(l, a, I18n.t("بين العنوان والأرقام"), "cd_f_lv", fineSteps(csc(2)), -30, 100, "", back, true);
+        cdNum(l, a, I18n.t("بين سطري الأرقام (الأيام ↔ الساعات)"), "cd_f_vls", 0, -30, 100, "", back, true);
+        cdNum(l, a, I18n.t("بين العدّادات (عند عدم وجود خط)"), "cd_f_rows", fineSteps(csc(6)), -20, 150, "", back, true);
+        menu(I18n.t("↔ المسافات والهوامش"), l, a, this::showCountdownSettings);
     }
 
     private void showCdFrame() {
@@ -6549,12 +6562,12 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showCdFrame;
-        cdNum(l, a, "عرض البطاقة", "cd_w", 100, 40, 300, "%", back, false);
-        cdNum(l, a, "استدارة الزوايا", "cd_radius", 16, 0, 60, "", back, false);
-        cdNum(l, a, "سماكة الإطار (0 = بدون)", "cd_border", 1, 0, 10, "", back, false);
-        cdColor(l, a, "لون الإطار", "cd_border_col", 0, CD_COL_NAMES, back);
-        cdColor(l, a, "لون الخلفية", "cd_bg", 0, CD_BG_NAMES, back);
-        menu("🖼 الإطار والخلفية", l, a, this::showCountdownSettings);
+        cdNum(l, a, I18n.t("عرض البطاقة"), "cd_w", 100, 40, 300, "%", back, false);
+        cdNum(l, a, I18n.t("استدارة الزوايا"), "cd_radius", 16, 0, 60, "", back, false);
+        cdNum(l, a, I18n.t("سماكة الإطار (0 = بدون)"), "cd_border", 1, 0, 10, "", back, false);
+        cdColor(l, a, I18n.t("لون الإطار"), "cd_border_col", 0, CD_COL_NAMES, back);
+        cdColor(l, a, I18n.t("لون الخلفية"), "cd_bg", 0, CD_BG_NAMES, back);
+        menu(I18n.t("🖼 الإطار والخلفية"), l, a, this::showCountdownSettings);
     }
 
     // ------------------------------------------------------------------ Silent / vibrate / do-not-disturb
@@ -6609,17 +6622,17 @@ public class MainActivity extends Activity {
     }
 
     private static String moonPhaseName(double age) {
-        if (age < 1.0 || age >= 28.5) return "محاق";
-        if (age < 6.4) return "هلال متزايد";
-        if (age < 8.4) return "تربيع أول";
-        if (age < 13.8) return "أحدب متزايد";
-        if (age < 15.8) return "بدر";
-        if (age < 21.1) return "أحدب متناقص";
-        if (age < 23.1) return "تربيع ثانٍ";
-        return "هلال متناقص";
+        if (age < 1.0 || age >= 28.5) return I18n.t("محاق");
+        if (age < 6.4) return I18n.t("هلال متزايد");
+        if (age < 8.4) return I18n.t("تربيع أول");
+        if (age < 13.8) return I18n.t("أحدب متزايد");
+        if (age < 15.8) return I18n.t("بدر");
+        if (age < 21.1) return I18n.t("أحدب متناقص");
+        if (age < 23.1) return I18n.t("تربيع ثانٍ");
+        return I18n.t("هلال متناقص");
     }
 
-    private static final String[] MOON_TINTS = {"طبيعي", "ذهبي دافئ", "فضي بارد", "أبيض ناصع", "عنبري (قرب الأفق)"};
+    private static final String[] MOON_TINTS = I18n.table(new String[] {"طبيعي", "ذهبي دافئ", "فضي بارد", "أبيض ناصع", "عنبري (قرب الأفق)"});
     private static final float[][] MOON_TINT_RGB = {{1f, 1f, 1f}, {1.04f, 0.9f, 0.62f}, {0.9f, 0.96f, 1.06f},
             {1.08f, 1.08f, 1.08f}, {1.06f, 0.78f, 0.5f}};
 
@@ -6667,7 +6680,7 @@ public class MainActivity extends Activity {
         moonCard.addView(moonView);
         moonLabel = new TextView(this);
         moonLabel.setGravity(Gravity.CENTER);
-        moonLabel.setTextDirection(View.TEXT_DIRECTION_RTL);
+        moonLabel.setTextDirection(I18n.textDir());
         moonLabel.setIncludeFontPadding(false);
         moonCard.addView(moonLabel);
         shiftLayer.addView(moonCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -6748,7 +6761,7 @@ public class MainActivity extends Activity {
             int pct = (int) Math.round(100 * (1 - Math.cos(phi)) / 2);
             String t = moonPhaseName(age);
             if (prefs.getBoolean("moon_label_details", true) && !portrait())    // no room for it upright
-                t += "\nعمره " + arDigits((int) Math.floor(age)) + " يوماً  •  مضاء " + arDigits(pct) + "٪";
+                t += I18n.t("\nعمره {0} يوماً  •  مضاء {1}٪", I18n.digits((int) Math.floor(age)), I18n.digits(pct));
             moonLabel.setText(t);
             moonLabel.setVisibility(View.VISIBLE);
         } else moonLabel.setVisibility(View.GONE);
@@ -6815,48 +6828,48 @@ public class MainActivity extends Activity {
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showMoonSettings;
         double age = moonAge(System.currentTimeMillis());
-        l.add("ℹ  الآن: " + moonPhaseName(age) + " — عمره " + arDigits((int) Math.floor(age)) + " يوماً");
+        l.add(I18n.t("ℹ  الآن: {0} — عمره {1} يوماً", moonPhaseName(age), I18n.digits((int) Math.floor(age))));
         a.add(back);
-        cdToggle(l, a, "إظهار القمر", "moon_show", true, back);
-        l.add("— الموقع والحجم —");
+        cdToggle(l, a, I18n.t("إظهار القمر"), "moon_show", true, back);
+        l.add(I18n.t("— الموقع والحجم —"));
         a.add(back);
-        cdNum(l, a, "الإزاحة الأفقية", "moon_x", 3, 0, 100, "%", back, false);
-        cdNum(l, a, "الإزاحة الرأسية", "moon_y", 60, 0, 100, "%", back, false);
-        cdNum(l, a, "الحجم", "moon_size", 100, 20, 400, "%", back, false);
-        cdNum(l, a, "ميل الهلال (درجة)", "moon_rot", 0, -90, 90, "°", back, false);
-        cdNum(l, a, "الشفافية العامة", "moon_alpha", 100, 10, 100, "%", back, false);
-        l.add("— اللون والإضاءة —");
+        cdNum(l, a, I18n.t("الإزاحة الأفقية"), "moon_x", 3, 0, 100, "%", back, false);
+        cdNum(l, a, I18n.t("الإزاحة الرأسية"), "moon_y", 60, 0, 100, "%", back, false);
+        cdNum(l, a, I18n.t("الحجم"), "moon_size", 100, 20, 400, "%", back, false);
+        cdNum(l, a, I18n.t("ميل الهلال (درجة)"), "moon_rot", 0, -90, 90, "°", back, false);
+        cdNum(l, a, I18n.t("الشفافية العامة"), "moon_alpha", 100, 10, 100, "%", back, false);
+        l.add(I18n.t("— اللون والإضاءة —"));
         a.add(back);
-        l.add("🎨  لون القمر:  " + MOON_TINTS[Math.max(0, Math.min(MOON_TINTS.length - 1, prefs.getInt("moon_tint", 0)))]);
-        a.add(() -> choice("لون القمر", MOON_TINTS, prefs.getInt("moon_tint", 0), i -> {
+        l.add(I18n.t("🎨  لون القمر:  {0}", MOON_TINTS[Math.max(0, Math.min(MOON_TINTS.length - 1, prefs.getInt("moon_tint", 0)))]));
+        a.add(() -> choice(I18n.t("لون القمر"), MOON_TINTS, prefs.getInt("moon_tint", 0), i -> {
             prefs.edit().putInt("moon_tint", i).apply();
             runStyleLive();
             back.run();
         }, back));
-        cdNum(l, a, "السطوع", "moon_bright", 100, 20, 200, "%", back, false);
-        cdNum(l, a, "ظهور الجزء المظلم (ضوء الأرض)", "moon_earth", 10, 0, 60, "%", back, false);
-        cdNum(l, a, "قوة الهالة المضيئة", "moon_glow", 45, 0, 100, "%", back, false);
-        cdNum(l, a, "حجم الهالة", "moon_glow_size", 60, 0, 200, "%", back, false);
-        cdColor(l, a, "لون الهالة", "moon_glow_col", 0, WX_COL_NAMES, back);
-        l.add("— النص تحت القمر —");
+        cdNum(l, a, I18n.t("السطوع"), "moon_bright", 100, 20, 200, "%", back, false);
+        cdNum(l, a, I18n.t("ظهور الجزء المظلم (ضوء الأرض)"), "moon_earth", 10, 0, 60, "%", back, false);
+        cdNum(l, a, I18n.t("قوة الهالة المضيئة"), "moon_glow", 45, 0, 100, "%", back, false);
+        cdNum(l, a, I18n.t("حجم الهالة"), "moon_glow_size", 60, 0, 200, "%", back, false);
+        cdColor(l, a, I18n.t("لون الهالة"), "moon_glow_col", 0, WX_COL_NAMES, back);
+        l.add(I18n.t("— النص تحت القمر —"));
         a.add(back);
-        cdToggle(l, a, "إظهار اسم الطور", "moon_label", true, back);
-        cdToggle(l, a, "إظهار العمر ونسبة الإضاءة", "moon_label_details", true, back);
-        cdNum(l, a, "حجم الخط", "moon_label_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون النص", "moon_label_col", 0, WX_COL_NAMES, back);
-        cdNum(l, a, "المسافة بين القمر والنص (سالب = أقرب)", "moon_f_gap", fineSteps(-moonView.pad() + Math.round(unit() * 4)), -300, 200, "", back, true);
-        cdNum(l, a, "المسافة بين سطري النص", "moon_f_lls", 0, -30, 60, "", back, true);
-        l.add("— الإطار والهوامش —");
+        cdToggle(l, a, I18n.t("إظهار اسم الطور"), "moon_label", true, back);
+        cdToggle(l, a, I18n.t("إظهار العمر ونسبة الإضاءة"), "moon_label_details", true, back);
+        cdNum(l, a, I18n.t("حجم الخط"), "moon_label_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون النص"), "moon_label_col", 0, WX_COL_NAMES, back);
+        cdNum(l, a, I18n.t("المسافة بين القمر والنص (سالب = أقرب)"), "moon_f_gap", fineSteps(-moonView.pad() + Math.round(unit() * 4)), -300, 200, "", back, true);
+        cdNum(l, a, I18n.t("المسافة بين سطري النص"), "moon_f_lls", 0, -30, 60, "", back, true);
+        l.add(I18n.t("— الإطار والهوامش —"));
         a.add(back);
-        cdToggle(l, a, "بطاقة خلف القمر", "moon_card", false, back);
-        cdNum(l, a, "شفافية البطاقة", "moon_card_a", 45, 0, 100, "%", back, false);
-        cdNum(l, a, "استدارة الزوايا", "moon_card_r", 18, 0, 60, "", back, false);
-        cdNum(l, a, "هامش داخلي", "moon_f_pad", fineSteps(Math.round(unit() * 6)), 0, 150, "", back, true);
-        cdNum(l, a, "خارجي: يسار", "moon_f_ml", fineSteps(wsc(10)), 0, 400, "", back, true);
-        cdNum(l, a, "خارجي: يمين", "moon_f_mr", fineSteps(wsc(10)), 0, 400, "", back, true);
-        cdNum(l, a, "خارجي: أعلى", "moon_f_mt", fineSteps(wsc(10)), 0, 400, "", back, true);
-        cdNum(l, a, "خارجي: أسفل", "moon_f_mb", fineSteps(wsc(10)), 0, 400, "", back, true);
-        menu("🌙 القمر", l, a, this::backToGroup);
+        cdToggle(l, a, I18n.t("بطاقة خلف القمر"), "moon_card", false, back);
+        cdNum(l, a, I18n.t("شفافية البطاقة"), "moon_card_a", 45, 0, 100, "%", back, false);
+        cdNum(l, a, I18n.t("استدارة الزوايا"), "moon_card_r", 18, 0, 60, "", back, false);
+        cdNum(l, a, I18n.t("هامش داخلي"), "moon_f_pad", fineSteps(Math.round(unit() * 6)), 0, 150, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: يسار"), "moon_f_ml", fineSteps(wsc(10)), 0, 400, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: يمين"), "moon_f_mr", fineSteps(wsc(10)), 0, 400, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: أعلى"), "moon_f_mt", fineSteps(wsc(10)), 0, 400, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: أسفل"), "moon_f_mb", fineSteps(wsc(10)), 0, 400, "", back, true);
+        menu(I18n.t("🌙 القمر"), l, a, this::backToGroup);
     }
 
     // ------------------------------------------------------------------ Text notices (before a scheduled reading, on return)
@@ -6871,9 +6884,9 @@ public class MainActivity extends Activity {
     private int quranNoticeSecs() { return Math.max(1, Math.min(600, prefs.getInt("q_open_secs", 20))); }
 
     private CharSequence quranNoticeText(JSONObject o, long rem) {
-        String what = "سوف تبدأ " + readingName(o);
+        String what = I18n.t("سوف تبدأ {0}", readingName(o));
         long sec = Math.max(0L, (rem + 999L) / 1000L);
-        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(what + " بعد قليل   ");
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(I18n.t("{0} بعد قليل   ", what));
         int t0 = sb.length();
         sb.append("\u202A").append(tabDigits(String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60))).append("\u202C");
         sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFF4C95D), t0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -6882,14 +6895,14 @@ public class MainActivity extends Activity {
 
     /** "قراءة سورة الكهف" / "أذكار الصباح". */
     static String readingName(JSONObject o) {
-        return o.has("z") ? o.optString("zt", "الأذكار")
-                : "قراءة سورة " + SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1];
+        return o.has("z") ? o.optString("zt", I18n.t("الأذكار"))
+                : I18n.t("قراءة سورة {0}", SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1]);
     }
 
     /** A scheduled reading that stays silent because the phone is: say so, and a tap plays it. */
     private void notifyMissedReading(JSONObject o, String key) {
         if (!Notify.on(this, key)) return;
-        Notify.post(this, Notify.ID_READING, "حان موعد " + readingName(o), "لم تبدأ وحدها لأن الجوال على الصامت. اضغط للاستماع.",
+        Notify.post(this, Notify.ID_READING, I18n.t("حان موعد {0}", readingName(o)), I18n.t("لم تبدأ وحدها لأن الجوال على الصامت. اضغط للاستماع."),
                 Notify.openApp(this).putExtra("ntf_listen", o.optLong("id")).putExtra("ntf_time", System.currentTimeMillis()),
                 0L, 3 * 3_600_000L);
     }
@@ -6951,8 +6964,8 @@ public class MainActivity extends Activity {
         boolean leave = to != AfterEvent.TO_HOME;
         qNoteAt = 0;
         retNoteUntil = System.currentTimeMillis() + (leave ? 3500L : 2500L);
-        notice.show(to == AfterEvent.TO_APP ? "جارٍ فتح «" + app.label + "»…"
-                : leave ? "جارٍ العودة لآخر تطبيق مفتوح…" : "جارٍ العودة للشاشة الرئيسية…");
+        notice.show(to == AfterEvent.TO_APP ? I18n.t("جارٍ فتح «{0}»…", app.label)
+                : leave ? I18n.t("جارٍ العودة لآخر تطبيق مفتوح…") : I18n.t("جارٍ العودة للشاشة الرئيسية…"));
         return leave ? 1500L : 0L;
     }
 
@@ -6966,7 +6979,7 @@ public class MainActivity extends Activity {
         preBadge = new TextView(this);
         preBadge.setVisibility(View.GONE);
         preBadge.setGravity(Gravity.CENTER);
-        preBadge.setTextDirection(View.TEXT_DIRECTION_RTL);
+        preBadge.setTextDirection(I18n.textDir());
         preBadge.setTypeface(tf(true));
         preBadge.setTextColor(Color.WHITE);
         preBadge.setIncludeFontPadding(false);
@@ -7108,9 +7121,9 @@ public class MainActivity extends Activity {
             long sec = (rem + 999L) / 1000L;
             String tm = prefs.getBoolean("pre_secs", true)
                     ? String.format(java.util.Locale.US, "%02d:%02d", sec / 60, sec % 60)
-                    : ((sec + 59) / 60) + " د";
+                    : I18n.t("{0} د", (sec + 59) / 60);
             String nm = PRAYER_NAMES[bi];
-            if (bi == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) nm = "الجمعة";
+            if (bi == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) nm = I18n.t("الجمعة");
             android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
             float d = preDiameter();
             boolean circ = preShape() == 2, one = preOneLine();
@@ -7135,7 +7148,7 @@ public class MainActivity extends Activity {
             if (circ) sb.append("\n");
             if (showAfter) {
                 int a1 = sb.length();
-                sb.append(circ ? "بعد\n" : "بعد");
+                sb.append(circ ? I18n.t("بعد\n") : I18n.t("بعد"));
                 sb.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(d * (one ? 0.24f : circ ? 0.12f : 0.15f) * wp("pre_after_pct"))),
                         a1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 sb.setSpan(new android.text.style.ForegroundColorSpan(cAfter), a1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -7179,17 +7192,17 @@ public class MainActivity extends Activity {
 
     private void askOverlayPermission() {
         if (WakeUtil.canOverlay(this)) {
-            toast("الصلاحية مفعّلة");
+            toast(I18n.t("الصلاحية مفعّلة"));
             showBackgroundSettings();
             return;
         }
         try {
             startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     android.net.Uri.parse("package:" + getPackageName())));
-            toast("فعّل «السماح بالظهور فوق التطبيقات» لـ Mawaqit Home ثم ارجع");
+            toast(I18n.t("فعّل «السماح بالظهور فوق التطبيقات» لـ Mawaqit Home ثم ارجع"));
         } catch (Exception e) {
-            showInfo("تفعيل الصلاحية بالأمر", "جهازك لا يعرض شاشة هذه الصلاحية. فعّلها من الكمبيوتر بهذا الأمر:",
-                    "adb shell appops set " + getPackageName() + " SYSTEM_ALERT_WINDOW allow", "حسناً", null,
+            showInfo(I18n.t("تفعيل الصلاحية بالأمر"), I18n.t("جهازك لا يعرض شاشة هذه الصلاحية. فعّلها من الكمبيوتر بهذا الأمر:"),
+                    "adb shell appops set " + getPackageName() + " SYSTEM_ALERT_WINDOW allow", I18n.t("حسناً"), null,
                     null, null, null, null);
         }
     }
@@ -7205,48 +7218,48 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showPreStyle;
-        l.add("— الشكل والتخطيط —");
+        l.add(I18n.t("— الشكل والتخطيط —"));
         a.add(back);
-        l.add("☰  عدد الأسطر:  " + (prefs.getInt("pre_lines", 0) == 1 ? "سطر واحد (الاسم + العدّاد)" : "سطران (الاسم / العدّاد)"));
-        a.add(() -> choice("عدد الأسطر (للكبسولة والمستطيل)", new String[]{"سطران: الاسم في سطر والعدّاد في سطر", "سطر واحد: الاسم والعدّاد معاً"},
+        l.add(I18n.t("☰  عدد الأسطر:  {0}", prefs.getInt("pre_lines", 0) == 1 ? I18n.t("سطر واحد (الاسم + العدّاد)") : I18n.t("سطران (الاسم / العدّاد)")));
+        a.add(() -> choice(I18n.t("عدد الأسطر (للكبسولة والمستطيل)"), new String[]{I18n.t("سطران: الاسم في سطر والعدّاد في سطر"), I18n.t("سطر واحد: الاسم والعدّاد معاً")},
                 prefs.getInt("pre_lines", 0), i -> {
                     prefs.edit().putInt("pre_lines", i).apply();
                     runStyleLive();
                     back.run();
                 }, back));
-        cdNum(l, a, "العرض", "pre_w_pct", 100, 40, 300, "%", back, false);
-        cdNum(l, a, "الارتفاع", "pre_h_pct", 100, 40, 300, "%", back, false);
-        cdNum(l, a, "استدارة الزوايا (للمستطيل)", "pre_radius", 8, 0, 80, "", back, true);
-        l.add("— الاسم (الظهر…) —");
+        cdNum(l, a, I18n.t("العرض"), "pre_w_pct", 100, 40, 300, "%", back, false);
+        cdNum(l, a, I18n.t("الارتفاع"), "pre_h_pct", 100, 40, 300, "%", back, false);
+        cdNum(l, a, I18n.t("استدارة الزوايا (للمستطيل)"), "pre_radius", 8, 0, 80, "", back, true);
+        l.add(I18n.t("— الاسم (الظهر…) —"));
         a.add(back);
-        cdNum(l, a, "حجم خط الاسم", "pre_name_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون الاسم", "pre_name_col", 0, WX_COL_NAMES, back);
-        l.add("— كلمة «بعد» —");
+        cdNum(l, a, I18n.t("حجم خط الاسم"), "pre_name_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون الاسم"), "pre_name_col", 0, WX_COL_NAMES, back);
+        l.add(I18n.t("— كلمة «بعد» —"));
         a.add(back);
-        cdToggle(l, a, "إظهار كلمة «بعد»", "pre_after_show", true, back);
-        cdNum(l, a, "حجم خط «بعد»", "pre_after_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون «بعد»", "pre_after_col", 0, WX_COL_NAMES, back);
-        l.add("— العدّاد —");
+        cdToggle(l, a, I18n.t("إظهار كلمة «بعد»"), "pre_after_show", true, back);
+        cdNum(l, a, I18n.t("حجم خط «بعد»"), "pre_after_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون «بعد»"), "pre_after_col", 0, WX_COL_NAMES, back);
+        l.add(I18n.t("— العدّاد —"));
         a.add(back);
-        cdNum(l, a, "حجم خط العدّاد", "pre_time_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون العدّاد", "pre_time_col", 0, WX_COL_NAMES, back);
-        cdToggle(l, a, "العدّاد والاسم بخط عريض", "pre_time_bold", true, back);
-        l.add("— الإطار والخلفية —");
+        cdNum(l, a, I18n.t("حجم خط العدّاد"), "pre_time_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون العدّاد"), "pre_time_col", 0, WX_COL_NAMES, back);
+        cdToggle(l, a, I18n.t("العدّاد والاسم بخط عريض"), "pre_time_bold", true, back);
+        l.add(I18n.t("— الإطار والخلفية —"));
         a.add(back);
-        cdColor(l, a, "لون الخلفية", "pre_bg", 0, WX_BG_NAMES, back);
-        cdNum(l, a, "سماكة الإطار (0 = بدون)", "pre_border", 2, 0, 20, "", back, true);
-        cdColor(l, a, "لون الإطار", "pre_border_col", 0, WX_COL_NAMES, back);
-        l.add("— المسافات والهوامش —");
+        cdColor(l, a, I18n.t("لون الخلفية"), "pre_bg", 0, WX_BG_NAMES, back);
+        cdNum(l, a, I18n.t("سماكة الإطار (0 = بدون)"), "pre_border", 2, 0, 20, "", back, true);
+        cdColor(l, a, I18n.t("لون الإطار"), "pre_border_col", 0, WX_COL_NAMES, back);
+        l.add(I18n.t("— المسافات والهوامش —"));
         a.add(back);
-        cdNum(l, a, "داخلي: أعلى", "pre_f_pt", 0, -20, 100, "", back, true);
-        cdNum(l, a, "داخلي: أسفل", "pre_f_pb", 0, -20, 100, "", back, true);
-        cdNum(l, a, "داخلي: يسار", "pre_f_pl", 0, -20, 100, "", back, true);
-        cdNum(l, a, "داخلي: يمين", "pre_f_pr", 0, -20, 100, "", back, true);
-        cdNum(l, a, "بين سطر الاسم وسطر العدّاد", "pre_f_gap", 0, -30, 100, "", back, true);
-        cdNum(l, a, "بين الاسم و«بعد» والعدّاد (سطر واحد)", "pre_f_wgap", fineSteps(Math.round(unit() * 6f)), 0, 100, "", back, true);
-        cdNum(l, a, "خارجي: البعد الأفقي عن الحافة", "pre_f_mx", fineSteps(Math.round(unit() * 14f)), 0, 400, "", back, true);
-        cdNum(l, a, "خارجي: البعد الرأسي عن الحافة", "pre_f_my", fineSteps(Math.round(unit() * 14f)), 0, 400, "", back, true);
-        menu("🎨 مظهر تنبيه الصلاة", l, a, this::showPreSettings);
+        cdNum(l, a, I18n.t("داخلي: أعلى"), "pre_f_pt", 0, -20, 100, "", back, true);
+        cdNum(l, a, I18n.t("داخلي: أسفل"), "pre_f_pb", 0, -20, 100, "", back, true);
+        cdNum(l, a, I18n.t("داخلي: يسار"), "pre_f_pl", 0, -20, 100, "", back, true);
+        cdNum(l, a, I18n.t("داخلي: يمين"), "pre_f_pr", 0, -20, 100, "", back, true);
+        cdNum(l, a, I18n.t("بين سطر الاسم وسطر العدّاد"), "pre_f_gap", 0, -30, 100, "", back, true);
+        cdNum(l, a, I18n.t("بين الاسم و«بعد» والعدّاد (سطر واحد)"), "pre_f_wgap", fineSteps(Math.round(unit() * 6f)), 0, 100, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: البعد الأفقي عن الحافة"), "pre_f_mx", fineSteps(Math.round(unit() * 14f)), 0, 400, "", back, true);
+        cdNum(l, a, I18n.t("خارجي: البعد الرأسي عن الحافة"), "pre_f_my", fineSteps(Math.round(unit() * 14f)), 0, 400, "", back, true);
+        menu(I18n.t("🎨 مظهر تنبيه الصلاة"), l, a, this::showPreSettings);
     }
 
     /** One switch of the notifications: each lives with its own subject. */
@@ -7269,83 +7282,83 @@ public class MainActivity extends Activity {
             preDemoStart = System.currentTimeMillis();
             preUpdate();
         };
-        l.add("🔔  تنبيه قبل الصلاة:  " + onOff(prefs.getBoolean("pre_on", true)));
+        l.add(I18n.t("🔔  تنبيه قبل الصلاة:  {0}", onOff(prefs.getBoolean("pre_on", true))));
         a.add(() -> {
             prefs.edit().putBoolean("pre_on", !prefs.getBoolean("pre_on", true)).apply();
             showPreSettings();
         });
-        l.add("⏱  يظهر قبل الصلاة بـ:  " + prefs.getInt("pre_min", 10) + " دقيقة");
-        a.add(() -> numberDialog("التنبيه قبل الصلاة بكم دقيقة", "pre_min", 10, 1, 120, " د", null, null, () -> {
+        l.add(I18n.t("⏱  يظهر قبل الصلاة بـ:  {0} دقيقة", prefs.getInt("pre_min", 10)));
+        a.add(() -> numberDialog(I18n.t("التنبيه قبل الصلاة بكم دقيقة"), "pre_min", 10, 1, 120, I18n.t(" د"), null, null, () -> {
             PrayerNotify.schedule(this);
             showPreSettings();
         }, back));
-        notifyRow(l, a, "🔔  إشعار قبل الصلاة (والتطبيق غير ظاهر)", Notify.BEFORE, back);
-        notifyRow(l, a, "🕌  إشعار «حان وقت الصلاة» (إن كان الأذان لا يُرفع على هذا الجهاز)", Notify.AT, back);
-        l.add("🕒  إعلان «سيُرفع الآن أذان…» قبل الأذان بـ:  " + (prefs.getInt("adhan_pre_secs", 3) == 0 ? "معطّل"
-                : prefs.getInt("adhan_pre_secs", 3) + " ثوانٍ"));
-        a.add(() -> numberDialog("مدّة الإعلان قبل الأذان (0 = بدون إعلان)", "adhan_pre_secs", 3, 0, 10, " ث", "معطّل", null,
+        notifyRow(l, a, I18n.t("🔔  إشعار قبل الصلاة (والتطبيق غير ظاهر)"), Notify.BEFORE, back);
+        notifyRow(l, a, I18n.t("🕌  إشعار «حان وقت الصلاة» (إن كان الأذان لا يُرفع على هذا الجهاز)"), Notify.AT, back);
+        l.add(I18n.t("🕒  إعلان «سيُرفع الآن أذان…» قبل الأذان بـ:  {0}", prefs.getInt("adhan_pre_secs", 3) == 0 ? I18n.t("معطّل")
+                : I18n.t("{0} ثوانٍ", prefs.getInt("adhan_pre_secs", 3))));
+        a.add(() -> numberDialog(I18n.t("مدّة الإعلان قبل الأذان (0 = بدون إعلان)"), "adhan_pre_secs", 3, 0, 10, I18n.t(" ث"), I18n.t("معطّل"), null,
                 () -> {
                     WakeScheduler.scheduleAdhan(this);
                     showPreSettings();
                 }, back));
-        l.add("⬭  الشكل:  " + new String[]{"كبسولة (دائري متطاول)", "مستطيل", "دائرة"}[Math.max(0, Math.min(2, prefs.getInt("pre_shape", 0)))]);
-        a.add(() -> choice("شكل التنبيه", new String[]{"كبسولة (دائري متطاول)", "مستطيل بزوايا مدوّرة", "دائرة"},
+        l.add(I18n.t("⬭  الشكل:  {0}", new String[]{I18n.t("كبسولة (دائري متطاول)"), I18n.t("مستطيل"), I18n.t("دائرة")}[Math.max(0, Math.min(2, prefs.getInt("pre_shape", 0)))]));
+        a.add(() -> choice(I18n.t("شكل التنبيه"), new String[]{I18n.t("كبسولة (دائري متطاول)"), I18n.t("مستطيل بزوايا مدوّرة"), I18n.t("دائرة")},
                 prefs.getInt("pre_shape", 0), i -> {
                     prefs.edit().putInt("pre_shape", i).apply();
                     live.run();
                     showPreSettings();
                 }, back));
-        l.add("🎨  مظهر التنبيه بالتفصيل (ألوان، أحجام، سطر/سطرين، هوامش…)");
+        l.add(I18n.t("🎨  مظهر التنبيه بالتفصيل (ألوان، أحجام، سطر/سطرين، هوامش…)"));
         a.add(this::showPreStyle);
-        l.add("⏸  إيقاف الفيديو/الصوت قبل الأذان بـ:  " + (prefs.getInt("adhan_pause_secs", 6) == 0 ? "معطّل" : prefs.getInt("adhan_pause_secs", 6) + " ثوانٍ"));
-        a.add(() -> numberDialog("إيقاف ما يعمل (يوتيوب، موسيقى…) قبل الأذان بكم ثانية (0 = لا يُوقف)", "adhan_pause_secs", 6, 0, 9, " ث",
-                "معطّل", null, () -> {
+        l.add(I18n.t("⏸  إيقاف الفيديو/الصوت قبل الأذان بـ:  {0}", prefs.getInt("adhan_pause_secs", 6) == 0 ? I18n.t("معطّل") : I18n.t("{0} ثوانٍ", prefs.getInt("adhan_pause_secs", 6))));
+        a.add(() -> numberDialog(I18n.t("إيقاف ما يعمل (يوتيوب، موسيقى…) قبل الأذان بكم ثانية (0 = لا يُوقف)"), "adhan_pause_secs", 6, 0, 9, I18n.t(" ث"),
+                I18n.t("معطّل"), null, () -> {
                     WakeScheduler.scheduleAdhan(this);
                     showPreSettings();
                 }, back));
-        l.add("🔈  نطق إعلان «سيُرفع الآن أذان…» بالصوت:  " + onOff(prefs.getBoolean("pre_speak", true)));
+        l.add(I18n.t("🔈  نطق إعلان «سيُرفع الآن أذان…» بالصوت:  {0}", onOff(prefs.getBoolean("pre_speak", true))));
         a.add(() -> {
             prefs.edit().putBoolean("pre_speak", !prefs.getBoolean("pre_speak", true)).apply();
             showPreSettings();
         });
-        l.add("📍  الزاوية:  " + new String[]{"أعلى يسار", "أعلى يمين", "أسفل يسار", "أسفل يمين"}[Math.max(0, Math.min(3, prefs.getInt("pre_corner", 1)))]);
-        a.add(() -> choice("زاوية الدائرة", new String[]{"أعلى يسار", "أعلى يمين", "أسفل يسار", "أسفل يمين"},
+        l.add(I18n.t("📍  الزاوية:  {0}", new String[]{I18n.t("أعلى يسار"), I18n.t("أعلى يمين"), I18n.t("أسفل يسار"), I18n.t("أسفل يمين")}[Math.max(0, Math.min(3, prefs.getInt("pre_corner", 1)))]));
+        a.add(() -> choice(I18n.t("زاوية الدائرة"), new String[]{I18n.t("أعلى يسار"), I18n.t("أعلى يمين"), I18n.t("أسفل يسار"), I18n.t("أسفل يمين")},
                 prefs.getInt("pre_corner", 1), i -> {
                     prefs.edit().putInt("pre_corner", i).apply();
                     live.run();
                     showPreSettings();
                 }, back));
-        l.add("🔲  الحجم:  " + prefs.getInt("pre_size", 100) + "%");
-        a.add(() -> numberDialog("حجم الدائرة", "pre_size", 100, 50, 250, "%", null, live, back, back));
-        l.add("🔆  الشفافية:  " + prefs.getInt("pre_alpha", 72) + "%");
-        a.add(() -> numberDialog("شفافية الدائرة (أقل = أنعم)", "pre_alpha", 72, 10, 100, "%", null, live, back, back));
-        l.add("↔  البعد عن الحافة:  " + prefs.getInt("pre_mg", 14));
-        a.add(() -> numberDialog("البعد عن حافة الشاشة", "pre_mg", 14, 0, 100, "", null, live, back, back));
-        l.add("⏲  إظهار الثواني:  " + onOff(prefs.getBoolean("pre_secs", true)));
+        l.add(I18n.t("🔲  الحجم:  {0}%", prefs.getInt("pre_size", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم الدائرة"), "pre_size", 100, 50, 250, "%", null, live, back, back));
+        l.add(I18n.t("🔆  الشفافية:  {0}%", prefs.getInt("pre_alpha", 72)));
+        a.add(() -> numberDialog(I18n.t("شفافية الدائرة (أقل = أنعم)"), "pre_alpha", 72, 10, 100, "%", null, live, back, back));
+        l.add(I18n.t("↔  البعد عن الحافة:  {0}", prefs.getInt("pre_mg", 14)));
+        a.add(() -> numberDialog(I18n.t("البعد عن حافة الشاشة"), "pre_mg", 14, 0, 100, "", null, live, back, back));
+        l.add(I18n.t("⏲  إظهار الثواني:  {0}", onOff(prefs.getBoolean("pre_secs", true))));
         a.add(() -> {
             prefs.edit().putBoolean("pre_secs", !prefs.getBoolean("pre_secs", true)).apply();
             showPreSettings();
         });
-        l.add("📿  الصلوات المشمولة:  " + maskNames(prefs.getInt("pre_mask", 31)));
+        l.add(I18n.t("📿  الصلوات المشمولة:  {0}", maskNames(prefs.getInt("pre_mask", 31))));
         a.add(() -> {
             final int cur = prefs.getInt("pre_mask", 31);
             final boolean[] on = new boolean[5];
             for (int k = 0; k < 5; k++) on[k] = (cur & (1 << k)) != 0;
-            dialog("الصلوات المشمولة بالتنبيه").setMultiChoiceItems(PRAYER_NAMES, on, (d, w, c) -> on[w] = c)
-                    .setPositiveButton("حفظ", (d, w) -> {
+            dialog(I18n.t("الصلوات المشمولة بالتنبيه")).setMultiChoiceItems(PRAYER_NAMES, on, (d, w, c) -> on[w] = c)
+                    .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                         int m = 0;
                         for (int k = 0; k < 5; k++) if (on[k]) m |= 1 << k;
                         prefs.edit().putInt("pre_mask", m).apply();
                         PrayerNotify.schedule(this);
                         showPreSettings();
-                    }).setNegativeButton("إلغاء", (d, w) -> showPreSettings()).show();
+                    }).setNegativeButton(I18n.t("إلغاء"), (d, w) -> showPreSettings()).show();
         });
-        l.add("▶  معاينة الدائرة (20 ثانية)");
+        l.add(I18n.t("▶  معاينة الدائرة (20 ثانية)"));
         a.add(() -> {
             live.run();
-            toast("انظر إلى الزاوية");
+            toast(I18n.t("انظر إلى الزاوية"));
         });
-        menu("🔔 قبل الأذان", l, a, this::showAdhanSettings);
+        menu(I18n.t("🔔 قبل الأذان"), l, a, this::showAdhanSettings);
     }
 
     // ------------------------------------------------------------------ Remote control & sync (GitHub)
@@ -7377,7 +7390,7 @@ public class MainActivity extends Activity {
                 || k.startsWith("cec_") || k.startsWith("stv_") || k.startsWith("br_") || k.startsWith("tvvol_") || k.startsWith("ntf_") || k.startsWith("po_") || k.startsWith("home_") || k.startsWith("hw_") || k.startsWith("log_cloud")
                 || k.startsWith("media_") || k.startsWith("mq_") || k.startsWith("occ_shown_") || k.startsWith("q_now_") || k.startsWith("ha_last")
                 || k.equals("boot_guard") || k.startsWith("after_") || k.equals("strip_lift") || k.equals("ui_panel")
-                || k.equals(Look.KEY)) return true;
+                || k.equals(Look.KEY) || k.equals(I18n.KEY)) return true;
         switch (k) {
             case "adhan_last": case "quran_last": case "bg_last": case "bg_slot": case "bg_smartkey": case "bg_credit":
             case "last_code": case "notice": case "prayers": case "prayers_src": case "prayers_ts": case "prayers_day": case "profiles":
@@ -7542,65 +7555,71 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showSyncSettings;
-        l.add("☁  المزامنة والتحكم عن بعد:  " + onOff(prefs.getBoolean("sync_on", false)));
+        l.add(I18n.t("☁  المزامنة والتحكم عن بعد:  {0}", onOff(prefs.getBoolean("sync_on", false))));
         a.add(() -> {
             prefs.edit().putBoolean("sync_on", !prefs.getBoolean("sync_on", false)).apply();
             if (RemoteSync.configured(prefs)) sync.start();
             else sync.stop();
             showSyncSettings();
         });
-        l.add("📦  المستودع الخاص:  " + (prefs.getString("sync_repo", "").isEmpty() ? "غير محدد" : prefs.getString("sync_repo", "")));
-        a.add(() -> promptText("مستودع المزامنة (owner/repo)", "Moh-F/mawaqit-sync", prefs.getString("sync_repo", ""), v -> {
+        l.add(I18n.t("📦  المستودع الخاص:  {0}", prefs.getString("sync_repo", "").isEmpty() ? I18n.t("غير محدد") : prefs.getString("sync_repo", "")));
+        a.add(() -> promptText(I18n.t("مستودع المزامنة (owner/repo)"), "Moh-F/mawaqit-sync", prefs.getString("sync_repo", ""), v -> {
             if (v.trim().matches("[\\w.-]+/[\\w.-]+")) prefs.edit().putString("sync_repo", v.trim()).apply();
-            else toast("الصيغة: owner/repo");
+            else toast(I18n.t("الصيغة: owner/repo"));
             showSyncSettings();
         }));
-        l.add("🔑  مفتاح الوصول (Token):  " + (prefs.getString("sync_token", "").isEmpty() ? "غير محدد" : "●●●●●●  محفوظ"));
-        a.add(() -> promptText("مفتاح GitHub (Fine-grained، صلاحية Contents: Read and write على هذا المستودع فقط)", "github_pat_…", "",
+        l.add(I18n.t("🔑  مفتاح الوصول (Token):  {0}", prefs.getString("sync_token", "").isEmpty() ? I18n.t("غير محدد") : I18n.t("●●●●●●  محفوظ")));
+        a.add(() -> promptText(I18n.t("مفتاح GitHub (Fine-grained، صلاحية Contents: Read and write على هذا المستودع فقط)"), "github_pat_…", "",
                 v -> {
                     if (!v.trim().isEmpty()) prefs.edit().putString("sync_token", v.trim()).apply();
                     showSyncSettings();
                 }));
-        l.add("🏷  اسم هذا الجهاز:  " + (prefs.getString("sync_name", "").isEmpty() ? "تلقائي" : prefs.getString("sync_name", "")));
-        a.add(() -> promptText("اسم هذا الجهاز (يظهر في صفحة التحكم)", "Fire Stick الصالون", prefs.getString("sync_name", ""), v -> {
+        l.add(I18n.t("🏷  اسم هذا الجهاز:  {0}", prefs.getString("sync_name", "").isEmpty() ? I18n.t("تلقائي") : prefs.getString("sync_name", "")));
+        a.add(() -> promptText(I18n.t("اسم هذا الجهاز (يظهر في صفحة التحكم)"), I18n.t("Fire Stick الصالون"), prefs.getString("sync_name", ""), v -> {
             prefs.edit().putString("sync_name", v.trim()).apply();
             showSyncSettings();
         }));
-        l.add("⇅  الاتجاه:  " + (prefs.getInt("sync_mode", 1) == 1 ? "ثنائي (أرسل تغييراتي وأستقبل غيرها)" : "استقبال فقط (يتبع الأجهزة الأخرى)"));
-        a.add(() -> choice("اتجاه المزامنة", new String[]{"استقبال فقط — هذا الجهاز يتبع ولا يرسل", "ثنائي — أرسل تغييراتي وأستقبل غيرها"},
+        l.add(I18n.t("⇅  الاتجاه:  {0}", prefs.getInt("sync_mode", 1) == 1 ? I18n.t("ثنائي (أرسل تغييراتي وأستقبل غيرها)") : I18n.t("استقبال فقط (يتبع الأجهزة الأخرى)")));
+        a.add(() -> choice(I18n.t("اتجاه المزامنة"), new String[]{I18n.t("استقبال فقط — هذا الجهاز يتبع ولا يرسل"), I18n.t("ثنائي — أرسل تغييراتي وأستقبل غيرها")},
                 prefs.getInt("sync_mode", 1), i -> {
                     prefs.edit().putInt("sync_mode", i).apply();
                     showSyncSettings();
                 }, back));
-        l.add("📐  مزامنة مقاسات الشاشة (الخطوط، أحجام البطاقات…):  " + onOff(prefs.getBoolean("sync_screen", false)));
+        l.add(I18n.t("📐  مزامنة مقاسات الشاشة (الخطوط، أحجام البطاقات…):  {0}", onOff(prefs.getBoolean("sync_screen", false))));
         a.add(() -> {
             prefs.edit().putBoolean("sync_screen", !prefs.getBoolean("sync_screen", false)).apply();
             showSyncSettings();
         });
-        l.add("🔄  مزامنة الآن");
+        l.add(I18n.t("🔄  مزامنة الآن"));
         a.add(() -> {
             sync.syncNow();
-            toast("جارٍ المزامنة…");
+            toast(I18n.t("جارٍ المزامنة…"));
             handler.postDelayed(this::showSyncSettings, 3500L);
         });
-        l.add("⬆  اجعل إعداداتي هذه هي الأساس للأجهزة الأخرى");
+        l.add(I18n.t("⬆  اجعل إعداداتي هذه هي الأساس للأجهزة الأخرى"));
         a.add(() -> {
             prefs.edit().putString("sync_hash", "").putLong("sync_pushed", 0L).apply();
             sync.syncNow();
-            toast("سيُرسَل بعد لحظات");
+            toast(I18n.t("سيُرسَل بعد لحظات"));
         });
-        l.add("ℹ  الحالة:  " + (sync == null ? "—" : sync.status));
+        l.add(I18n.t("ℹ  الحالة:  {0}", sync == null ? "—" : sync.status));
         a.add(this::showSyncSettings);
-        l.add("📖  طريقة الإعداد خطوة بخطوة");
-        a.add(() -> dialog("إعداد المزامنة والتحكم عن بعد").setMessage(
-                "1) في GitHub أنشئ مستودعاً جديداً «خاصاً» (Private) باسم مثل mawaqit-sync مع ملف README.\n\n"
+        l.add(I18n.t("📖  طريقة الإعداد خطوة بخطوة"));
+        a.add(() -> dialog(I18n.t("إعداد المزامنة والتحكم عن بعد")).setMessage(
+                I18n.t("1) في GitHub أنشئ مستودعاً جديداً «خاصاً» (Private) باسم مثل mawaqit-sync مع ملف README.\n"
+                        + "\n"
                         + "2) Settings ← Developer settings ← Fine-grained tokens ← Generate: اختر هذا المستودع فقط، "
-                        + "وصلاحية Contents = Read and write. انسخ المفتاح.\n\n"
-                        + "3) هنا: ادخل اسم المستودع والمفتاح (من الجوال بالـ QR)، فعّل المزامنة. كرّر على كل جهاز بنفس المفتاح.\n\n"
-                        + "4) للتحكم من أي مكان افتح:\n" + PANEL_URL + "\nوأدخل المستودع والمفتاح مرة واحدة على جوالك.\n\n"
-                        + "كل جهاز يفحص التغييرات كل دقيقة تقريباً. لا تشارك المفتاح مع أحد.")
-                .setPositiveButton("حسناً", (d, w) -> showSyncSettings()).show());
-        menu("☁ المزامنة والتحكم عن بعد", l, a, this::backToGroup);
+                        + "وصلاحية Contents = Read and write. انسخ المفتاح.\n"
+                        + "\n"
+                        + "3) هنا: ادخل اسم المستودع والمفتاح (من الجوال بالـ QR)، فعّل المزامنة. كرّر على كل جهاز "
+                        + "بنفس المفتاح.\n"
+                        + "\n"
+                        + "4) للتحكم من أي مكان افتح:\n"
+                        + "{0}\n"
+                        + "وأدخل المستودع والمفتاح مرة واحدة على جوالك.\n"
+                        + "\nكل جهاز يفحص التغييرات كل دقيقة تقريباً. لا تشارك المفتاح مع أحد.", PANEL_URL))
+                .setPositiveButton(I18n.t("حسناً"), (d, w) -> showSyncSettings()).show());
+        menu(I18n.t("☁ المزامنة والتحكم عن بعد"), l, a, this::backToGroup);
     }
 
     // ------------------------------------------------------------------ Adhkar (Hisn al-Muslim: text + audio)
@@ -7658,11 +7677,11 @@ public class MainActivity extends Activity {
             }
         }
         if (files.isEmpty()) {
-            if (manual) toast("كل ملفات الأذكار محمّلة ✓");
+            if (manual) toast(I18n.t("كل ملفات الأذكار محمّلة ✓"));
             return;
         }
         azDownloading = true;
-        if (manual) toast("جارٍ تحميل " + files.size() + " ملفاً للأذكار…");
+        if (manual) toast(I18n.t("جارٍ تحميل {0} ملفاً للأذكار…", files.size()));
         new Thread(() -> {
             int ok = 0;
             azDir().mkdirs();
@@ -7687,12 +7706,12 @@ public class MainActivity extends Activity {
             azDownloading = false;
             final int fOk = ok;
             AppLog.info("AZKAR", "downloaded " + ok + "/" + files.size());
-            if (manual) runOnUiThread(() -> toast("تم تحميل " + fOk + " من " + files.size()));
+            if (manual) runOnUiThread(() -> toast(I18n.t("تم تحميل {0} من {1}", fOk, files.size())));
         }).start();
     }
 
     private String azMeta() {
-        return "📚 حصن المسلم  •  " + arDigits(azItems == null ? 0 : azItems.length()) + " ذكراً  •  🎙 حمد الدريهم";
+        return I18n.t("📚 حصن المسلم  •  {0} ذكراً  •  🎙 حمد الدريهم", I18n.digits(azItems == null ? 0 : azItems.length()));
     }
 
     private void startAzkar(final JSONObject o, final boolean test) {
@@ -7715,7 +7734,7 @@ public class MainActivity extends Activity {
         JSONObject set = azSet(o.optString("z", "ms"));
         azItems = set == null ? null : set.optJSONArray("items");
         if (azItems == null || azItems.length() == 0) {
-            toast("تعذّر تحميل نصوص الأذكار");
+            toast(I18n.t("تعذّر تحميل نصوص الأذكار"));
             return;
         }
         azTitle = o.optString("zt", set.optString("title"));
@@ -7757,7 +7776,7 @@ public class MainActivity extends Activity {
     private void azPlay() {
         if (!quranRunning || !azkarMode) return;
         if (azIdx >= azItems.length()) {
-            if (qInfo != null) qInfo.setText("تقبّل الله ✓");
+            if (qInfo != null) qInfo.setText(I18n.t("تقبّل الله ✓"));
             if (qBar != null) {
                 qBar.frac = 1f;
                 qBar.invalidate();
@@ -7856,9 +7875,7 @@ public class MainActivity extends Activity {
         }
         if (qInfo != null && prefs.getBoolean("q_times", true) && azIdx < n) {
             int c = azItems.optJSONObject(azIdx).optInt("c", 1);
-            qInfo.setText(tabDigits("الذكر " + (azIdx + 1) + " من " + n
-                    + (c > 1 ? "     🔁 " + azRep + " من " + azReps + (c > azReps ? "  (يُقال " + c + " مرة)" : "") : "")
-                    + "     ⏱ " + hms(pos) + " / " + (dur > 0 ? hms(dur) : "--:--")));
+            qInfo.setText(tabDigits(I18n.t("الذكر {0} من {1}{2}     ⏱ {3} / {4}", azIdx + 1, n, c > 1 ? I18n.t("     🔁 {0} من {1}{2}", azRep, azReps, c > azReps ? I18n.t("  (يُقال {0} مرة)", c) : "") : "", hms(pos), dur > 0 ? hms(dur) : "--:--")));
         }
         trackWords(pos, dur);
     }
@@ -7873,68 +7890,68 @@ public class MainActivity extends Activity {
             azPrefetch(false);
             showAzkarSettings();
         };
-        l.add("🌅  أذكار الصباح:  " + (prefs.getBoolean("azk_m_on", true) ? "بعد الفجر بـ " + prefs.getInt("azk_m_off", 30) + " د" : "معطّلة"));
+        l.add(I18n.t("🌅  أذكار الصباح:  {0}", prefs.getBoolean("azk_m_on", true) ? I18n.t("بعد الفجر بـ {0} د", prefs.getInt("azk_m_off", 30)) : I18n.t("معطّلة")));
         a.add(() -> {
             prefs.edit().putBoolean("azk_m_on", !prefs.getBoolean("azk_m_on", true)).apply();
             resched.run();
         });
-        l.add("    ⏱ موعد أذكار الصباح بعد أذان الفجر");
-        a.add(() -> numberDialog("أذكار الصباح بعد أذان الفجر بـ", "azk_m_off", 30, 0, 300, " د", null, null, resched, back));
-        l.add("🌇  أذكار المساء:  " + (prefs.getBoolean("azk_e_on", true) ? "بعد العصر بـ " + prefs.getInt("azk_e_off", 30) + " د" : "معطّلة"));
+        l.add(I18n.t("    ⏱ موعد أذكار الصباح بعد أذان الفجر"));
+        a.add(() -> numberDialog(I18n.t("أذكار الصباح بعد أذان الفجر بـ"), "azk_m_off", 30, 0, 300, I18n.t(" د"), null, null, resched, back));
+        l.add(I18n.t("🌇  أذكار المساء:  {0}", prefs.getBoolean("azk_e_on", true) ? I18n.t("بعد العصر بـ {0} د", prefs.getInt("azk_e_off", 30)) : I18n.t("معطّلة")));
         a.add(() -> {
             prefs.edit().putBoolean("azk_e_on", !prefs.getBoolean("azk_e_on", true)).apply();
             resched.run();
         });
-        l.add("    ⏱ موعد أذكار المساء بعد أذان العصر");
-        a.add(() -> numberDialog("أذكار المساء بعد أذان العصر بـ", "azk_e_off", 30, 0, 300, " د", null, null, resched, back));
-        l.add("🛏  أذكار النوم:  " + (prefs.getBoolean("azk_s_on", false) ? "بعد العشاء بـ " + prefs.getInt("azk_s_off", 120) + " د" : "معطّلة"));
+        l.add(I18n.t("    ⏱ موعد أذكار المساء بعد أذان العصر"));
+        a.add(() -> numberDialog(I18n.t("أذكار المساء بعد أذان العصر بـ"), "azk_e_off", 30, 0, 300, I18n.t(" د"), null, null, resched, back));
+        l.add(I18n.t("🛏  أذكار النوم:  {0}", prefs.getBoolean("azk_s_on", false) ? I18n.t("بعد العشاء بـ {0} د", prefs.getInt("azk_s_off", 120)) : I18n.t("معطّلة")));
         a.add(() -> {
             prefs.edit().putBoolean("azk_s_on", !prefs.getBoolean("azk_s_on", false)).apply();
             resched.run();
         });
-        l.add("    ⏱ موعد أذكار النوم بعد أذان العشاء");
-        a.add(() -> numberDialog("أذكار النوم بعد أذان العشاء بـ", "azk_s_off", 120, 0, 400, " د", null, null, resched, back));
-        l.add("📿  الأذكار بعد الصلاة تلقائياً (نص + صوت، بعد عدّاد الإقامة):  " + onOff(prefs.getBoolean("iq_azk", false)));
+        l.add(I18n.t("    ⏱ موعد أذكار النوم بعد أذان العشاء"));
+        a.add(() -> numberDialog(I18n.t("أذكار النوم بعد أذان العشاء بـ"), "azk_s_off", 120, 0, 400, I18n.t(" د"), null, null, resched, back));
+        l.add(I18n.t("📿  الأذكار بعد الصلاة تلقائياً (نص + صوت، بعد عدّاد الإقامة):  {0}", onOff(prefs.getBoolean("iq_azk", false))));
         a.add(() -> {
             prefs.edit().putBoolean("iq_azk", !prefs.getBoolean("iq_azk", false)).apply();
             if (prefs.getBoolean("iq_azk", false)) azPrefetch(false);
             showAzkarSettings();
         });
-        if (!isTvDevice(this)) notifyRow(l, a, "🔔  إشعار إذا لم تبدأ الأذكار لأن الجوال صامت", Notify.AZKAR, back);
-        l.add("🔁  تكرار الصوت حسب العدد، حتى:  " + prefs.getInt("azk_rep", 3) + " مرات");
-        a.add(() -> numberDialog("أقصى عدد لتكرار صوت الذكر (العدد الكامل يظهر مكتوباً)", "azk_rep", 3, 1, 100, "", null, null, back, back));
-        l.add("⏸  استراحة بين الأذكار:  " + prefs.getInt("azk_gap", 1) + " ث");
-        a.add(() -> numberDialog("استراحة بين ذكر وآخر", "azk_gap", 1, 0, 15, " ث", null, null, back, back));
-        afterRow(l, a, "بعد أذكار الصباح والمساء", AfterEvent.AZKAR, back);
-        afterRow(l, a, "بعد أذكار النوم", AfterEvent.SLEEP, back);
-        l.add("▶  تجربة الآن: أذكار الصباح والمساء");
+        if (!isTvDevice(this)) notifyRow(l, a, I18n.t("🔔  إشعار إذا لم تبدأ الأذكار لأن الجوال صامت"), Notify.AZKAR, back);
+        l.add(I18n.t("🔁  تكرار الصوت حسب العدد، حتى:  {0} مرات", prefs.getInt("azk_rep", 3)));
+        a.add(() -> numberDialog(I18n.t("أقصى عدد لتكرار صوت الذكر (العدد الكامل يظهر مكتوباً)"), "azk_rep", 3, 1, 100, "", null, null, back, back));
+        l.add(I18n.t("⏸  استراحة بين الأذكار:  {0} ث", prefs.getInt("azk_gap", 1)));
+        a.add(() -> numberDialog(I18n.t("استراحة بين ذكر وآخر"), "azk_gap", 1, 0, 15, I18n.t(" ث"), null, null, back, back));
+        afterRow(l, a, I18n.t("بعد أذكار الصباح والمساء"), AfterEvent.AZKAR, back);
+        afterRow(l, a, I18n.t("بعد أذكار النوم"), AfterEvent.SLEEP, back);
+        l.add(I18n.t("▶  تجربة الآن: أذكار الصباح والمساء"));
         a.add(() -> {
             try {
-                startAzkar(new JSONObject().put("id", 1L).put("z", "ms").put("zt", "أذكار الصباح والمساء"), true);
+                startAzkar(new JSONObject().put("id", 1L).put("z", "ms").put("zt", I18n.t("أذكار الصباح والمساء")), true);
             } catch (Exception ignored) {
             }
         });
-        l.add("▶  تجربة الآن: أذكار النوم");
+        l.add(I18n.t("▶  تجربة الآن: أذكار النوم"));
         a.add(() -> {
             try {
-                startAzkar(new JSONObject().put("id", 1L).put("z", "sleep").put("zt", "أذكار النوم"), true);
+                startAzkar(new JSONObject().put("id", 1L).put("z", "sleep").put("zt", I18n.t("أذكار النوم")), true);
             } catch (Exception ignored) {
             }
         });
-        l.add("▶  تجربة الآن: الأذكار بعد الصلاة");
+        l.add(I18n.t("▶  تجربة الآن: الأذكار بعد الصلاة"));
         a.add(() -> {
             try {
-                startAzkar(new JSONObject().put("id", 1L).put("z", "after").put("zt", "الأذكار بعد السلام من الصلاة"), true);
+                startAzkar(new JSONObject().put("id", 1L).put("z", "after").put("zt", I18n.t("الأذكار بعد السلام من الصلاة")), true);
             } catch (Exception ignored) {
             }
         });
-        l.add("⬇  تحميل كل ملفات الأذكار للعمل بدون إنترنت");
+        l.add(I18n.t("⬇  تحميل كل ملفات الأذكار للعمل بدون إنترنت"));
         a.add(() -> azPrefetch(true));
-        l.add("🎨  مظهر الصفحة (نفس صفحة القرآن: التلوين، شريط التقدم…)");
+        l.add(I18n.t("🎨  مظهر الصفحة (نفس صفحة القرآن: التلوين، شريط التقدم…)"));
         a.add(this::showQuranLook);
-        l.add("ℹ  النصوص والأصوات: حصن المسلم — Islamic Pro Azkar API (MIT)");
+        l.add(I18n.t("ℹ  النصوص والأصوات: حصن المسلم — Islamic Pro Azkar API (MIT)"));
         a.add(back);
-        menu("📿 الأذكار", l, a, this::showLauncherSettings);
+        menu(I18n.t("📿 الأذكار"), l, a, this::showLauncherSettings);
     }
 
     // ------------------------------------------------------------------ Home Assistant
@@ -7946,55 +7963,55 @@ public class MainActivity extends Activity {
             HaHook.schedule(this);
             showAlexaSettings();
         };
-        final String[] modes = {"لا شيء — يؤذن فقط إذا كان التلفاز على منفذه",
-                "HDMI-CEC من الجهاز نفسه" + (Platform.canCec(this) ? "" : "  (غير متاح على " + Platform.name(this) + ")"),
-                "Alexa (رابط Virtual Smart Home)", "الاثنان معاً (HDMI-CEC + Alexa)"};
-        l.add("📺  هذا الجهاز (" + Platform.name(this) + ") قبل الأذان:  " + modes[Platform.tvMode(this)].split("  \\(")[0]);
-        a.add(() -> choice("كيف يشغّل هذا الجهاز التلفاز ويأخذ المنفذ قبل الأذان؟ (لهذا الجهاز فقط، لا يُزامَن)", modes,
+        final String[] modes = {I18n.t("لا شيء — يؤذن فقط إذا كان التلفاز على منفذه"),
+                I18n.t("HDMI-CEC من الجهاز نفسه{0}", Platform.canCec(this) ? "" : I18n.t("  (غير متاح على {0})", Platform.name(this))),
+                I18n.t("Alexa (رابط Virtual Smart Home)"), I18n.t("الاثنان معاً (HDMI-CEC + Alexa)")};
+        l.add(I18n.t("📺  هذا الجهاز ({0}) قبل الأذان:  {1}", Platform.name(this), modes[Platform.tvMode(this)].split("  \\(")[0]));
+        a.add(() -> choice(I18n.t("كيف يشغّل هذا الجهاز التلفاز ويأخذ المنفذ قبل الأذان؟ (لهذا الجهاز فقط، لا يُزامَن)"), modes,
                 Platform.tvMode(this), i -> {
                     if ((i & 1) != 0 && !Platform.canCec(this)) {
-                        toast("HDMI-CEC غير متاح على هذا الجهاز — اختر Alexa");
+                        toast(I18n.t("HDMI-CEC غير متاح على هذا الجهاز — اختر Alexa"));
                         back.run();
                         return;
                     }
                     prefs.edit().putInt("tv_mode", i).putInt("tv_mode_set", 1).apply();
                     back.run();
                 }, back));
-        l.add("📺  تجربة HDMI-CEC بعد 20 ثانية (بدّل التلفاز لمنفذ آخر أو أطفئه الآن)");
+        l.add(I18n.t("📺  تجربة HDMI-CEC بعد 20 ثانية (بدّل التلفاز لمنفذ آخر أو أطفئه الآن)"));
         a.add(() -> {
-            toast("بعد 20 ثانية… بدّل التلفاز لمنفذ آخر أو أطفئه الآن");
+            toast(I18n.t("بعد 20 ثانية… بدّل التلفاز لمنفذ آخر أو أطفئه الآن"));
             handler.postDelayed(() -> HaHook.fireCec(this, "test"), 20_000L);
         });
-        l.add("ℹ  آخر HDMI-CEC:  " + prefs.getString("cec_last", "—"));
+        l.add(I18n.t("ℹ  آخر HDMI-CEC:  {0}", prefs.getString("cec_last", "—")));
         a.add(this::showAlexaSettings);
 
         String u = prefs.getString("alexa_url", "");
-        l.add("🔗  رابط Virtual Smart Home:  " + (u.isEmpty() ? "غير محدد — اضغط وأدخله من الجوال" : u.substring(0, Math.min(60, u.length())) + "…"));
-        a.add(() -> promptText("رابط URL Routine Trigger (من virtualsmarthome.xyz)", "https://www.virtualsmarthome.xyz/url_routine_trigger/…",
+        l.add(I18n.t("🔗  رابط Virtual Smart Home:  {0}", u.isEmpty() ? I18n.t("غير محدد — اضغط وأدخله من الجوال") : u.substring(0, Math.min(60, u.length())) + "…"));
+        a.add(() -> promptText(I18n.t("رابط URL Routine Trigger (من virtualsmarthome.xyz)"), "https://www.virtualsmarthome.xyz/url_routine_trigger/…",
                 prefs.getString("alexa_url", ""), v -> {
                     prefs.edit().putString("alexa_url", v.trim()).apply();
                     back.run();
                 }));
-        l.add("⏰  قبل الصلاة بـ:  " + prefs.getInt("alexa_lead", 60) + " ث");
-        a.add(() -> numberDialog("يُشغَّل الروتين قبل الصلاة بكم ثانية (وقت لتشغيل التلفاز)", "alexa_lead", 60, 20, 600, " ث", null, null, back, back));
-        l.add("📨  تجربة الآن (يفتح الرابط فوراً)");
+        l.add(I18n.t("⏰  قبل الصلاة بـ:  {0} ث", prefs.getInt("alexa_lead", 60)));
+        a.add(() -> numberDialog(I18n.t("يُشغَّل الروتين قبل الصلاة بكم ثانية (وقت لتشغيل التلفاز)"), "alexa_lead", 60, 20, 600, I18n.t(" ث"), null, null, back, back));
+        l.add(I18n.t("📨  تجربة الآن (يفتح الرابط فوراً)"));
         a.add(() -> {
             HaHook.fireAlexa(this, "test");
-            toast("أُرسل — راقب التلفاز. النتيجة في السطر التالي بعد لحظات");
+            toast(I18n.t("أُرسل — راقب التلفاز. النتيجة في السطر التالي بعد لحظات"));
             handler.postDelayed(() -> reopenMenu(this::showAlexaSettings), 4000L);
         });
-        l.add("ℹ  آخر تشغيل:  " + prefs.getString("alexa_last", "—"));
+        l.add(I18n.t("ℹ  آخر تشغيل:  {0}", prefs.getString("alexa_last", "—")));
         a.add(this::showAlexaSettings);
         // Samsung Smart TV (Tizen) in the same network: Wake-on-LAN + open Mawaqit Home on it
-        l.add("📺  الأذان على تطبيق تلفاز Samsung: تشغيل التلفاز ثم فتح Mawaqit Home عليه (لا يحوّل لهذا الجهاز):  " + onOff(prefs.getBoolean("stv_on", false)));
+        l.add(I18n.t("📺  الأذان على تطبيق تلفاز Samsung: تشغيل التلفاز ثم فتح Mawaqit Home عليه (لا يحوّل لهذا "
+                        + "الجهاز):  {0}", onOff(prefs.getBoolean("stv_on", false))));
         a.add(() -> {
             prefs.edit().putBoolean("stv_on", !prefs.getBoolean("stv_on", false)).apply();
             back.run();
         });
         String sip = prefs.getString("stv_ip", "");
-        l.add("🌐  عنوان تلفاز Samsung:  " + (sip.isEmpty() ? "غير محدد" : sip) + "   •   MAC: "
-                + (SamsungTv.validMac(prefs.getString("stv_mac", "")) ? prefs.getString("stv_mac", "") : "يُعرف تلقائياً والتلفاز يعمل"));
-        a.add(() -> promptText("عنوان IP لتلفاز Samsung (من إعدادات الشبكة في التلفاز)", "192.168.178.24", sip, v -> {
+        l.add(I18n.t("🌐  عنوان تلفاز Samsung:  {0}   •   MAC: {1}", sip.isEmpty() ? I18n.t("غير محدد") : sip, SamsungTv.validMac(prefs.getString("stv_mac", "")) ? prefs.getString("stv_mac", "") : I18n.t("يُعرف تلقائياً والتلفاز يعمل")));
+        a.add(() -> promptText(I18n.t("عنوان IP لتلفاز Samsung (من إعدادات الشبكة في التلفاز)"), "192.168.178.24", sip, v -> {
             prefs.edit().putString("stv_ip", v.trim()).apply();
             new Thread(() -> {
                 String r = SamsungTv.probe(this, prefs);
@@ -8004,49 +8021,57 @@ public class MainActivity extends Activity {
                 });
             }).start();
         }));
-        l.add("🔑  إدخال MAC يدوياً (إذا لم يُعرف تلقائياً)");
-        a.add(() -> promptText("MAC التلفاز (مثل 8C:79:F5:12:34:56)", "AA:BB:CC:DD:EE:FF", prefs.getString("stv_mac", ""), v -> {
+        l.add(I18n.t("🔑  إدخال MAC يدوياً (إذا لم يُعرف تلقائياً)"));
+        a.add(() -> promptText(I18n.t("MAC التلفاز (مثل 8C:79:F5:12:34:56)"), "AA:BB:CC:DD:EE:FF", prefs.getString("stv_mac", ""), v -> {
             if (SamsungTv.validMac(v)) prefs.edit().putString("stv_mac", v.trim().toUpperCase(java.util.Locale.US)).apply();
-            else toast("صيغة MAC غير صحيحة");
+            else toast(I18n.t("صيغة MAC غير صحيحة"));
             back.run();
         }));
-        l.add("🔍  فحص الآن: هل التلفاز يعمل؟ (HDMI-CEC والشبكة، بدون تشغيل أو تبديل منفذ)");
+        l.add(I18n.t("🔍  فحص الآن: هل التلفاز يعمل؟ (HDMI-CEC والشبكة، بدون تشغيل أو تبديل منفذ)"));
         a.add(() -> {
             if (!SamsungTv.validIp(prefs.getString("stv_ip", ""))) {
-                toast("أدخل عنوان التلفاز أولاً");
+                toast(I18n.t("أدخل عنوان التلفاز أولاً"));
                 return;
             }
-            toast("جارٍ الفحص…");
+            toast(I18n.t("جارٍ الفحص…"));
             new Thread(() -> {
                 String r = SamsungTv.probe(this, prefs);
                 handler.post(() -> toast(r));
             }).start();
         });
-        l.add("📺  تجربة الآن (والتلفاز يعمل: يفتح التطبيق فقط. والتلفاز مطفأ: يشغّله ثم يفتحه)");
+        l.add(I18n.t("📺  تجربة الآن (والتلفاز يعمل: يفتح التطبيق فقط. والتلفاز مطفأ: يشغّله ثم يفتحه)"));
         a.add(() -> {
             if (!SamsungTv.on(prefs)) {
-                toast("فعّل الخيار وأدخل عنوان التلفاز أولاً");
+                toast(I18n.t("فعّل الخيار وأدخل عنوان التلفاز أولاً"));
                 return;
             }
             SamsungTv.wakeAndOpen(this, "test");
-            toast("جارٍ التشغيل… النتيجة في السطر التالي خلال دقيقة إلى دقيقتين");
+            toast(I18n.t("جارٍ التشغيل… النتيجة في السطر التالي خلال دقيقة إلى دقيقتين"));
             handler.postDelayed(() -> reopenMenu(this::showAlexaSettings), 60_000L);
         });
-        l.add("ℹ  آخر تشغيل لتلفاز Samsung:  " + prefs.getString("stv_last", "—"));
+        l.add(I18n.t("ℹ  آخر تشغيل لتلفاز Samsung:  {0}", prefs.getString("stv_last", "—")));
         a.add(this::showAlexaSettings);
-        l.add("ℹ  يُشغَّل التلفاز بـ HDMI-CEC إذا اخترته أعلاه (هذا الجهاز موصول بالتلفاز)، و/أو عبر الشبكة إذا كان «Power On with Mobile» مفعّلاً في التلفاز "
-                + "(الإعدادات ← عام ← الشبكة ← إعدادات الخبراء). بعد الاستيقاظ يُفتح Mawaqit Home على التلفاز (أول مرة قد يسأل التلفاز «السماح لـ Mawaqit Home؟»: اختر سماح). قبل الصلاة يُسأل التلفاز أولاً عبر HDMI-CEC والشبكة: إذا كان يعمل لا يحدث شيء هنا (لا تشغيل ولا تبديل منفذ؛ تطبيق التلفاز نفسه يظهر عند الأذان)، وإذا كان مطفأ فقط يُشغَّل.");
+        l.add(I18n.t("ℹ  يُشغَّل التلفاز بـ HDMI-CEC إذا اخترته أعلاه (هذا الجهاز موصول بالتلفاز)، و/أو عبر "
+                        + "الشبكة إذا كان «Power On with Mobile» مفعّلاً في التلفاز (الإعدادات ← عام ← الشبكة ← "
+                        + "إعدادات الخبراء). بعد الاستيقاظ يُفتح Mawaqit Home على التلفاز (أول مرة قد يسأل التلفاز "
+                        + "«السماح لـ Mawaqit Home؟»: اختر سماح). قبل الصلاة يُسأل التلفاز أولاً عبر HDMI-CEC "
+                        + "والشبكة: إذا كان يعمل لا يحدث شيء هنا (لا تشغيل ولا تبديل منفذ؛ تطبيق التلفاز نفسه يظهر "
+                        + "عند الأذان)، وإذا كان مطفأ فقط يُشغَّل."));
         a.add(this::showAlexaSettings);
-        l.add("📖  طريقة الإعداد خطوة بخطوة");
-        a.add(() -> dialog("إعداد Alexa").setMessage(
-                "1) على الجوال افتح virtualsmarthome.xyz ← URL Routine Trigger، وفعّل مهارة «URL Routine Trigger» في تطبيق Alexa.\n\n"
-                        + "2) أنشئ زناداً باسم «Mawaqit Adhan»، وانسخ رابطه (JSON أو أي رابط منها).\n\n"
-                        + "3) هنا: «رابط Virtual Smart Home» ← أدخل الرابط من الجوال بالرمز QR.\n\n"
-                        + "4) في تطبيق Alexa: روتين جديد ← عند: منزل ذكي ← Mawaqit Adhan (جرس الباب يُضغط) ← "
-                        + "الإجراء: «مخصّص» واكتب «Fire TV einschalten» (أو أمر تشغيل التلفاز الذي تقوله عادةً)، "
-                        + "أضف عند الحاجة: Samsung TV ← تشغيل.\n\n5) اضغط «تجربة الآن» والتلفاز مطفأ.")
-                .setPositiveButton("حسناً", (d, w) -> showAlexaSettings()).show());
-        menu("🔊 تشغيل التلفاز قبل الأذان", l, a, this::backToGroup);
+        l.add(I18n.t("📖  طريقة الإعداد خطوة بخطوة"));
+        a.add(() -> dialog(I18n.t("إعداد Alexa")).setMessage(
+                I18n.t("1) على الجوال افتح virtualsmarthome.xyz ← URL Routine Trigger، وفعّل مهارة «URL Routine "
+                        + "Trigger» في تطبيق Alexa.\n"
+                        + "\n"
+                        + "2) أنشئ زناداً باسم «Mawaqit Adhan»، وانسخ رابطه (JSON أو أي رابط منها).\n"
+                        + "\n"
+                        + "3) هنا: «رابط Virtual Smart Home» ← أدخل الرابط من الجوال بالرمز QR.\n"
+                        + "\n"
+                        + "4) في تطبيق Alexa: روتين جديد ← عند: منزل ذكي ← Mawaqit Adhan (جرس الباب يُضغط) ← الإجراء: "
+                        + "«مخصّص» واكتب «Fire TV einschalten» (أو أمر تشغيل التلفاز الذي تقوله عادةً)، أضف عند "
+                        + "الحاجة: Samsung TV ← تشغيل.\n\n5) اضغط «تجربة الآن» والتلفاز مطفأ."))
+                .setPositiveButton(I18n.t("حسناً"), (d, w) -> showAlexaSettings()).show());
+        menu(I18n.t("🔊 تشغيل التلفاز قبل الأذان"), l, a, this::backToGroup);
     }
 
     private void showHaSettings() {
@@ -8056,23 +8081,23 @@ public class MainActivity extends Activity {
             HaHook.schedule(this);
             showHaSettings();
         };
-        l.add("🏡  إرسال الأحداث إلى Home Assistant:  " + onOff(prefs.getBoolean("ha_on", false)));
+        l.add(I18n.t("🏡  إرسال الأحداث إلى Home Assistant:  {0}", onOff(prefs.getBoolean("ha_on", false))));
         a.add(() -> {
             prefs.edit().putBoolean("ha_on", !prefs.getBoolean("ha_on", false)).apply();
             back.run();
         });
         String u = prefs.getString("ha_url", "");
-        l.add("🔗  رابط الـ Webhook:  " + (u.isEmpty() ? "غير محدد" : u));
-        a.add(() -> promptText("رابط Webhook في Home Assistant", "http://homeassistant.local:8123/api/webhook/mawaqit_home",
+        l.add(I18n.t("🔗  رابط الـ Webhook:  {0}", u.isEmpty() ? I18n.t("غير محدد") : u));
+        a.add(() -> promptText(I18n.t("رابط Webhook في Home Assistant"), "http://homeassistant.local:8123/api/webhook/mawaqit_home",
                 prefs.getString("ha_url", ""), v -> {
                     prefs.edit().putString("ha_url", v.trim()).apply();
                     back.run();
                 }));
-        l.add("⏰  حدث «الصلاة قريبة» قبل الصلاة بـ:  " + prefs.getInt("ha_lead", 60) + " ث");
-        a.add(() -> numberDialog("قبل الصلاة بكم ثانية (لتشغيل التلفاز وتبديل المنفذ)", "ha_lead", 60, 10, 900, " ث", null, null, back, back));
-        String[][] ev = {{"prayer_soon", "الصلاة قريبة"}, {"adhan_start", "بدء الأذان"}, {"adhan_end", "انتهاء الأذان والدعاء"},
-                {"iqama_wait", "بدء عدّاد الإقامة"}, {"iqama", "أُقيمت الصلاة"}, {"prayer_end", "انتهاء وقت الصلاة"},
-                {"quran_start", "بدء قراءة القرآن"}, {"quran_end", "انتهاء القرآن"}, {"azkar_start", "بدء الأذكار"}, {"azkar_end", "انتهاء الأذكار"}};
+        l.add(I18n.t("⏰  حدث «الصلاة قريبة» قبل الصلاة بـ:  {0} ث", prefs.getInt("ha_lead", 60)));
+        a.add(() -> numberDialog(I18n.t("قبل الصلاة بكم ثانية (لتشغيل التلفاز وتبديل المنفذ)"), "ha_lead", 60, 10, 900, I18n.t(" ث"), null, null, back, back));
+        String[][] ev = {{"prayer_soon", I18n.t("الصلاة قريبة")}, {"adhan_start", I18n.t("بدء الأذان")}, {"adhan_end", I18n.t("انتهاء الأذان والدعاء")},
+                {"iqama_wait", I18n.t("بدء عدّاد الإقامة")}, {"iqama", I18n.t("أُقيمت الصلاة")}, {"prayer_end", I18n.t("انتهاء وقت الصلاة")},
+                {"quran_start", I18n.t("بدء قراءة القرآن")}, {"quran_end", I18n.t("انتهاء القرآن")}, {"azkar_start", I18n.t("بدء الأذكار")}, {"azkar_end", I18n.t("انتهاء الأذكار")}};
         for (final String[] e : ev) {
             l.add("    " + (prefs.getBoolean("ha_ev_" + e[0], true) ? "☑" : "☐") + "  " + e[1] + "   (" + e[0] + ")");
             a.add(() -> {
@@ -8080,17 +8105,18 @@ public class MainActivity extends Activity {
                 back.run();
             });
         }
-        l.add("📨  إرسال حدث تجربة الآن");
+        l.add(I18n.t("📨  إرسال حدث تجربة الآن"));
         a.add(() -> {
             HaHook.send(this, "test", 1, null);
-            toast("أُرسل — النتيجة تظهر في السطر التالي بعد لحظات");
+            toast(I18n.t("أُرسل — النتيجة تظهر في السطر التالي بعد لحظات"));
             handler.postDelayed(this::showHaSettings, 2500L);
         });
-        l.add("ℹ  آخر إرسال:  " + prefs.getString("ha_last", "—"));
+        l.add(I18n.t("ℹ  آخر إرسال:  {0}", prefs.getString("ha_last", "—")));
         a.add(this::showHaSettings);
-        l.add("📖  مثال أتمتة جاهز لـ Home Assistant");
-        a.add(() -> showInfo("أتمتة Home Assistant",
-                "انسخ هذا في Home Assistant (Settings ← Automations ← Edit in YAML)، وغيّر media_player.tv ومصدر HDMI:",
+        l.add(I18n.t("📖  مثال أتمتة جاهز لـ Home Assistant"));
+        a.add(() -> showInfo(I18n.t("أتمتة Home Assistant"),
+                I18n.t("انسخ هذا في Home Assistant (Settings ← Automations ← Edit in YAML)، وغيّر media_player.tv "
+                        + "ومصدر HDMI:"),
                 "alias: Mawaqit Home - TV for adhan\ntrigger:\n  - platform: webhook\n    webhook_id: mawaqit_home\n"
                         + "    allowed_methods: [POST]\n    local_only: true\naction:\n  - choose:\n"
                         + "      - conditions: \"{{ trigger.json.event == 'prayer_soon' }}\"\n        sequence:\n"
@@ -8099,7 +8125,7 @@ public class MainActivity extends Activity {
                         + "            target: {entity_id: media_player.tv}\n            data: {source: HDMI 2}\n"
                         + "      - conditions: \"{{ trigger.json.event == 'iqama' }}\"\n        sequence:\n"
                         + "          - service: media_player.media_pause\n            target: {entity_id: all}\n",
-                "حسناً", null, null, null, null, null));
+                I18n.t("حسناً"), null, null, null, null, null));
         menu("🏡 Home Assistant", l, a, this::backToGroup);
     }
 
@@ -8135,33 +8161,38 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showNightSettings;
-        l.add("🌙  التعتيم الليلي التلقائي:  " + onOff(prefs.getBoolean("nd_on", true)));
+        l.add(I18n.t("🌙  التعتيم الليلي التلقائي:  {0}", onOff(prefs.getBoolean("nd_on", true))));
         a.add(() -> {
             prefs.edit().putBoolean("nd_on", !prefs.getBoolean("nd_on", true)).apply();
             nightLiftUntil = 0;
             showNightSettings();
         });
-        l.add("🔅  مقدار التعتيم:  " + prefs.getInt("nd_level", 40) + "%");
-        a.add(() -> numberDialog("مقدار التعتيم", "nd_level", 40, 10, 90, "%", null, null, back, back));
-        l.add("⏱  يبدأ بعد العشاء بـ:  " + prefs.getInt("nd_after", 60) + " د");
-        a.add(() -> numberDialog("يبدأ التعتيم بعد أذان العشاء بـ", "nd_after", 60, 0, 360, " د", null, null, back, back));
-        l.add("⏱  ينتهي قبل الفجر بـ:  " + prefs.getInt("nd_before", 30) + " د");
-        a.add(() -> numberDialog("ينتهي التعتيم قبل أذان الفجر بـ", "nd_before", 30, 0, 240, " د", null, null, back, back));
-        l.add("👆  عند ضغط زر يرتفع التعتيم لمدّة:  " + prefs.getInt("nd_lift", 2) + " د");
-        a.add(() -> numberDialog("رفع التعتيم بعد ضغط زر لمدّة", "nd_lift", 2, 1, 60, " د", null, null, back, back));
-        menu("🌙 التعتيم الليلي", l, a, this::backToGroup);
+        l.add(I18n.t("🔅  مقدار التعتيم:  {0}%", prefs.getInt("nd_level", 40)));
+        a.add(() -> numberDialog(I18n.t("مقدار التعتيم"), "nd_level", 40, 10, 90, "%", null, null, back, back));
+        l.add(I18n.t("⏱  يبدأ بعد العشاء بـ:  {0} د", prefs.getInt("nd_after", 60)));
+        a.add(() -> numberDialog(I18n.t("يبدأ التعتيم بعد أذان العشاء بـ"), "nd_after", 60, 0, 360, I18n.t(" د"), null, null, back, back));
+        l.add(I18n.t("⏱  ينتهي قبل الفجر بـ:  {0} د", prefs.getInt("nd_before", 30)));
+        a.add(() -> numberDialog(I18n.t("ينتهي التعتيم قبل أذان الفجر بـ"), "nd_before", 30, 0, 240, I18n.t(" د"), null, null, back, back));
+        l.add(I18n.t("👆  عند ضغط زر يرتفع التعتيم لمدّة:  {0} د", prefs.getInt("nd_lift", 2)));
+        a.add(() -> numberDialog(I18n.t("رفع التعتيم بعد ضغط زر لمدّة"), "nd_lift", 2, 1, 60, I18n.t(" د"), null, null, back, back));
+        menu(I18n.t("🌙 التعتيم الليلي"), l, a, this::backToGroup);
     }
 
     // ------------------------------------------------------------------ Hijri occasions
 
-    private static final Object[][] OCC = {
-            // key, label, month, day, reminder for the evening before
-            {"dhul10", "✨ باقي على العشر من ذي الحجة", 12, 1, "غداً أول أيام العشر من ذي الحجة — أفضل أيام الدنيا"},
-            {"arafah", "🕋 باقي على يوم عرفة", 12, 9, "غداً يوم عرفة — صيامه يُكفّر السنة الماضية والباقية"},
-            {"hijri_ny", "🗓 باقي على رأس السنة الهجرية", 1, 1, "غداً أول محرّم — بداية العام الهجري الجديد"},
-            {"ashura", "📿 باقي على يوم عاشوراء", 1, 10, "غداً يوم عاشوراء — صيامه يُكفّر السنة الماضية"},
-            {"last10", "✨ باقي على العشر الأواخر", 9, 21, "الليلة أولى ليالي العشر الأواخر — تحرَّوا ليلة القدر"},
-    };
+    private static final Object[][] OCC = I18n.table(new Object[][] {
+            // key, label, month, day, reminder for the evening before, name
+            {"dhul10", "✨ باقي على العشر من ذي الحجة", 12, 1, "غداً أول أيام العشر من ذي الحجة — أفضل أيام الدنيا",
+                    "✨ العشر من ذي الحجة"},
+            {"arafah", "🕋 باقي على يوم عرفة", 12, 9, "غداً يوم عرفة — صيامه يُكفّر السنة الماضية والباقية",
+                    "🕋 يوم عرفة"},
+            {"hijri_ny", "🗓 باقي على رأس السنة الهجرية", 1, 1, "غداً أول محرّم — بداية العام الهجري الجديد",
+                    "🗓 رأس السنة الهجرية"},
+            {"ashura", "📿 باقي على يوم عاشوراء", 1, 10, "غداً يوم عاشوراء — صيامه يُكفّر السنة الماضية",
+                    "📿 يوم عاشوراء"},
+            {"last10", "✨ باقي على العشر الأواخر", 9, 21, "الليلة أولى ليالي العشر الأواخر — تحرَّوا ليلة القدر",
+                    "✨ العشر الأواخر"},
+    });
 
     private boolean occOn(String k) {
         return prefs.getBoolean("occ_" + k, true);
@@ -8196,7 +8227,7 @@ public class MainActivity extends Activity {
         if (occOn("white")) {
             long t = nextWhiteDays();
             if (t - now > 0 && t - now <= 3 * 86_400_000L)
-                r.add(new String[]{"occ_white", "🌕 باقي على الأيام البيض", remaining(t, true), "1"});
+                r.add(new String[]{"occ_white", I18n.t("🌕 باقي على الأيام البيض"), remaining(t, true), "1"});
         }
     }
 
@@ -8219,13 +8250,13 @@ public class MainActivity extends Activity {
         for (Object[] o : OCC)
             if (occOn((String) o[0]) && h[1] == (Integer) o[2] && h[2] == (Integer) o[3]) msgs.add(new String[]{(String) o[0], (String) o[4]});
         if (occOn("ashura") && h[1] == 1 && h[2] == 9)
-            msgs.add(new String[]{"tasua", "غداً تاسوعاء — يُستحب صيامه مع عاشوراء"});
-        if (occOn("white") && h[2] == 13) msgs.add(new String[]{"white", "غداً أول الأيام البيض (١٣–١٤–١٥) — يُستحب صيامها"});
+            msgs.add(new String[]{"tasua", I18n.t("غداً تاسوعاء — يُستحب صيامه مع عاشوراء")});
+        if (occOn("white") && h[2] == 13) msgs.add(new String[]{"white", I18n.t("غداً أول الأيام البيض (١٣–١٤–١٥) — يُستحب صيامها")});
         if (h[1] == 9 && h[2] == 1 && prefs.getBoolean("cd_ramadan", true))
-            msgs.add(new String[]{"ramadan", "غداً أول رمضان حسب التقويم — تأكّد من إعلان رؤية الهلال"});
+            msgs.add(new String[]{"ramadan", I18n.t("غداً أول رمضان حسب التقويم — تأكّد من إعلان رؤية الهلال")});
         int dow = tm.get(Calendar.DAY_OF_WEEK);
         if (prefs.getBoolean("occ_monthu", false) && (dow == Calendar.MONDAY || dow == Calendar.THURSDAY))
-            msgs.add(new String[]{"monthu", "غداً " + (dow == Calendar.MONDAY ? "الاثنين" : "الخميس") + " — يُستحب صيامه"});
+            msgs.add(new String[]{"monthu", I18n.t("غداً {0} — يُستحب صيامه", dow == Calendar.MONDAY ? I18n.t("الاثنين") : I18n.t("الخميس"))});
         String day = new java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(new java.util.Date());
         for (String[] x : msgs) {
             String key = day + x[0];
@@ -8233,7 +8264,7 @@ public class MainActivity extends Activity {
             prefs.edit().putString("occ_shown_" + x[0], key).apply();
             AppLog.info("OCC", "reminder " + x[0]);
             if (resumed || !Notify.on(this, Notify.OCCASION)
-                    || !Notify.post(this, Notify.ID_OCCASION, "🌙 تذكير", x[1], Notify.openApp(this), 0L, 6 * 3_600_000L))
+                    || !Notify.post(this, Notify.ID_OCCASION, I18n.t("🌙 تذكير"), x[1], Notify.openApp(this), 0L, 6 * 3_600_000L))
                 showBubble("🌙 " + x[1], 90_000L);
             return;                                                         // one at a time; the next one in a minute
         }
@@ -8243,48 +8274,48 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showOccSettings;
-        l.add("🔔  تذكير مساء اليوم السابق (بعد المغرب):  " + onOff(prefs.getBoolean("occ_rem", true)));
+        l.add(I18n.t("🔔  تذكير مساء اليوم السابق (بعد المغرب):  {0}", onOff(prefs.getBoolean("occ_rem", true))));
         a.add(() -> {
             prefs.edit().putBoolean("occ_rem", !prefs.getBoolean("occ_rem", true)).apply();
             showOccSettings();
         });
-        notifyRow(l, a, "🔔  التذكير كإشعار إذا كان التطبيق غير ظاهر", Notify.OCCASION, back);
-        l.add("⏳  عدّادات المناسبات في بطاقة العدّادات:  " + onOff(prefs.getBoolean("occ_rows", true)));
+        notifyRow(l, a, I18n.t("🔔  التذكير كإشعار إذا كان التطبيق غير ظاهر"), Notify.OCCASION, back);
+        l.add(I18n.t("⏳  عدّادات المناسبات في بطاقة العدّادات:  {0}", onOff(prefs.getBoolean("occ_rows", true))));
         a.add(() -> {
             prefs.edit().putBoolean("occ_rows", !prefs.getBoolean("occ_rows", true)).apply();
             cdRefreshNow();
             showOccSettings();
         });
-        l.add("📆  يظهر العدّاد قبل المناسبة بـ:  " + prefs.getInt("occ_win", 10) + " أيام");
-        a.add(() -> numberDialog("يظهر عدّاد المناسبة قبلها بكم يوماً", "occ_win", 10, 1, 60, " يوم", null, this::cdRefreshNow, back, back));
+        l.add(I18n.t("📆  يظهر العدّاد قبل المناسبة بـ:  {0} أيام", prefs.getInt("occ_win", 10)));
+        a.add(() -> numberDialog(I18n.t("يظهر عدّاد المناسبة قبلها بكم يوماً"), "occ_win", 10, 1, 60, I18n.t(" يوم"), null, this::cdRefreshNow, back, back));
         for (final Object[] o : OCC) {
             final String k = (String) o[0];
-            l.add("    " + (occOn(k) ? "☑" : "☐") + "  " + ((String) o[1]).replace("باقي على ", ""));
+            l.add("    " + (occOn(k) ? "☑" : "☐") + "  " + o[5]);
             a.add(() -> {
                 prefs.edit().putBoolean("occ_" + k, !occOn(k)).apply();
                 cdRefreshNow();
                 showOccSettings();
             });
         }
-        l.add("    " + (occOn("white") ? "☑" : "☐") + "  🌕 الأيام البيض (كل شهر)");
+        l.add(I18n.t("    {0}  🌕 الأيام البيض (كل شهر)", occOn("white") ? "☑" : "☐"));
         a.add(() -> {
             prefs.edit().putBoolean("occ_white", !occOn("white")).apply();
             cdRefreshNow();
             showOccSettings();
         });
-        l.add("    " + (prefs.getBoolean("occ_monthu", false) ? "☑" : "☐") + "  تذكير صيام الاثنين والخميس");
+        l.add(I18n.t("    {0}  تذكير صيام الاثنين والخميس", prefs.getBoolean("occ_monthu", false) ? "☑" : "☐"));
         a.add(() -> {
             prefs.edit().putBoolean("occ_monthu", !prefs.getBoolean("occ_monthu", false)).apply();
             showOccSettings();
         });
-        l.add("ℹ  التواريخ من التقويم الهجري الحسابي مع تصحيح الأيام في إعدادات الوقت");
+        l.add(I18n.t("ℹ  التواريخ من التقويم الهجري الحسابي مع تصحيح الأيام في إعدادات الوقت"));
         a.add(back);
-        menu("🗓 المناسبات الهجرية", l, a, this::backToGroup);
+        menu(I18n.t("🗓 المناسبات الهجرية"), l, a, this::backToGroup);
     }
 
     // ------------------------------------------------------------------ Quran
 
-    static final String[] SURAHS = {"الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف",
+    private static final String[] SURAHS_AR = {"الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف",
             "الأنفال", "التوبة", "يونس", "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم",
             "طه", "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم",
             "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر", "فصلت", "الشورى",
@@ -8295,7 +8326,8 @@ public class MainActivity extends Activity {
             "البروج", "الطارق", "الأعلى", "الغاشية", "الفجر", "البلد", "الشمس", "الليل", "الضحى", "الشرح", "التين",
             "العلق", "القدر", "البينة", "الزلزلة", "العاديات", "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش",
             "الماعون", "الكوثر", "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"};
-    private static final String[] DAY_NAMES = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+    static final String[] SURAHS = I18n.table("surah", SURAHS_AR.clone());
+    private static final String[] DAY_NAMES = I18n.table("day", new String[] {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"});
 
     private QuranPlayer quranPlayer;
     private FrameLayout quranView;
@@ -8418,7 +8450,7 @@ public class MainActivity extends Activity {
         String t = s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
                 : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
         StringBuilder sb = new StringBuilder();
-        for (char ch : t.toCharArray()) sb.append(ch >= '0' && ch <= '9' ? (char) ('٠' + (ch - '0')) : ch);
+        for (char ch : t.toCharArray()) sb.append(I18n.rtl() && ch >= '0' && ch <= '9' ? (char) ('٠' + (ch - '0')) : ch);
         return sb.toString();
     }
 
@@ -8499,9 +8531,8 @@ public class MainActivity extends Activity {
         }
         if (qInfo != null && prefs.getBoolean("q_times", true)) {
             int all = quranPlayer.surahAyahs > 0 ? quranPlayer.surahAyahs : n;
-            String ay = qBism ? "البسملة" : "الآية " + qAyahNo + " من " + all;
-            qInfo.setText(tabDigits(ay + "     ▸ مضى " + hms(elapsed) + "     ⌛ بقي ≈ " + hms(total - elapsed)
-                    + "     ◷ زمن السورة ≈ " + hms(total)));
+            String ay = qBism ? I18n.t("البسملة") : I18n.t("الآية {0} من {1}", qAyahNo, all);
+            qInfo.setText(tabDigits(I18n.t("{0}     ▸ مضى {1}     ⌛ بقي ≈ {2}     ◷ زمن السورة ≈ {3}", ay, hms(elapsed), hms(total - elapsed), hms(total))));
         }
         trackWords(pos, dur);
     }
@@ -8621,8 +8652,8 @@ public class MainActivity extends Activity {
     }
 
     private static String secsLabel(int s) {
-        if (s < 60) return s + " ث";
-        return s / 60 + " د" + (s % 60 == 0 ? "" : " " + s % 60 + " ث");
+        if (s < 60) return I18n.t("{0} ث", s);
+        return I18n.t("{0} د{1}", s / 60, s % 60 == 0 ? "" : I18n.t(" {0} ث", s % 60));
     }
 
     private void startQuran(final JSONObject o, final boolean test) {
@@ -8652,7 +8683,7 @@ public class MainActivity extends Activity {
         if (r.isEmpty()) r = quranDefaultReciter();
         final List<String> bases = new ArrayList<>();
         if (quranBase(r).isEmpty()) {
-            toast("لم يُحدَّد رابط القارئ المخصص");
+            toast(I18n.t("لم يُحدَّد رابط القارئ المخصص"));
             return;
         }
         bases.add(quranBase(r));
@@ -8689,10 +8720,10 @@ public class MainActivity extends Activity {
         qFrom = o.optInt("a", 0);
         qTo = o.optInt("b", 0);
         try {
-            HaHook.send(this, "quran_start", -1, new JSONObject().put("surah", surah).put("surah_ar", SURAHS[surah - 1]));
+            HaHook.send(this, "quran_start", -1, new JSONObject().put("surah", surah).put("surah_ar", SURAHS_AR[surah - 1]));
         } catch (Exception ignored) {
         }
-        buildQuranView("سورة " + SURAHS[surah - 1]);
+        buildQuranView(I18n.t("سورة {0}", SURAHS[surah - 1]));
         int tvq = prefs.getInt("tvvol_quran", 0);
         float vol = tvq > 0 ? 1f : prefs.getInt("quran_vol", 70) / 100f;
         TvVolume.apply(this, tvq, "quran");
@@ -8757,20 +8788,20 @@ public class MainActivity extends Activity {
         StringBuilder sb = new StringBuilder("🎙 ").append(quranReciterShown);
         if (quranPlayer != null) {
             String rv = quranPlayer.revelation;
-            if ("Meccan".equalsIgnoreCase(rv)) sb.append("   •   مكية");
-            else if ("Medinan".equalsIgnoreCase(rv)) sb.append("   •   مدنية");
+            if ("Meccan".equalsIgnoreCase(rv)) sb.append(I18n.t("   •   مكية"));
+            else if ("Medinan".equalsIgnoreCase(rv)) sb.append(I18n.t("   •   مدنية"));
             if (quranPlayer.surahAyahs > 0) {
-                sb.append("   •   ").append(arDigits(quranPlayer.surahAyahs)).append(" آية");
+                sb.append("   •   ").append(I18n.digits(quranPlayer.surahAyahs)).append(I18n.t(" آية"));
                 int a = Math.max(1, qFrom), b = qTo <= 0 ? quranPlayer.surahAyahs : Math.min(qTo, quranPlayer.surahAyahs);
-                if (a > 1 || b < quranPlayer.surahAyahs) sb.append("   •   من ").append(arDigits(a)).append(" إلى ").append(arDigits(b));
+                if (a > 1 || b < quranPlayer.surahAyahs) sb.append(I18n.t("   •   من ")).append(I18n.digits(a)).append(I18n.t(" إلى ")).append(I18n.digits(b));
             }
         }
         return sb.toString();
     }
 
     private String quranHint() {
-        return isTvDevice(this) ? "OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة"
-                : "لمسة: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة";
+        return isTvDevice(this) ? I18n.t("OK: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة")
+                : I18n.t("لمسة: إيقاف مؤقت / متابعة   •   رجوع: إنهاء القراءة");
     }
 
     private void buildQuranView(String title) {
@@ -8793,7 +8824,7 @@ public class MainActivity extends Activity {
         qTitle.setTextColor(wcol("q_title_col", 0xFFF4C95D));
         qTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(30) * prefs.getInt("q_title_pct", 100) / 100f);
         qTitle.setGravity(Gravity.CENTER);
-        qTitle.setTextDirection(View.TEXT_DIRECTION_RTL);
+        qTitle.setTextDirection(I18n.textDir());
         qTitle.setIncludeFontPadding(false);
         qTitle.setText("۞  " + title + "  ۞");
         col.addView(qTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -8804,7 +8835,7 @@ public class MainActivity extends Activity {
         qMeta.setTextColor(0xCCFFFFFF);
         qMeta.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(15) * prefs.getInt("q_title_pct", 100) / 100f);
         qMeta.setGravity(Gravity.CENTER);
-        qMeta.setTextDirection(View.TEXT_DIRECTION_RTL);
+        qMeta.setTextDirection(I18n.textDir());
         qMeta.setSingleLine(!portrait());
         if (portrait()) qMeta.setMaxLines(2);
         qMeta.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -8831,7 +8862,7 @@ public class MainActivity extends Activity {
         qAyah.setTextDirection(View.TEXT_DIRECTION_RTL);
         qAyah.setLineSpacing(0f, 1.45f);
         qAyah.setPadding(dp(16), dp(4), dp(16), dp(4));
-        qAyah.setText("جارٍ التجهيز…");
+        qAyah.setText(I18n.t("جارٍ التجهيز…"));
         qMid.addView(qAyah, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         col.addView(qMid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -8841,7 +8872,7 @@ public class MainActivity extends Activity {
         qInfo.setTextColor(0xCCFFFFFF);
         qInfo.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(15));
         qInfo.setGravity(Gravity.CENTER);
-        qInfo.setTextDirection(View.TEXT_DIRECTION_RTL);
+        qInfo.setTextDirection(I18n.textDir());
         qInfo.setSingleLine(!portrait());
         qInfo.setVisibility(prefs.getBoolean("q_times", true) ? View.VISIBLE : View.GONE);
         col.addView(qInfo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -8876,7 +8907,7 @@ public class MainActivity extends Activity {
     private final Runnable quranLookLive = () -> {
         if (!quranRunning || quranView == null) return;
         root.removeView(quranView);
-        buildQuranView(azkarMode ? azTitle : "سورة " + SURAHS[Math.max(1, Math.min(114, qSurah)) - 1]);
+        buildQuranView(azkarMode ? azTitle : I18n.t("سورة {0}", SURAHS[Math.max(1, Math.min(114, qSurah)) - 1]));
         if (azkarMode && qMeta != null) qMeta.setText(azMeta());
         setAyahWords(qAyahText);
         paintAyah(qWordShown >= 0 ? qWordShown : -1);
@@ -8888,45 +8919,45 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showQuranLook;
-        l.add("— شريط التقدم أسفل الشاشة —");
+        l.add(I18n.t("— شريط التقدم أسفل الشاشة —"));
         a.add(back);
-        cdToggle(l, a, "إظهار شريط التقدم", "q_bar", true, back);
-        cdColor(l, a, "لون الشريط (تلقائي = ذهبي)", "q_bar_col", 0, WX_COL_NAMES, back);
-        cdNum(l, a, "سماكة الشريط", "q_bar_th", 8, 1, 40, "", back, false);
-        cdNum(l, a, "عرض الشريط", "q_bar_w", 90, 20, 100, "%", back, false);
-        cdNum(l, a, "وضوح المسار الفارغ", "q_bar_track", 18, 0, 100, "%", back, false);
-        cdToggle(l, a, "نقطة مضيئة في رأس الشريط (موضع القراءة)", "q_bar_knob", true, back);
-        cdToggle(l, a, "اتجاه الشريط من اليمين لليسار", "q_bar_rtl", true, back);
-        cdToggle(l, a, "الوقت يمشي فوق النقطة اللامعة", "q_bar_knobtime", true, back);
-        cdToggle(l, a, "الوقت على طرفي الشريط (بداية: الباقي، نهاية: المنقضي)", "q_bar_labels", true, back);
-        cdNum(l, a, "حجم خط وقت الشريط", "q_bar_lsz", 100, 50, 250, "%", back, false);
-        cdNum(l, a, "البعد عن أسفل الشاشة", "q_bar_mb", fineSteps(dp(10)), 0, 200, "", back, true);
-        l.add("— نص الآيات —");
+        cdToggle(l, a, I18n.t("إظهار شريط التقدم"), "q_bar", true, back);
+        cdColor(l, a, I18n.t("لون الشريط (تلقائي = ذهبي)"), "q_bar_col", 0, WX_COL_NAMES, back);
+        cdNum(l, a, I18n.t("سماكة الشريط"), "q_bar_th", 8, 1, 40, "", back, false);
+        cdNum(l, a, I18n.t("عرض الشريط"), "q_bar_w", 90, 20, 100, "%", back, false);
+        cdNum(l, a, I18n.t("وضوح المسار الفارغ"), "q_bar_track", 18, 0, 100, "%", back, false);
+        cdToggle(l, a, I18n.t("نقطة مضيئة في رأس الشريط (موضع القراءة)"), "q_bar_knob", true, back);
+        cdToggle(l, a, I18n.t("اتجاه الشريط من اليمين لليسار"), "q_bar_rtl", true, back);
+        cdToggle(l, a, I18n.t("الوقت يمشي فوق النقطة اللامعة"), "q_bar_knobtime", true, back);
+        cdToggle(l, a, I18n.t("الوقت على طرفي الشريط (بداية: الباقي، نهاية: المنقضي)"), "q_bar_labels", true, back);
+        cdNum(l, a, I18n.t("حجم خط وقت الشريط"), "q_bar_lsz", 100, 50, 250, "%", back, false);
+        cdNum(l, a, I18n.t("البعد عن أسفل الشاشة"), "q_bar_mb", fineSteps(dp(10)), 0, 200, "", back, true);
+        l.add(I18n.t("— نص الآيات —"));
         a.add(back);
         final String[] qfn = FONT_NAMES.clone();
-        qfn[0] = "نفس خط اللانشر";
-        l.add("🔤  خط الآيات:  " + qfn[Math.max(0, Math.min(qfn.length - 1, prefs.getInt("q_font", 4)))]);
-        a.add(() -> choice("خط الآيات (مستقل عن خط اللانشر)", qfn, prefs.getInt("q_font", 4), i -> {
+        qfn[0] = I18n.t("نفس خط اللانشر");
+        l.add(I18n.t("🔤  خط الآيات:  {0}", qfn[Math.max(0, Math.min(qfn.length - 1, prefs.getInt("q_font", 4)))]));
+        a.add(() -> choice(I18n.t("خط الآيات (مستقل عن خط اللانشر)"), qfn, prefs.getInt("q_font", 4), i -> {
             prefs.edit().putInt("q_font", i).apply();
             runStyleLive();
             back.run();
         }, back));
-        cdToggle(l, a, "خط الآيات عريض", "q_font_bold", false, back);
-        cdToggle(l, a, "تتبّع وتلوين الكلمات مع التلاوة", "q_track", true, back);
-        cdColor(l, a, "لون المقروء (تلقائي = ذهبي)", "q_read_col", 0, WX_COL_NAMES, back);
-        cdColor(l, a, "لون الكلمة الحالية", "q_cur_col", 0, WX_COL_NAMES, back);
-        cdToggle(l, a, "إضاءة خفيفة خلف الكلمة الحالية", "q_cur_glow", true, back);
-        cdColor(l, a, "لون غير المقروء (تلقائي = أبيض)", "q_text_col", 0, WX_COL_NAMES, back);
-        cdNum(l, a, "أقصى حجم لنص الآية", "q_text_pct", 100, 40, 250, "%", back, false);
-        cdNum(l, a, "تقديم/تأخير التلوين عن الصوت (سالب = أبطأ)", "q_lead", 0, -30, 30, "%", back, false);
-        l.add("— العنوان والمعلومات —");
+        cdToggle(l, a, I18n.t("خط الآيات عريض"), "q_font_bold", false, back);
+        cdToggle(l, a, I18n.t("تتبّع وتلوين الكلمات مع التلاوة"), "q_track", true, back);
+        cdColor(l, a, I18n.t("لون المقروء (تلقائي = ذهبي)"), "q_read_col", 0, WX_COL_NAMES, back);
+        cdColor(l, a, I18n.t("لون الكلمة الحالية"), "q_cur_col", 0, WX_COL_NAMES, back);
+        cdToggle(l, a, I18n.t("إضاءة خفيفة خلف الكلمة الحالية"), "q_cur_glow", true, back);
+        cdColor(l, a, I18n.t("لون غير المقروء (تلقائي = أبيض)"), "q_text_col", 0, WX_COL_NAMES, back);
+        cdNum(l, a, I18n.t("أقصى حجم لنص الآية"), "q_text_pct", 100, 40, 250, "%", back, false);
+        cdNum(l, a, I18n.t("تقديم/تأخير التلوين عن الصوت (سالب = أبطأ)"), "q_lead", 0, -30, 30, "%", back, false);
+        l.add(I18n.t("— العنوان والمعلومات —"));
         a.add(back);
-        cdNum(l, a, "حجم اسم السورة والقارئ", "q_title_pct", 100, 50, 250, "%", back, false);
-        cdColor(l, a, "لون اسم السورة", "q_title_col", 0, WX_COL_NAMES, back);
-        cdToggle(l, a, "إظهار الأوقات (الآية، مضى، بقي)", "q_times", true, back);
-        cdToggle(l, a, "إظهار تلميح الأزرار", "q_hint", true, back);
-        cdNum(l, a, "عتامة الخلفية", "q_bg_alpha", 96, 50, 100, "%", back, false);
-        menu("🎨 مظهر صفحة القرآن والأذكار", l, a, this::backToGroup);
+        cdNum(l, a, I18n.t("حجم اسم السورة والقارئ"), "q_title_pct", 100, 50, 250, "%", back, false);
+        cdColor(l, a, I18n.t("لون اسم السورة"), "q_title_col", 0, WX_COL_NAMES, back);
+        cdToggle(l, a, I18n.t("إظهار الأوقات (الآية، مضى، بقي)"), "q_times", true, back);
+        cdToggle(l, a, I18n.t("إظهار تلميح الأزرار"), "q_hint", true, back);
+        cdNum(l, a, I18n.t("عتامة الخلفية"), "q_bg_alpha", 96, 50, 100, "%", back, false);
+        menu(I18n.t("🎨 مظهر صفحة القرآن والأذكار"), l, a, this::backToGroup);
     }
 
     private void toggleQuranPause() {
@@ -8940,16 +8971,16 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {
             }
             if (qTitle != null) qTitle.setAlpha(azPaused ? 0.5f : 1f);
-            toast(azPaused ? "إيقاف مؤقت" : "متابعة");
+            toast(azPaused ? I18n.t("إيقاف مؤقت") : I18n.t("متابعة"));
             return;
         }
         if (quranPlayer == null) return;
         if (quranPlayer.isPaused()) quranPlayer.resume();
         else quranPlayer.pause();
         if (qTitle != null) qTitle.setAlpha(quranPlayer.isPaused() ? 0.5f : 1f);
-        if (qHint != null) qHint.setText(quranPlayer.isPaused() ? isTvDevice(this) ? "⏸ متوقف مؤقتاً — OK للمتابعة"
-                : "⏸ متوقف مؤقتاً — المس الشاشة للمتابعة" : quranHint());
-        toast(quranPlayer.isPaused() ? "إيقاف مؤقت" : "متابعة");
+        if (qHint != null) qHint.setText(quranPlayer.isPaused() ? isTvDevice(this) ? I18n.t("⏸ متوقف مؤقتاً — OK للمتابعة")
+                : I18n.t("⏸ متوقف مؤقتاً — المس الشاشة للمتابعة") : quranHint());
+        toast(quranPlayer.isPaused() ? I18n.t("إيقاف مؤقت") : I18n.t("متابعة"));
     }
 
     private void stopQuran(boolean returnToApp) {
@@ -8987,29 +9018,27 @@ public class MainActivity extends Activity {
         int h = o.optInt("h", 0);
         if ("fix".equals(t)) return String.format(java.util.Locale.US, "%02d:%02d", h / 60, h % 60);
         String pn = PRAYER_NAMES[Math.max(0, Math.min(4, o.optInt("p", 0)))];
-        if (h == 0) return "عند أذان " + pn;
-        return ("pre".equals(t) ? "قبل " : "بعد ") + pn + " بـ " + h + " د";
+        if (h == 0) return I18n.t("عند أذان {0}", pn);
+        return I18n.t("{0}{1} بـ {2} د", "pre".equals(t) ? I18n.t("قبل ") : I18n.t("بعد "), pn, h);
     }
 
     private String daysLabel(int mask) {
-        if (mask == 127 || mask == 0) return "كل يوم";
-        if (mask == 32) return "الجمعة";
-        if (mask == 62) return "الاثنين–الجمعة";
+        if (mask == 127 || mask == 0) return I18n.t("كل يوم");
+        if (mask == 32) return I18n.ctx("day", "الجمعة");
+        if (mask == 62) return I18n.t("الاثنين–الجمعة");
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 7; i++) if ((mask & (1 << i)) != 0) sb.append(sb.length() > 0 ? "، " : "").append(DAY_NAMES[i]);
+        for (int i = 0; i < 7; i++) if ((mask & (1 << i)) != 0) sb.append(sb.length() > 0 ? I18n.comma() : "").append(DAY_NAMES[i]);
         return sb.toString();
     }
 
     private String rangeLabel(JSONObject o) {
         int a = o.optInt("a", 0), b = o.optInt("b", 0);
-        return a <= 1 && b <= 0 ? "كاملة" : "الآيات " + Math.max(1, a) + "–" + (b <= 0 ? "النهاية" : String.valueOf(b));
+        return a <= 1 && b <= 0 ? I18n.t("كاملة") : I18n.t("الآيات {0}–{1}", Math.max(1, a), b <= 0 ? I18n.t("النهاية") : String.valueOf(b));
     }
 
     private String itemLabel(JSONObject o) {
         String r = o.optString("r", "");
-        return (o.optBoolean("on", true) ? "●  " : "○  ") + "سورة " + SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1]
-                + " (" + rangeLabel(o) + ") • " + daysLabel(o.optInt("d", 127)) + " • " + whenLabel(o)
-                + (r.isEmpty() ? "" : " • " + QuranPlayer.reciterName(r));
+        return I18n.t("{0}سورة {1} ({2}) • {3} • {4}{5}", o.optBoolean("on", true) ? "●  " : "○  ", SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1], rangeLabel(o), daysLabel(o.optInt("d", 127)), whenLabel(o), r.isEmpty() ? "" : " • " + QuranPlayer.reciterName(r));
     }
 
     private void saveQuranItems(JSONArray ar) {
@@ -9057,13 +9086,13 @@ public class MainActivity extends Activity {
     private void quranNow() {
         final String[] names = new String[114];
         for (int i = 0; i < 114; i++) names[i] = (i + 1) + ".  " + SURAHS[i];
-        choice("استمع الآن — اختر السورة", names, Math.max(0, prefs.getInt("q_now_s", 18) - 1), si -> {
+        choice(I18n.t("استمع الآن — اختر السورة"), names, Math.max(0, prefs.getInt("q_now_s", 18) - 1), si -> {
             final int surah = si + 1;
             prefs.edit().putInt("q_now_s", surah).apply();
             final String[] rn = new String[QuranPlayer.RECITERS.length + 1];
-            rn[0] = "القارئ الافتراضي";
+            rn[0] = I18n.t("القارئ الافتراضي");
             for (int i = 0; i < QuranPlayer.RECITERS.length; i++) rn[i + 1] = QuranPlayer.RECITERS[i][1];
-            choice("القارئ — سورة " + SURAHS[si], rn, prefs.getInt("q_now_r", 0), ri -> {
+            choice(I18n.t("القارئ — سورة {0}", SURAHS[si]), rn, prefs.getInt("q_now_r", 0), ri -> {
                 prefs.edit().putInt("q_now_r", ri).apply();
                 JSONObject o = newQuranItem(surah, 0, 0, "fix", 0, 0, 127);
                 try {
@@ -9082,22 +9111,21 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showQuranSettings;
-        l.add("▶  استمع الآن (بدون جدولة)");
+        l.add(I18n.t("▶  استمع الآن (بدون جدولة)"));
         a.add(this::quranNow);
         final int n = QuranSched.items(prefs).length();
-        l.add("🗓  القراءة المجدولة:  " + (!prefs.getBoolean("quran_on", true) ? "إيقاف" : n == 0 ? "لا قراءات بعد" : "تشغيل  •  العدد " + n));
+        l.add(I18n.t("🗓  القراءة المجدولة:  {0}", !prefs.getBoolean("quran_on", true) ? I18n.t("إيقاف") : n == 0 ? I18n.t("لا قراءات بعد") : I18n.t("تشغيل  •  العدد {0}", n)));
         a.add(this::showQuranSchedule);
-        l.add("🎙  القارئ ومستوى الصوت:  " + QuranPlayer.reciterName(quranDefaultReciter()));
+        l.add(I18n.t("🎙  القارئ ومستوى الصوت:  {0}", QuranPlayer.reciterName(quranDefaultReciter())));
         a.add(this::showQuranVoice);
-        l.add("🎨  مظهر صفحة القرآن (تتبّع الكلمات، شريط التقدم، الألوان…)");
+        l.add(I18n.t("🎨  مظهر صفحة القرآن (تتبّع الكلمات، شريط التقدم، الألوان…)"));
         a.add(this::showQuranLook);
         long nx = prefs.getLong("next_quran", 0L);
         JSONObject ni = QuranSched.find(prefs, prefs.getLong("next_quran_id", -1L));
-        l.add("ℹ  القراءة القادمة:  " + (!prefs.getBoolean("quran_on", true) || nx == 0L || ni == null ? "—"
-                : "سورة " + SURAHS[Math.max(1, Math.min(114, ni.optInt("s", 1))) - 1] + "  "
-                + new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(nx))));
+        l.add(I18n.t("ℹ  القراءة القادمة:  {0}", !prefs.getBoolean("quran_on", true) || nx == 0L || ni == null ? "—"
+                : I18n.t("سورة {0}  {1}", SURAHS[Math.max(1, Math.min(114, ni.optInt("s", 1))) - 1], new java.text.SimpleDateFormat("EEE HH:mm", I18n.locale()).format(new java.util.Date(nx)))));
         a.add(this::showQuranSettings);
-        menu("📖 القرآن الكريم", l, a, this::showLauncherSettings);
+        menu(I18n.t("📖 القرآن الكريم"), l, a, this::showLauncherSettings);
     }
 
     /** The readings that start by themselves. */
@@ -9105,7 +9133,7 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showQuranSchedule;
-        l.add("📖  جدولة القرآن:  " + onOff(prefs.getBoolean("quran_on", true)));
+        l.add(I18n.t("📖  جدولة القرآن:  {0}", onOff(prefs.getBoolean("quran_on", true))));
         a.add(() -> {
             prefs.edit().putBoolean("quran_on", !prefs.getBoolean("quran_on", true)).apply();
             QuranSched.schedule(this);
@@ -9118,45 +9146,43 @@ public class MainActivity extends Activity {
             l.add(itemLabel(o));
             a.add(() -> showQuranItem(o.optLong("id")));
         }
-        l.add("➕  إضافة جدول (سورة ← نطاق ← وقت ← أيام)");
+        l.add(I18n.t("➕  إضافة جدول (سورة ← نطاق ← وقت ← أيام)"));
         a.add(this::quranAdd);
-        l.add("⚡  قوالب جاهزة (الكهف الجمعة، البقرة ليلاً، الملك بعد العشاء…)");
+        l.add(I18n.t("⚡  قوالب جاهزة (الكهف الجمعة، البقرة ليلاً، الملك بعد العشاء…)"));
         a.add(this::quranTemplates);
-        l.add("⏰  يفتح التطبيق قبل القراءة المجدولة والأذكار بـ:  "
-                + secsLabel((int) (QuranSched.openLeadMs(prefs) / 1000L)));
-        a.add(() -> numberDialog("يظهر التطبيق قبل القراءة المجدولة أو الأذكار بكم ثانية (1 ث – 10 د)",
-                QuranSched.OPEN_KEY, QuranSched.OPEN_DEF, QuranSched.OPEN_MIN, QuranSched.OPEN_MAX, " ث", null, null,
+        l.add(I18n.t("⏰  يفتح التطبيق قبل القراءة المجدولة والأذكار بـ:  {0}", secsLabel((int) (QuranSched.openLeadMs(prefs) / 1000L))));
+        a.add(() -> numberDialog(I18n.t("يظهر التطبيق قبل القراءة المجدولة أو الأذكار بكم ثانية (1 ث – 10 د)"),
+                QuranSched.OPEN_KEY, QuranSched.OPEN_DEF, QuranSched.OPEN_MIN, QuranSched.OPEN_MAX, I18n.t(" ث"), null, null,
                 () -> {
                     QuranSched.schedule(this);
                     showQuranSchedule();
                 }, back));
-        if (!isTvDevice(this)) notifyRow(l, a, "🔔  إشعار إذا لم تبدأ القراءة لأن الجوال صامت", Notify.QURAN, back);
-        afterRow(l, a, "بعد القرآن المجدول", AfterEvent.QURAN, back);
-        menu("🗓 القراءة المجدولة", l, a, this::showQuranSettings);
+        if (!isTvDevice(this)) notifyRow(l, a, I18n.t("🔔  إشعار إذا لم تبدأ القراءة لأن الجوال صامت"), Notify.QURAN, back);
+        afterRow(l, a, I18n.t("بعد القرآن المجدول"), AfterEvent.QURAN, back);
+        menu(I18n.t("🗓 القراءة المجدولة"), l, a, this::showQuranSettings);
     }
 
     private void showQuranVoice() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showQuranVoice;
-        l.add("🎙  القارئ الافتراضي:  " + QuranPlayer.reciterName(quranDefaultReciter()));
+        l.add(I18n.t("🎙  القارئ الافتراضي:  {0}", QuranPlayer.reciterName(quranDefaultReciter())));
         a.add(() -> pickQuranReciter(false, k -> {
             prefs.edit().putString("quran_reciter", k).apply();
             showQuranVoice();
         }, back));
-        l.add("🔗  رابط قارئ مخصص (مجلد ملفات 001001.mp3 …):  "
-                + (prefs.getString("quran_custom_base", "").isEmpty() ? "غير محدد" : "محدد"));
-        a.add(() -> promptText("رابط المجلد الذي فيه ملفات الآيات (SSSAAA.mp3)", "https://…/folder/",
+        l.add(I18n.t("🔗  رابط قارئ مخصص (مجلد ملفات 001001.mp3 …):  {0}", prefs.getString("quran_custom_base", "").isEmpty() ? I18n.t("غير محدد") : I18n.t("محدد")));
+        a.add(() -> promptText(I18n.t("رابط المجلد الذي فيه ملفات الآيات (SSSAAA.mp3)"), "https://…/folder/",
                 prefs.getString("quran_custom_base", ""), v -> {
                     prefs.edit().putString("quran_custom_base", v).apply();
                     showQuranVoice();
                 }));
-        l.add("📺  صوت التلفاز وقت القراءة (رقم عدّاد التلفاز):  " + tvVolLabel("tvvol_quran", "بدون تغيير"));
-        a.add(() -> tvVolumeDialog("صوت التلفاز وقت القراءة", "tvvol_quran", "بدون تغيير", back));
-        l.add("🔊  مستوى صوت القرآن:  " + (prefs.getInt("tvvol_quran", 0) > 0 ? "100% (صوت التلفاز مضبوط بالرقم)"
+        l.add(I18n.t("📺  صوت التلفاز وقت القراءة (رقم عدّاد التلفاز):  {0}", tvVolLabel("tvvol_quran", I18n.t("بدون تغيير"))));
+        a.add(() -> tvVolumeDialog(I18n.t("صوت التلفاز وقت القراءة"), "tvvol_quran", I18n.t("بدون تغيير"), back));
+        l.add(I18n.t("🔊  مستوى صوت القرآن:  {0}", prefs.getInt("tvvol_quran", 0) > 0 ? I18n.t("100% (صوت التلفاز مضبوط بالرقم)")
                 : prefs.getInt("quran_vol", 70) + "%"));
-        a.add(() -> numberDialog("مستوى صوت القرآن", "quran_vol", 70, 5, 100, "%", null, null, back, back));
-        menu("🎙 القارئ ومستوى الصوت", l, a, this::showQuranSettings);
+        a.add(() -> numberDialog(I18n.t("مستوى صوت القرآن"), "quran_vol", 70, 5, 100, "%", null, null, back, back));
+        menu(I18n.t("🎙 القارئ ومستوى الصوت"), l, a, this::showQuranSettings);
     }
 
     private void showQuranItem(final long id) {
@@ -9168,12 +9194,12 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = () -> showQuranItem(id);
-        l.add("▶  تشغيل الآن (تجربة)");
+        l.add(I18n.t("▶  تشغيل الآن (تجربة)"));
         a.add(() -> {
-            toast("بدأت القراءة");
+            toast(I18n.t("بدأت القراءة"));
             startQuran(o, true);
         });
-        l.add("⏻  الحالة:  " + onOff(o.optBoolean("on", true)));
+        l.add(I18n.t("⏻  الحالة:  {0}", onOff(o.optBoolean("on", true))));
         a.add(() -> {
             try {
                 o.put("on", !o.optBoolean("on", true));
@@ -9182,7 +9208,7 @@ public class MainActivity extends Activity {
             putQuranItem(o);
             showQuranItem(id);
         });
-        l.add("⏰  الوقت:  " + whenLabel(o));
+        l.add(I18n.t("⏰  الوقت:  {0}", whenLabel(o)));
         a.add(() -> pickQuranWhen((t, h, p) -> {
             try {
                 o.put("t", t).put("h", h).put("p", p);
@@ -9191,7 +9217,7 @@ public class MainActivity extends Activity {
             putQuranItem(o);
             showQuranItem(id);
         }, back));
-        l.add("📅  الأيام:  " + daysLabel(o.optInt("d", 127)));
+        l.add(I18n.t("📅  الأيام:  {0}", daysLabel(o.optInt("d", 127))));
         a.add(() -> pickQuranDays(m -> {
             try {
                 o.put("d", m);
@@ -9200,7 +9226,7 @@ public class MainActivity extends Activity {
             putQuranItem(o);
             showQuranItem(id);
         }, back));
-        l.add("📖  السورة والنطاق:  " + SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1] + " (" + rangeLabel(o) + ")");
+        l.add(I18n.t("📖  السورة والنطاق:  {0} ({1})", SURAHS[Math.max(1, Math.min(114, o.optInt("s", 1))) - 1], rangeLabel(o)));
         a.add(() -> pickQuranSurah(s -> pickQuranRange((x, y) -> {
             try {
                 o.put("s", s).put("a", x).put("b", y);
@@ -9209,7 +9235,7 @@ public class MainActivity extends Activity {
             putQuranItem(o);
             showQuranItem(id);
         }, back), back));
-        l.add("🎙  القارئ:  " + (o.optString("r", "").isEmpty() ? "الافتراضي (" + QuranPlayer.reciterName(quranDefaultReciter()) + ")"
+        l.add(I18n.t("🎙  القارئ:  {0}", o.optString("r", "").isEmpty() ? I18n.t("الافتراضي ({0})", QuranPlayer.reciterName(quranDefaultReciter()))
                 : QuranPlayer.reciterName(o.optString("r"))));
         a.add(() -> pickQuranReciter(true, k -> {
             try {
@@ -9219,7 +9245,7 @@ public class MainActivity extends Activity {
             putQuranItem(o);
             showQuranItem(id);
         }, back));
-        l.add("🗑  حذف هذا الجدول");
+        l.add(I18n.t("🗑  حذف هذا الجدول"));
         a.add(() -> {
             removeQuranItem(id);
             showQuranSchedule();
@@ -9231,17 +9257,17 @@ public class MainActivity extends Activity {
         final Runnable back = this::showQuranSchedule;
         pickQuranSurah(s -> pickQuranRange((x, y) -> pickQuranWhen((t, h, p) -> pickQuranDays(m -> {
             putQuranItem(newQuranItem(s, x, y, t, h, p, m));
-            toast("أُضيف الجدول");
+            toast(I18n.t("أُضيف الجدول"));
             showQuranSchedule();
         }, back), back), back), back);
     }
 
     private void quranTemplates() {
         final Runnable back = this::showQuranSchedule;
-        final String[] names = {"سورة الكهف — يوم الجمعة بعد الفجر بساعة", "سورة البقرة — يومياً الساعة 01:00",
-                "سورة الملك — يومياً بعد العشاء بـ 15 دقيقة", "سورة يس — يومياً بعد الفجر بـ 20 دقيقة",
-                "سورة السجدة — يومياً قبل المغرب بـ 30 دقيقة"};
-        choice("قوالب جاهزة (يمكن تعديل وقتها وقارئها بعد الإضافة)", names, -1, i -> {
+        final String[] names = {I18n.t("سورة الكهف — يوم الجمعة بعد الفجر بساعة"), I18n.t("سورة البقرة — يومياً الساعة 01:00"),
+                I18n.t("سورة الملك — يومياً بعد العشاء بـ 15 دقيقة"), I18n.t("سورة يس — يومياً بعد الفجر بـ 20 دقيقة"),
+                I18n.t("سورة السجدة — يومياً قبل المغرب بـ 30 دقيقة")};
+        choice(I18n.t("قوالب جاهزة (يمكن تعديل وقتها وقارئها بعد الإضافة)"), names, -1, i -> {
             JSONObject o;
             if (i == 0) o = newQuranItem(18, 0, 0, "post", 60, 0, 32);
             else if (i == 1) o = newQuranItem(2, 0, 0, "fix", 60, 0, 127);
@@ -9249,15 +9275,15 @@ public class MainActivity extends Activity {
             else if (i == 3) o = newQuranItem(36, 0, 0, "post", 20, 0, 127);
             else o = newQuranItem(32, 0, 0, "pre", 30, 3, 127);
             putQuranItem(o);
-            toast("أُضيف — عدّل الوقت أو القارئ بالضغط عليه");
+            toast(I18n.t("أُضيف — عدّل الوقت أو القارئ بالضغط عليه"));
             showQuranSchedule();
         }, back);
     }
 
     private void pickQuranSurah(final IntCb cb, final Runnable back) {
         final String[] names = new String[114];
-        for (int i = 0; i < 114; i++) names[i] = (i + 1) + ".  سورة " + SURAHS[i];
-        choice("اختر السورة", names, -1, i -> cb.on(i + 1), back);
+        for (int i = 0; i < 114; i++) names[i] = I18n.t("{0}.  سورة {1}", i + 1, SURAHS[i]);
+        choice(I18n.t("اختر السورة"), names, -1, i -> cb.on(i + 1), back);
     }
 
     private interface RangeCb {
@@ -9265,13 +9291,13 @@ public class MainActivity extends Activity {
     }
 
     private void pickQuranRange(final RangeCb cb, final Runnable back) {
-        choice("نطاق القراءة", new String[]{"السورة كاملة", "من آية إلى آية…"}, -1, i -> {
+        choice(I18n.t("نطاق القراءة"), new String[]{I18n.t("السورة كاملة"), I18n.t("من آية إلى آية…")}, -1, i -> {
             if (i == 0) {
                 cb.on(0, 0);
                 return;
             }
-            numberDialog("من الآية رقم", "q_from", 1, 1, 286, "", null, null, () ->
-                    numberDialog("إلى الآية رقم", "q_to", 10, 1, 286, "", null, null, () -> {
+            numberDialog(I18n.t("من الآية رقم"), "q_from", 1, 1, 286, "", null, null, () ->
+                    numberDialog(I18n.t("إلى الآية رقم"), "q_to", 10, 1, 286, "", null, null, () -> {
                         int x = prefs.getInt("q_from", 1), y = prefs.getInt("q_to", 10);
                         cb.on(Math.min(x, y), Math.max(x, y));
                     }, back), back);
@@ -9283,36 +9309,36 @@ public class MainActivity extends Activity {
     }
 
     private void pickQuranWhen(final WhenCb cb, final Runnable back) {
-        choice("متى تبدأ القراءة؟", new String[]{"في ساعة محددة من اليوم", "بعد صلاة (بعدد دقائق)", "قبل صلاة (بعدد دقائق)"},
+        choice(I18n.t("متى تبدأ القراءة؟"), new String[]{I18n.t("في ساعة محددة من اليوم"), I18n.t("بعد صلاة (بعدد دقائق)"), I18n.t("قبل صلاة (بعدد دقائق)")},
                 -1, i -> {
                     if (i == 0) {
-                        numberDialog("الساعة (0 – 23)", "q_h", 1, 0, 23, "", null, null, () ->
-                                numberDialog("الدقيقة (0 – 59)", "q_m", 0, 0, 59, "", null, null, () ->
+                        numberDialog(I18n.t("الساعة (0 – 23)"), "q_h", 1, 0, 23, "", null, null, () ->
+                                numberDialog(I18n.t("الدقيقة (0 – 59)"), "q_m", 0, 0, 59, "", null, null, () ->
                                         cb.on("fix", prefs.getInt("q_h", 1) * 60 + prefs.getInt("q_m", 0), 0), back),
                                 back);
                         return;
                     }
                     final String t = i == 1 ? "post" : "pre";
-                    choice("أي صلاة؟", PRAYER_NAMES, -1, pi ->
-                            numberDialog(t.equals("post") ? "بعد الأذان بكم دقيقة؟" : "قبل الأذان بكم دقيقة؟", "q_off", 15, 0,
-                                    240, " د", "مباشرة", null, () -> cb.on(t, prefs.getInt("q_off", 15), pi), back),
+                    choice(I18n.t("أي صلاة؟"), PRAYER_NAMES, -1, pi ->
+                            numberDialog(t.equals("post") ? I18n.t("بعد الأذان بكم دقيقة؟") : I18n.t("قبل الأذان بكم دقيقة؟"), "q_off", 15, 0,
+                                    240, I18n.t(" د"), I18n.t("مباشرة"), null, () -> cb.on(t, prefs.getInt("q_off", 15), pi), back),
                             back);
                 }, back);
     }
 
     private void pickQuranDays(final IntCb cb, final Runnable back) {
-        choice("في أي أيام؟", new String[]{"كل يوم", "الجمعة فقط", "من الاثنين إلى الجمعة", "أيام محددة…"}, -1, i -> {
+        choice(I18n.t("في أي أيام؟"), new String[]{I18n.t("كل يوم"), I18n.t("الجمعة فقط"), I18n.t("من الاثنين إلى الجمعة"), I18n.t("أيام محددة…")}, -1, i -> {
             if (i == 0) cb.on(127);
             else if (i == 1) cb.on(32);
             else if (i == 2) cb.on(62);
             else {
                 final boolean[] on = new boolean[7];
-                dialog("اختر الأيام").setMultiChoiceItems(DAY_NAMES, on, null)
-                        .setPositiveButton("حفظ", (d, w) -> {
+                dialog(I18n.t("اختر الأيام")).setMultiChoiceItems(DAY_NAMES, on, null)
+                        .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                             int m = 0;
                             for (int k = 0; k < 7; k++) if (on[k]) m |= 1 << k;
                             cb.on(m == 0 ? 127 : m);
-                        }).setNegativeButton("إلغاء", (d, w) -> back.run()).show();
+                        }).setNegativeButton(I18n.t("إلغاء"), (d, w) -> back.run()).show();
             }
         }, back);
     }
@@ -9322,15 +9348,15 @@ public class MainActivity extends Activity {
         final List<String> names = new ArrayList<>();
         if (withDefault) {
             keys.add("");
-            names.add("الافتراضي (" + QuranPlayer.reciterName(quranDefaultReciter()) + ")");
+            names.add(I18n.t("الافتراضي ({0})", QuranPlayer.reciterName(quranDefaultReciter())));
         }
         for (String[] r : QuranPlayer.RECITERS) {
             keys.add(r[0]);
             names.add(r[1]);
         }
         keys.add("custom");
-        names.add("قارئ مخصص (الرابط المحدد في الإعدادات)");
-        choice("اختر القارئ", names.toArray(new String[0]), -1, i -> cb.on(keys.get(i)), back);
+        names.add(I18n.t("قارئ مخصص (الرابط المحدد في الإعدادات)"));
+        choice(I18n.t("اختر القارئ"), names.toArray(new String[0]), -1, i -> cb.on(keys.get(i)), back);
     }
 
     private interface StrCb {
@@ -9345,8 +9371,8 @@ public class MainActivity extends Activity {
     private QBar adhanBar, duaBar;                   // how far the adhan / du'a is, and the time left
     private long duaT0, duaMs;                       // du'a shown as text only: start and length
     private boolean adhanRunning, adhanReturn, duaTimeUp, duaAudioDone, adhanEndScheduled;
-    private static final String DUA_TEXT = "اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ،\n"
-            + "آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ،\nوَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ";
+    private static final String DUA_TEXT = I18n.ar("اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ،\n"
+            + "آتِ مُحَمَّدًا الْوَسِيلَةَ وَالْفَضِيلَةَ،\nوَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي وَعَدْتَهُ");
 
     private long guardUntil;
     private int guardTries;
@@ -9488,14 +9514,15 @@ public class MainActivity extends Activity {
         hideStripNow();
         pauseNativeVideo();
         String nm = idx >= 0 && idx < 5 ? PRAYER_NAMES[idx] : "";
-        if (idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) nm = "الجمعة";
+        final boolean friday = idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
+        if (friday) nm = I18n.t("الجمعة");
         TextView t = new TextView(this);
-        t.setText("🕌  سيُرفع الآن أذان " + nm);
+        t.setText(I18n.t("🕌  سيُرفع الآن أذان {0}", nm));
         t.setTextColor(Color.WHITE);
         t.setTypeface(tf(true));
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, fs(30));
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         t.setPadding(dp(32), dp(20), dp(32), dp(20));
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xE6081510);
@@ -9510,7 +9537,7 @@ public class MainActivity extends Activity {
         annView = t;
         applyWeatherVis(true);
         if (HaHook.cecOn(this, prefs) && !SamsungTv.on(prefs)) WakeUtil.adbOneTouchPlay(this);   // make sure the TV shows this device now
-        speak("سيُرفع الآن أذان " + nm);
+        speak(I18n.ar("سيُرفع الآن أذان ") + (friday ? I18n.ar("الجمعة") : idx >= 0 && idx < 5 ? HaHook.NAMES[idx] : ""));
         AppLog.info("ADHAN", "announcing " + nm + ", adhan in " + wait + " ms");
         annGo = () -> {
             annGo = null;
@@ -9663,12 +9690,12 @@ public class MainActivity extends Activity {
         hideAdhanCard();
         if (!prefs.getBoolean("adhan_bar", true)) return;
         String nm = idx >= 0 && idx < 5 ? " " + PRAYER_NAMES[idx] : "";
-        if (idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) nm = " الجمعة";
+        if (idx == 1 && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) nm = I18n.t(" الجمعة");
         adhanCard = eventCard();
         TextView t = text(30, true);
-        t.setText("🕌  أذان" + nm);
+        t.setText(I18n.t("🕌  أذان{0}", nm));
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         adhanCard.addView(t);
         adhanBar = addEventBar(adhanCard);
         root.addView(adhanCard, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -9750,7 +9777,7 @@ public class MainActivity extends Activity {
                 releaseAdhanMp();
                 playAdhanFrom(AdhanPrep.builtInAdhan(this, idx), idx, false);
             } else {
-                toast("تعذّر تشغيل صوت الأذان — جرّب صوتاً آخر");
+                toast(I18n.t("تعذّر تشغيل صوت الأذان — جرّب صوتاً آخر"));
                 afterAdhan();
             }
             return true;
@@ -10152,19 +10179,19 @@ public class MainActivity extends Activity {
             String nm = PRAYER_NAMES[iqIdx];
             if (now < iqAt) {
                 long sec = (iqAt - now + 999) / 1000;
-                iqTitle.setText("⏳ الإقامة لصلاة " + nm + " بعد");
+                iqTitle.setText(I18n.t("⏳ الإقامة لصلاة {0} بعد", nm));
                 iqTime.setText(tabDigits(String.format(Locale.US, "%02d:%02d", sec / 60, sec % 60)));
-                iqSub.setText("رجوع: إلغاء العدّاد");
+                iqSub.setText(I18n.t("رجوع: إلغاء العدّاد"));
             } else if (now < iqEnd) {
                 if (!iqStarted) {
                     iqStarted = true;
                     HaHook.send(MainActivity.this, "iqama", iqIdx, null);
-                    if (prefs.getBoolean("iq_speak", true)) speak("أُقيمت الصلاة");
+                    if (prefs.getBoolean("iq_speak", true)) speak(I18n.ar("أُقيمت الصلاة"));
                     AppLog.info("IQAMA", "prayer time");
                 }
-                iqTitle.setText("🕌 أُقيمت الصلاة");
-                iqTime.setText("صلاة " + nm);
-                iqSub.setText("استووا واعتدلوا  •  يعود الجهاز بعد " + mmss(iqEnd - now));
+                iqTitle.setText(I18n.t("🕌 أُقيمت الصلاة"));
+                iqTime.setText(I18n.t("صلاة {0}", nm));
+                iqSub.setText(I18n.t("استووا واعتدلوا  •  يعود الجهاز بعد {0}", mmss(iqEnd - now)));
             } else {
                 endIqama(true);
                 return;
@@ -10187,7 +10214,7 @@ public class MainActivity extends Activity {
         AppLog.info("IQAMA", natural ? "finished" : "cancelled");
         if (natural && prefs.getBoolean("iq_azk", false)) {
             try {
-                startAzkar(new JSONObject().put("id", 9000004L).put("z", "after").put("zt", "الأذكار بعد السلام من الصلاة"), true);
+                startAzkar(new JSONObject().put("id", 9000004L).put("z", "after").put("zt", I18n.t("الأذكار بعد السلام من الصلاة")), true);
                 if (azkarMode) {
                     quranReturn = iqReturn;
                     qAfterTest = false;
@@ -10204,32 +10231,32 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showIqamaSettings;
-        l.add("🕋  وضع الإقامة (عدّاد بعد الأذان):  " + onOff(prefs.getBoolean("iq_on", false)));
+        l.add(I18n.t("🕋  وضع الإقامة (عدّاد بعد الأذان):  {0}", onOff(prefs.getBoolean("iq_on", false))));
         a.add(() -> {
             prefs.edit().putBoolean("iq_on", !prefs.getBoolean("iq_on", false)).apply();
             showIqamaSettings();
         });
-        l.add("ℹ  وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit؛ إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة.");
-        a.add(() -> showInfo("مصدر الإقامة", "وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit. إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة.", null, "حسناً", null, null, null, null, null));
-        l.add("🕌  مدّة الصلاة بعد الإقامة:  " + prefs.getInt("iq_pray", 10) + " د");
-        a.add(() -> numberDialog("مدّة الصلاة بعد الإقامة (يبقى الجهاز هادئاً)", "iq_pray", 10, 1, 60, " د", null, null, back, back));
-        l.add("📅  بدون عدّاد يوم الجمعة (الخطبة):  " + onOff(prefs.getBoolean("iq_skip_fri", true)));
+        l.add(I18n.t("ℹ  وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit؛ إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة."));
+        a.add(() -> showInfo(I18n.t("مصدر الإقامة"), I18n.t("وقت الإقامة يؤخذ حصراً من تقويم المسجد على Mawaqit. إذا لم يحدده المسجد فلن يبدأ عدّاد الإقامة."), null, I18n.t("حسناً"), null, null, null, null, null));
+        l.add(I18n.t("🕌  مدّة الصلاة بعد الإقامة:  {0} د", prefs.getInt("iq_pray", 10)));
+        a.add(() -> numberDialog(I18n.t("مدّة الصلاة بعد الإقامة (يبقى الجهاز هادئاً)"), "iq_pray", 10, 1, 60, I18n.t(" د"), null, null, back, back));
+        l.add(I18n.t("📅  بدون عدّاد يوم الجمعة (الخطبة):  {0}", onOff(prefs.getBoolean("iq_skip_fri", true))));
         a.add(() -> {
             prefs.edit().putBoolean("iq_skip_fri", !prefs.getBoolean("iq_skip_fri", true)).apply();
             showIqamaSettings();
         });
-        l.add("🔇  إبقاء أي فيديو/صوت آخر متوقفاً حتى انتهاء الصلاة:  " + onOff(prefs.getBoolean("iq_block", true)));
+        l.add(I18n.t("🔇  إبقاء أي فيديو/صوت آخر متوقفاً حتى انتهاء الصلاة:  {0}", onOff(prefs.getBoolean("iq_block", true))));
         a.add(() -> {
             prefs.edit().putBoolean("iq_block", !prefs.getBoolean("iq_block", true)).apply();
             showIqamaSettings();
         });
-        l.add("🔈  نطق «أُقيمت الصلاة»:  " + onOff(prefs.getBoolean("iq_speak", true)));
+        l.add(I18n.t("🔈  نطق «أُقيمت الصلاة»:  {0}", onOff(prefs.getBoolean("iq_speak", true))));
         a.add(() -> {
             prefs.edit().putBoolean("iq_speak", !prefs.getBoolean("iq_speak", true)).apply();
             showIqamaSettings();
         });
-        afterRow(l, a, "بعد الإقامة والصلاة وأذكارها (بدل خيار الأذان)", AfterEvent.IQAMA, back);
-        menu("🕋 الإقامة", l, a, this::showLauncherSettings);
+        afterRow(l, a, I18n.t("بعد الإقامة والصلاة وأذكارها (بدل خيار الأذان)"), AfterEvent.IQAMA, back);
+        menu(I18n.t("🕋 الإقامة"), l, a, this::showLauncherSettings);
     }
 
     // ---- audio file from the phone/laptop (upload) or from the device's own file picker
@@ -10238,7 +10265,7 @@ public class MainActivity extends Activity {
     private void audioFileUpload(final TextCb cb) {
         final String ip = localIp();
         if (ip == null) {
-            toast("لا توجد شبكة محلية");
+            toast(I18n.t("لا توجد شبكة محلية"));
             return;
         }
         final String token = newToken();
@@ -10250,7 +10277,8 @@ public class MainActivity extends Activity {
             if (!path.startsWith("/" + token)) return new PhoneServer.Resp(404, "text/plain", new byte[0]);
             if (m.equals("POST")) {
                 final String f = phoneSrv.lastUpload;
-                if (f == null) return PhoneServer.Resp.html("<h2>⚠ لم يصل الملف</h2>");
+                if (f == null) return PhoneServer.Resp.html("<h2>"
+                    + I18n.t("⚠ لم يصل الملف") + "</h2>");
                 runOnUiThread(() -> {
                     phoneSrv.stop();
                     try {
@@ -10259,22 +10287,25 @@ public class MainActivity extends Activity {
                     }
                     cb.on(f);
                 });
-                return PhoneServer.Resp.html("<h2>✓ وصل الملف إلى الشاشة</h2>");
+                return PhoneServer.Resp.html("<h2>"
+                    + I18n.t("✓ وصل الملف إلى الشاشة") + "</h2>");
             }
-            return PhoneServer.Resp.html("<h2>رفع ملف صوتي إلى الشاشة</h2><input type=file id=f accept='audio/*,.mp3,.ogg,.m4a,.wav' "
-                    + "style='font-size:18px'><p><button style='font-size:22px;padding:12px 28px' onclick=\"var x=document.getElementById('f').files[0];"
-                    + "if(!x){alert('اختر ملفاً');return;}document.getElementById('s').innerText='جارٍ الرفع…';"
-                    + "fetch('/" + token + "/up?name='+encodeURIComponent(x.name),{method:'POST',body:x})"
-                    + ".then(r=>r.text()).then(t=>document.body.innerHTML=t).catch(e=>document.getElementById('s').innerText='فشل: '+e)\">"
-                    + "⬆ رفع</button></p><p id=s></p>");
+            return PhoneServer.Resp.html("<h2>"
+                    + I18n.t("رفع ملف صوتي إلى الشاشة")
+                    + "</h2><input type=file id=f accept='audio/*,.mp3,.ogg,.m4a,.wav' style='font-size:18px'><p>"
+                    + "<button style='font-size:22px;padding:12px 28px' onclick=\"var x=document.getElementById('f').files[0];"
+                    + "if(!x){alert('" + I18n.t("اختر ملفاً") + "');return;}document.getElementById('s').innerText='"
+                    + I18n.t("جارٍ الرفع…") + "';fetch('/" + token + "/up?name='+encodeURIComponent(x.name),{method:'POST',body:x})"
+                    + ".then(r=>r.text()).then(t=>document.body.innerHTML=t).catch(e=>document.getElementById('s').innerText='"
+                    + I18n.t("فشل: ") + "'+e)\">" + I18n.t("⬆ رفع") + "</button></p><p id=s></p>");
         });
         if (!ok) {
-            toast("تعذّر تشغيل الخادم");
+            toast(I18n.t("تعذّر تشغيل الخادم"));
             return;
         }
         handler.postDelayed(phoneSrv::stop, 10L * 60 * 1000);
-        dh[0] = qrDialog("رفع ملف صوتي من الجوال", "امسح الرمز بالجوال أو اللابتوب (نفس الواي فاي)، اختر ملف الصوت "
-                + "(mp3 / ogg / m4a) ثم اضغط «رفع». الحد 80 ميغابايت.", addr, "إغلاق", null);
+        dh[0] = qrDialog(I18n.t("رفع ملف صوتي من الجوال"), I18n.t("امسح الرمز بالجوال أو اللابتوب (نفس الواي فاي)، اختر ملف الصوت (mp3 / ogg / m4a) ثم اضغط "
+                        + "«رفع». الحد 80 ميغابايت."), addr, I18n.t("إغلاق"), null);
     }
 
     private void audioFileFromDevice(TextCb cb) {
@@ -10283,10 +10314,10 @@ public class MainActivity extends Activity {
             Intent in = new Intent(Intent.ACTION_GET_CONTENT);
             in.setType("audio/*");
             in.addCategory(Intent.CATEGORY_OPENABLE);
-            startActivityForResult(Intent.createChooser(in, "اختر ملفاً صوتياً"), 7711);
+            startActivityForResult(Intent.createChooser(in, I18n.t("اختر ملفاً صوتياً")), 7711);
         } catch (Exception e) {
             audioPicked = null;
-            toast("لا يوجد مستعرض ملفات على هذا الجهاز — استخدم «الرفع من الجوال»");
+            toast(I18n.t("لا يوجد مستعرض ملفات على هذا الجهاز — استخدم «الرفع من الجوال»"));
         }
     }
 
@@ -10296,7 +10327,7 @@ public class MainActivity extends Activity {
         if (req == 7712) {
             if (res == RESULT_OK) loopAllowed();
             else {
-                toast("لم تتم الموافقة على الاتصال الداخلي");
+                toast(I18n.t("لم تتم الموافقة على الاتصال الداخلي"));
                 showBridge();
             }
             return;
@@ -10320,13 +10351,13 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> cb.on(f.getAbsolutePath()));
             } catch (Exception e) {
                 AppLog.error("AUDIO", "copy failed", e);
-                runOnUiThread(() -> toast("تعذّر نسخ الملف"));
+                runOnUiThread(() -> toast(I18n.t("تعذّر نسخ الملف")));
             }
         }, "audiocopy").start();
     }
 
     /** Built-in sound catalogue: {file in repo folder, Arabic label}. Downloaded to the device on first use. */
-    private static final String[][] ADHAN_CATALOG = {
+    private static final String[][] ADHAN_CATALOG = I18n.table(new String[][] {
             {"Makkah.mp3", "أذان مكة المكرمة"},
             {"Makkah_Ali_Mala_1.mp3", "أذان الحرم المكي — علي بن أحمد ملا (1)"},
             {"Makkah_Ali_Mala_2.mp3", "أذان الحرم المكي — علي بن أحمد ملا (2)"},
@@ -10343,11 +10374,11 @@ public class MainActivity extends Activity {
             {"Mejlad_Fajr.mp3", "أذان الفجر — أحمد نواف المجلد"},
             {"Umm_Al_Quwain_Fajr.mp3", "أذان الفجر — أم القيوين"},
             {"Aassaf_Fajr_Iraq.mp3", "أذان الفجر — ياسين الأسف (العراق)"},
-    };
-    private static final String[][] DUA_CATALOG = {
+    });
+    private static final String[][] DUA_CATALOG = I18n.table(new String[][] {
             {"Dua_Afasy.mp3", "دعاء بعد الأذان — مشاري العفاسي"},
             {"Dua_after_adhan_Hisn_Al_Muslim.mp3", "دعاء بعد الأذان — حصن المسلم (حمد الدريهم)"},
-    };
+    });
 
     /** Built-in library: pick a sound, it is downloaded once to the device and then works offline. */
     private void showLibrarySounds(final String dir, final TextCb cb, final Runnable back) {
@@ -10358,7 +10389,7 @@ public class MainActivity extends Activity {
             File f = new File(lib, cat[i][0].replaceAll("[^A-Za-z0-9._-]", "_"));
             names[i] = (f.exists() && f.length() > 1000 ? "✓  " : "⬇  ") + cat[i][1];
         }
-        choice("مكتبة الأصوات (✓ محمّل على الجهاز • ⬇ يُحمَّل عند الاختيار)", names, -1, i -> downloadLibrarySound(cat[i][0],
+        choice(I18n.t("مكتبة الأصوات (✓ محمّل على الجهاز • ⬇ يُحمَّل عند الاختيار)"), names, -1, i -> downloadLibrarySound(cat[i][0],
                 "https://raw.githubusercontent.com/Moh-F/Mawaqit-Home/main/audio/" + dir + "/" + cat[i][0], cb), back);
     }
 
@@ -10370,7 +10401,7 @@ public class MainActivity extends Activity {
             cb.on(f.getAbsolutePath());
             return;
         }
-        toast("جارٍ التحميل…");
+        toast(I18n.t("جارٍ التحميل…"));
         new Thread(() -> {
             try {
                 java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
@@ -10387,7 +10418,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> cb.on(f.getAbsolutePath()));
             } catch (Exception e) {
                 AppLog.error("AUDIO", "library download failed", e);
-                runOnUiThread(() -> toast("تعذّر التحميل: " + e.getMessage()));
+                runOnUiThread(() -> toast(I18n.t("تعذّر التحميل: {0}", e.getMessage())));
             }
         }, "audiodl").start();
     }
@@ -10399,16 +10430,16 @@ public class MainActivity extends Activity {
     private void pickAudioSource(final String title, final TextCb cb, final Runnable back, final String lib) {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📚  من مكتبة اللانشر (تُحمَّل على الجهاز وتعمل بدون إنترنت)");
+        l.add(I18n.t("📚  من مكتبة اللانشر (تُحمَّل على الجهاز وتعمل بدون إنترنت)"));
         a.add(() -> showLibrarySounds(lib, cb, () -> pickAudioSource(title, cb, back, lib)));
-        l.add("📱  رفع من الجوال / اللابتوب (رمز QR)");
+        l.add(I18n.t("📱  رفع من الجوال / اللابتوب (رمز QR)"));
         a.add(() -> audioFileUpload(cb));
-        l.add("📂  اختيار من ملفات الشاشة (إن وُجد مستعرض ملفات)");
+        l.add(I18n.t("📂  اختيار من ملفات الشاشة (إن وُجد مستعرض ملفات)"));
         a.add(() -> audioFileFromDevice(cb));
-        l.add("🔗  رابط mp3 مباشر (يمكن إدخاله من الجوال)");
-        a.add(() -> promptText("رابط ملف الصوت المباشر", "https://…/file.mp3", "", v -> {
+        l.add(I18n.t("🔗  رابط mp3 مباشر (يمكن إدخاله من الجوال)"));
+        a.add(() -> promptText(I18n.t("رابط ملف الصوت المباشر"), "https://…/file.mp3", "", v -> {
             if (!v.startsWith("http")) {
-                toast("الرابط لازم يبدأ بـ http");
+                toast(I18n.t("الرابط لازم يبدأ بـ http"));
                 return;
             }
             cb.on(v);
@@ -10419,46 +10450,45 @@ public class MainActivity extends Activity {
     private void showBackgroundSettings() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📶  إبقاء الإنترنت والتطبيق يعملان بالخلفية:  " + onOff(prefs.getBoolean("bg_keep", true)));
+        l.add(I18n.t("📶  إبقاء الإنترنت والتطبيق يعملان بالخلفية:  {0}", onOff(prefs.getBoolean("bg_keep", true))));
         a.add(() -> {
             prefs.edit().putBoolean("bg_keep", !prefs.getBoolean("bg_keep", true)).apply();
             KeepAlive.sync(this);
             showBackgroundSettings();
         });
-        l.add("🔋  استثناء من توفير البطارية:  " + (KeepAlive.batteryExempt(this) ? "مستثنى ✓" : "غير مستثنى ✗ (اضغط للسماح)"));
+        l.add(I18n.t("🔋  استثناء من توفير البطارية:  {0}", KeepAlive.batteryExempt(this) ? I18n.t("مستثنى ✓") : I18n.t("غير مستثنى ✗ (اضغط للسماح)")));
         a.add(() -> {
-            if (KeepAlive.batteryExempt(this)) toast("مستثنى مسبقاً");
-            else if (!KeepAlive.askBatteryExempt(this)) toast("هذا الجهاز لا يعرض هذا الخيار");
+            if (KeepAlive.batteryExempt(this)) toast(I18n.t("مستثنى مسبقاً"));
+            else if (!KeepAlive.askBatteryExempt(this)) toast(I18n.t("هذا الجهاز لا يعرض هذا الخيار"));
         });
-        l.add("🪟  الظهور فوق التطبيقات (الدائرة فوق اليوتيوب + تشغيل الأذان من الخلفية):  "
-                + (WakeUtil.canOverlay(this) ? "مفعّل ✓" : "غير مفعّل ✗"));
+        l.add(I18n.t("🪟  الظهور فوق التطبيقات (الدائرة فوق اليوتيوب + تشغيل الأذان من الخلفية):  {0}", WakeUtil.canOverlay(this) ? I18n.t("مفعّل ✓") : I18n.t("غير مفعّل ✗")));
         a.add(this::askOverlayPermission);
         if (!isTvDevice(this) || !WakeUtil.canOverlay(this)) {       // a TV with that permission uses our own banner
-            l.add("🔔  إذن الإشعارات من النظام:  " + (Notify.allowed(this) ? "مسموح ✓" : "ممنوع ✗ (اضغط للسماح)"));
+            l.add(I18n.t("🔔  إذن الإشعارات من النظام:  {0}", Notify.allowed(this) ? I18n.t("مسموح ✓") : I18n.t("ممنوع ✗ (اضغط للسماح)")));
             a.add(() -> {
-                if (!Notify.openSystemSettings(this)) toast("هذا الجهاز لا يعرض هذه الشاشة");
+                if (!Notify.openSystemSettings(this)) toast(I18n.t("هذا الجهاز لا يعرض هذه الشاشة"));
             });
         }
-        l.add("▶  تجربة إشعار بعد 10 ثوانٍ (اخرج من التطبيق الآن)");
+        l.add(I18n.t("▶  تجربة إشعار بعد 10 ثوانٍ (اخرج من التطبيق الآن)"));
         a.add(() -> {
-            toast("اخرج الآن إلى تطبيق آخر");
+            toast(I18n.t("اخرج الآن إلى تطبيق آخر"));
             final Context app = getApplicationContext();
             new Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Notify.post(app, Notify.ID_TEST,
-                    "إشعار تجريبي", "الإشعارات تعمل على هذا الجهاز ✓", Notify.openApp(app), 0L, 60_000L), 10_000L);
+                    I18n.t("إشعار تجريبي"), I18n.t("الإشعارات تعمل على هذا الجهاز ✓"), Notify.openApp(app), 0L, 60_000L), 10_000L);
         });
-        l.add("🔕  احترام وضع الصامت وعدم الإزعاج (للجوال):  " + onOff(prefs.getBoolean("respect_ringer", true)));
+        l.add(I18n.t("🔕  احترام وضع الصامت وعدم الإزعاج (للجوال):  {0}", onOff(prefs.getBoolean("respect_ringer", true))));
         a.add(() -> {
             prefs.edit().putBoolean("respect_ringer", !prefs.getBoolean("respect_ringer", true)).apply();
             showBackgroundSettings();
         });
-        l.add("💾  حفظ أصوات الأذان والدعاء على الجهاز الآن (للعمل بدون إنترنت)");
+        l.add(I18n.t("💾  حفظ أصوات الأذان والدعاء على الجهاز الآن (للعمل بدون إنترنت)"));
         a.add(() -> {
             prefetchSounds();
-            toast(online() ? "جارٍ الحفظ بالخلفية" : "لا يوجد إنترنت الآن — سيُحفظ عند عودة الاتصال");
+            toast(online() ? I18n.t("جارٍ الحفظ بالخلفية") : I18n.t("لا يوجد إنترنت الآن — سيُحفظ عند عودة الاتصال"));
         });
-        l.add("ℹ  الأذان لا ينتظر الإنترنت أبداً: يُشغَّل من الجهاز، وإن لم يُحفظ الصوت بعد فأذان مدمج.");
+        l.add(I18n.t("ℹ  الأذان لا ينتظر الإنترنت أبداً: يُشغَّل من الجهاز، وإن لم يُحفظ الصوت بعد فأذان مدمج."));
         a.add(this::showBackgroundSettings);
-        menu("📶 ضمان الأذان في وقته", l, a, this::showAdhanSettings);
+        menu(I18n.t("📶 ضمان الأذان في وقته"), l, a, this::showAdhanSettings);
     }
 
     /** Once, on a phone/tablet with the adhan on: ask the system not to put the app to sleep (cuts its network). */
@@ -10467,10 +10497,10 @@ public class MainActivity extends Activity {
                 || !prefs.getBoolean("bg_keep", true) || prefs.getBoolean("bg_battery_asked", false)
                 || KeepAlive.batteryExempt(this)) return;
         prefs.edit().putBoolean("bg_battery_asked", true).apply();
-        dialog("📶 العمل بالخلفية").setMessage("حتى يبقى الإنترنت متصلاً والتطبيق جاهزاً للأذان والشاشة مطفأة، "
-                        + "اسمح للتطبيق بالعمل دون قيود توفير البطارية.")
-                .setPositiveButton("سماح", (d, w) -> KeepAlive.askBatteryExempt(this))
-                .setNegativeButton("لاحقاً", null).show();
+        dialog(I18n.t("📶 العمل بالخلفية")).setMessage(I18n.t("حتى يبقى الإنترنت متصلاً والتطبيق جاهزاً للأذان والشاشة مطفأة، اسمح للتطبيق بالعمل دون "
+                        + "قيود توفير البطارية."))
+                .setPositiveButton(I18n.t("سماح"), (d, w) -> KeepAlive.askBatteryExempt(this))
+                .setNegativeButton(I18n.t("لاحقاً"), null).show();
     }
 
     /** Everything about the adhan and nothing else; long groups of options are one level deeper. */
@@ -10479,52 +10509,51 @@ public class MainActivity extends Activity {
         prefetchSounds();
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🕌  تشغيل الأذان وقت الصلاة:  " + onOff(prefs.getBoolean("adhan_on", false)));
+        l.add(I18n.t("🕌  تشغيل الأذان وقت الصلاة:  {0}", onOff(prefs.getBoolean("adhan_on", false))));
         a.add(() -> {
             prefs.edit().putBoolean("adhan_on", !prefs.getBoolean("adhan_on", false)).apply();
             WakeScheduler.scheduleAdhan(this);
             showAdhanSettings();
         });
-        l.add("📿  الصلوات المفعّلة:  " + maskNames(prefs.getInt("adhan_mask", 31)));
+        l.add(I18n.t("📿  الصلوات المفعّلة:  {0}", maskNames(prefs.getInt("adhan_mask", 31))));
         a.add(() -> {
             final int cur = prefs.getInt("adhan_mask", 31);
             final boolean[] on = new boolean[5];
             for (int i = 0; i < 5; i++) on[i] = (cur & (1 << i)) != 0;
-            dialog("الصلوات التي يُرفع لها الأذان").setMultiChoiceItems(PRAYER_NAMES, on, null)
-                    .setPositiveButton("حفظ", (d, w) -> {
+            dialog(I18n.t("الصلوات التي يُرفع لها الأذان")).setMultiChoiceItems(PRAYER_NAMES, on, null)
+                    .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                         int v = 0;
                         for (int i = 0; i < 5; i++) if (on[i]) v |= 1 << i;
                         prefs.edit().putInt("adhan_mask", v).apply();
                         WakeScheduler.scheduleAdhan(this);
                         showAdhanSettings();
-                    }).setNegativeButton("إلغاء", (d, w) -> showAdhanSettings()).show();
+                    }).setNegativeButton(I18n.t("إلغاء"), (d, w) -> showAdhanSettings()).show();
         });
-        l.add("🎙  صوت الأذان ومستواه:  " + adhanName());
+        l.add(I18n.t("🎙  صوت الأذان ومستواه:  {0}", adhanName()));
         a.add(this::showAdhanVoice);
-        l.add("🔔  قبل الأذان (التنبيه، الإعلان، إيقاف الفيديو):  " + onOff(prefs.getBoolean("pre_on", true)));
+        l.add(I18n.t("🔔  قبل الأذان (التنبيه، الإعلان، إيقاف الفيديو):  {0}", onOff(prefs.getBoolean("pre_on", true))));
         a.add(this::showPreSettings);
-        l.add("🤲  الدعاء وخط التقدّم:  " + onOff(prefs.getBoolean("adhan_dua_show", true)));
+        l.add(I18n.t("🤲  الدعاء وخط التقدّم:  {0}", onOff(prefs.getBoolean("adhan_dua_show", true))));
         a.add(this::showAdhanDua);
-        l.add("↩  بعد الأذان (الانتظار، ثم إلى أين):  " + afterLabel(AfterEvent.ADHAN));
+        l.add(I18n.t("↩  بعد الأذان (الانتظار، ثم إلى أين):  {0}", afterLabel(AfterEvent.ADHAN)));
         a.add(this::showAdhanAfter);
-        l.add("🔊  تشغيل التلفاز وتبديل المنفذ قبل الأذان:  "
-                + new String[]{"لا شيء", "HDMI-CEC", "Alexa", "HDMI-CEC و Alexa"}[Platform.tvMode(this)]);
+        l.add(I18n.t("🔊  تشغيل التلفاز وتبديل المنفذ قبل الأذان:  {0}", new String[]{I18n.t("لا شيء"), "HDMI-CEC", "Alexa", I18n.t("HDMI-CEC و Alexa")}[Platform.tvMode(this)]));
         a.add(this::showAlexaSettings);
-        l.add("📶  ضمان الأذان في وقته (الخلفية والصلاحيات):  " + (!WakeUtil.canOverlay(this) ? "⚠ الظهور فوق التطبيقات غير مفعّل"
-                : !KeepAlive.batteryExempt(this) ? "⚠ توفير البطارية قد يوقفه" : onOff(prefs.getBoolean("bg_keep", true))));
+        l.add(I18n.t("📶  ضمان الأذان في وقته (الخلفية والصلاحيات):  {0}", !WakeUtil.canOverlay(this) ? I18n.t("⚠ الظهور فوق التطبيقات غير مفعّل")
+                : !KeepAlive.batteryExempt(this) ? I18n.t("⚠ توفير البطارية قد يوقفه") : onOff(prefs.getBoolean("bg_keep", true))));
         a.add(this::showBackgroundSettings);
-        l.add("▶  تجربة الأذان");
+        l.add(I18n.t("▶  تجربة الأذان"));
         a.add(this::showAdhanTest);
         long nx = prefs.getLong("next_adhan", 0L);
         int ni = prefs.getInt("next_adhan_idx", -1);
-        l.add("ℹ  الأذان القادم:  " + (!prefs.getBoolean("adhan_on", false) || nx == 0L || ni < 0 ? "—"
-                : PRAYER_NAMES[ni] + " " + new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
+        l.add(I18n.t("ℹ  الأذان القادم:  {0}", !prefs.getBoolean("adhan_on", false) || nx == 0L || ni < 0 ? "—"
+                : PRAYER_NAMES[ni] + " " + new java.text.SimpleDateFormat("EEE HH:mm", I18n.locale())
                 .format(new java.util.Date(nx))));
         a.add(this::showAdhanSettings);
         String rd = prefs.getString(AdhanPrep.STATUS_KEY, "");
-        l.add("⏰  التجهيز المسبق (قبل الأذان بدقيقة، بلا صوت):  " + (rd.isEmpty() ? "يُفحص قبل الأذان القادم" : rd));
+        l.add(I18n.t("⏰  التجهيز المسبق (قبل الأذان بدقيقة، بلا صوت):  {0}", rd.isEmpty() ? I18n.t("يُفحص قبل الأذان القادم") : rd));
         a.add(this::showAdhanSettings);
-        menu("🕌 الأذان", l, a, this::showLauncherSettings);
+        menu(I18n.t("🕌 الأذان"), l, a, this::showLauncherSettings);
     }
 
     /** Whose voice, for which prayer, and how loud. */
@@ -10532,57 +10561,57 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showAdhanVoice;
-        l.add("🎙  صوت المؤذن:  " + adhanName());
+        l.add(I18n.t("🎙  صوت المؤذن:  {0}", adhanName()));
         a.add(this::showAdhanSound);
-        l.add("🕌  أذان خاص بكل صلاة (الفجر، الظهر… والجمعة)");
+        l.add(I18n.t("🕌  أذان خاص بكل صلاة (الفجر، الظهر… والجمعة)"));
         a.add(this::showPerPrayerAdhan);
-        l.add("📺  صوت التلفاز وقت الأذان (رقم عدّاد التلفاز، ويرجع كما كان بعده):  " + tvVolLabel("tvvol_adhan", "بدون تغيير"));
-        a.add(() -> tvVolumeDialog("صوت التلفاز وقت الأذان", "tvvol_adhan", "بدون تغيير", back));
-        l.add("🌙  صوت التلفاز لأذان الفجر:  " + tvVolLabel("tvvol_fajr", "مثل بقية الصلوات"));
-        a.add(() -> tvVolumeDialog("صوت التلفاز لأذان الفجر — أهدأ للنائمين", "tvvol_fajr", "مثل بقية الصلوات", back));
+        l.add(I18n.t("📺  صوت التلفاز وقت الأذان (رقم عدّاد التلفاز، ويرجع كما كان بعده):  {0}", tvVolLabel("tvvol_adhan", I18n.t("بدون تغيير"))));
+        a.add(() -> tvVolumeDialog(I18n.t("صوت التلفاز وقت الأذان"), "tvvol_adhan", I18n.t("بدون تغيير"), back));
+        l.add(I18n.t("🌙  صوت التلفاز لأذان الفجر:  {0}", tvVolLabel("tvvol_fajr", I18n.t("مثل بقية الصلوات"))));
+        a.add(() -> tvVolumeDialog(I18n.t("صوت التلفاز لأذان الفجر — أهدأ للنائمين"), "tvvol_fajr", I18n.t("مثل بقية الصلوات"), back));
         if (!prefs.getString("tvvol_last", "").isEmpty()) {
-            l.add("ℹ  آخر ضبط لصوت التلفاز:  " + prefs.getString("tvvol_last", ""));
+            l.add(I18n.t("ℹ  آخر ضبط لصوت التلفاز:  {0}", prefs.getString("tvvol_last", "")));
             a.add(back);
         }
         boolean tvSet = prefs.getInt("tvvol_adhan", 0) > 0;
-        l.add("🔊  مستوى صوت الأذان (نسبة):  " + (tvSet ? "100% (صوت التلفاز مضبوط بالرقم)" : prefs.getInt("adhan_vol", 80) + "%"));
-        a.add(() -> numberDialog("مستوى صوت الأذان", "adhan_vol", 80, 5, 100, "%", null, null, back, back));
-        l.add("🌅  صوت أذان الفجر (نسبةً من مستوى الأذان):  " + prefs.getInt("adhan_vol_fajr", 60) + "%");
-        a.add(() -> numberDialog("صوت أذان الفجر ودعائه — أهدأ للنائمين", "adhan_vol_fajr", 60, 10, 100, "%", null, null, back, back));
-        menu("🎙 صوت الأذان ومستواه", l, a, this::showAdhanSettings);
+        l.add(I18n.t("🔊  مستوى صوت الأذان (نسبة):  {0}", tvSet ? I18n.t("100% (صوت التلفاز مضبوط بالرقم)") : prefs.getInt("adhan_vol", 80) + "%"));
+        a.add(() -> numberDialog(I18n.t("مستوى صوت الأذان"), "adhan_vol", 80, 5, 100, "%", null, null, back, back));
+        l.add(I18n.t("🌅  صوت أذان الفجر (نسبةً من مستوى الأذان):  {0}%", prefs.getInt("adhan_vol_fajr", 60)));
+        a.add(() -> numberDialog(I18n.t("صوت أذان الفجر ودعائه — أهدأ للنائمين"), "adhan_vol_fajr", 60, 10, 100, "%", null, null, back, back));
+        menu(I18n.t("🎙 صوت الأذان ومستواه"), l, a, this::showAdhanSettings);
     }
 
     private void showAdhanDua() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showAdhanDua;
-        l.add("🤲  دعاء بعد الأذان (نصاً على الشاشة):  " + onOff(prefs.getBoolean("adhan_dua_show", true)));
+        l.add(I18n.t("🤲  دعاء بعد الأذان (نصاً على الشاشة):  {0}", onOff(prefs.getBoolean("adhan_dua_show", true))));
         a.add(() -> {
             prefs.edit().putBoolean("adhan_dua_show", !prefs.getBoolean("adhan_dua_show", true)).apply();
             showAdhanDua();
         });
-        l.add("⏱  مدة عرض الدعاء (عند عدم وجود صوت للدعاء):  " + prefs.getInt("adhan_dua_secs", 20) + " ث");
-        a.add(() -> numberDialog("مدة عرض الدعاء بالثواني", "adhan_dua_secs", 20, 3, 120, " ث", null, null, back, back));
-        l.add("🔉  صوت الدعاء (ملف أو رابط، اختياري):  " + (prefs.getString("adhan_dua_url", "").isEmpty() ? "بلا صوت" : "محدد"));
-        a.add(() -> pickAudioSource("صوت الدعاء بعد الأذان", v -> {
+        l.add(I18n.t("⏱  مدة عرض الدعاء (عند عدم وجود صوت للدعاء):  {0} ث", prefs.getInt("adhan_dua_secs", 20)));
+        a.add(() -> numberDialog(I18n.t("مدة عرض الدعاء بالثواني"), "adhan_dua_secs", 20, 3, 120, I18n.t(" ث"), null, null, back, back));
+        l.add(I18n.t("🔉  صوت الدعاء (ملف أو رابط، اختياري):  {0}", prefs.getString("adhan_dua_url", "").isEmpty() ? I18n.t("بلا صوت") : I18n.t("محدد")));
+        a.add(() -> pickAudioSource(I18n.t("صوت الدعاء بعد الأذان"), v -> {
             prefs.edit().putString("adhan_dua_url", v).apply();
             showAdhanDua();
         }, this::showAdhanDua, "dua"));
         if (!prefs.getString("adhan_dua_url", "").isEmpty()) {
-            l.add("🗑  إزالة صوت الدعاء");
+            l.add(I18n.t("🗑  إزالة صوت الدعاء"));
             a.add(() -> {
                 prefs.edit().remove("adhan_dua_url").apply();
                 showAdhanDua();
             });
         }
-        l.add("🎚  تأخير بدء تلوين النص عن الصوت:  " + prefs.getInt("adhan_dua_lead", 4) + "%  (يُضبط إن سبق النص الصوت أو تأخر)");
-        a.add(() -> numberDialog("تأخير بدء تلوين نص الدعاء (٪ من مدة التسجيل)", "adhan_dua_lead", 4, 0, 40, "%", null, null, back, back));
-        l.add("▬  خط التقدّم تحت الأذان والدعاء:  " + onOff(prefs.getBoolean("adhan_bar", true)));
+        l.add(I18n.t("🎚  تأخير بدء تلوين النص عن الصوت:  {0}%  (يُضبط إن سبق النص الصوت أو تأخر)", prefs.getInt("adhan_dua_lead", 4)));
+        a.add(() -> numberDialog(I18n.t("تأخير بدء تلوين نص الدعاء (٪ من مدة التسجيل)"), "adhan_dua_lead", 4, 0, 40, "%", null, null, back, back));
+        l.add(I18n.t("▬  خط التقدّم تحت الأذان والدعاء:  {0}", onOff(prefs.getBoolean("adhan_bar", true))));
         a.add(() -> {
             prefs.edit().putBoolean("adhan_bar", !prefs.getBoolean("adhan_bar", true)).apply();
             showAdhanDua();
         });
-        menu("🤲 الدعاء وخط التقدّم", l, a, this::showAdhanSettings);
+        menu(I18n.t("🤲 الدعاء وخط التقدّم"), l, a, this::showAdhanSettings);
     }
 
     /** What happens when the adhan and its du'a are over. */
@@ -10590,51 +10619,50 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showAdhanAfter;
-        l.add("⏳  الانتظار بعد الدعاء قبل العودة:  " + prefs.getInt("adhan_wait", 3) + " ث");
-        a.add(() -> numberDialog("الانتظار بعد الدعاء (ثوانٍ)", "adhan_wait", 3, 0, 60, " ث", null, null, back, back));
-        afterRow(l, a, "بعد الأذان", AfterEvent.ADHAN, back);
-        l.add("💬  رسالة قصيرة عند الانتهاء («جارٍ العودة لآخر تطبيق…»، للأذان والقرآن والأذكار):  "
-                + onOff(prefs.getBoolean("ret_notice", true)));
+        l.add(I18n.t("⏳  الانتظار بعد الدعاء قبل العودة:  {0} ث", prefs.getInt("adhan_wait", 3)));
+        a.add(() -> numberDialog(I18n.t("الانتظار بعد الدعاء (ثوانٍ)"), "adhan_wait", 3, 0, 60, I18n.t(" ث"), null, null, back, back));
+        afterRow(l, a, I18n.t("بعد الأذان"), AfterEvent.ADHAN, back);
+        l.add(I18n.t("💬  رسالة قصيرة عند الانتهاء («جارٍ العودة لآخر تطبيق…»، للأذان والقرآن والأذكار):  {0}", onOff(prefs.getBoolean("ret_notice", true))));
         a.add(() -> {
             prefs.edit().putBoolean("ret_notice", !prefs.getBoolean("ret_notice", true)).apply();
             showAdhanAfter();
         });
-        menu("↩ بعد الأذان", l, a, this::showAdhanSettings);
+        menu(I18n.t("↩ بعد الأذان"), l, a, this::showAdhanSettings);
     }
 
     private void showAdhanTest() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("▶  تجربة الأذان الآن (كاملاً مع الدعاء)");
+        l.add(I18n.t("▶  تجربة الأذان الآن (كاملاً مع الدعاء)"));
         a.add(() -> {
-            toast("بدأت التجربة");
+            toast(I18n.t("بدأت التجربة"));
             startAdhan(-1, true);
         });
-        l.add("⏲  تجربة الأذان بعد دقيقتين (أطفئ الشاشة أو التلفزيون وانتظر)");
+        l.add(I18n.t("⏲  تجربة الأذان بعد دقيقتين (أطفئ الشاشة أو التلفزيون وانتظر)"));
         a.add(() -> {
             try {
                 long target = System.currentTimeMillis() + 120_000L;
                 AdhanPrep.setAlarms(this, 1, target, true);
                 HaHook.armFor(this, 1, target);   // Alexa / Home Assistant wake the TV first
-                toast("سيبدأ الأذان بعد دقيقتين — أطفئ الشاشة الآن وانتظر");
+                toast(I18n.t("سيبدأ الأذان بعد دقيقتين — أطفئ الشاشة الآن وانتظر"));
                 AppLog.info("ADHAN", "2-minute test armed");
             } catch (Exception e) {
-                toast("تعذّر ضبط التجربة");
+                toast(I18n.t("تعذّر ضبط التجربة"));
             }
         });
-        l.add("▶  تجربة أذان الفجر الآن");
+        l.add(I18n.t("▶  تجربة أذان الفجر الآن"));
         a.add(() -> {
-            toast("بدأت التجربة");
+            toast(I18n.t("بدأت التجربة"));
             startAdhan(0, true);
         });
-        menu("▶ تجربة الأذان", l, a, this::showAdhanSettings);
+        menu(I18n.t("▶ تجربة الأذان"), l, a, this::showAdhanSettings);
     }
 
     private String maskNames(int m) {
-        if (m == 31) return "الخمس";
+        if (m == 31) return I18n.t("الخمس");
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 5; i++) if ((m & (1 << i)) != 0) sb.append(sb.length() > 0 ? "، " : "").append(PRAYER_NAMES[i]);
-        return sb.length() == 0 ? "لا شيء" : sb.toString();
+        for (int i = 0; i < 5; i++) if ((m & (1 << i)) != 0) sb.append(sb.length() > 0 ? I18n.comma() : "").append(PRAYER_NAMES[i]);
+        return sb.length() == 0 ? I18n.t("لا شيء") : sb.toString();
     }
 
     private org.json.JSONArray adhanList() {
@@ -10647,11 +10675,11 @@ public class MainActivity extends Activity {
 
     private String adhanName() {
         String u = prefs.getString("adhan_url", "");
-        if (u.isEmpty()) return "غير محدد";
+        if (u.isEmpty()) return I18n.t("غير محدد");
         org.json.JSONArray ar = adhanList();
         for (int i = 0; i < ar.length(); i++)
             if (u.equals(ar.optJSONObject(i).optString("u"))) return ar.optJSONObject(i).optString("n");
-        return "مخصص";
+        return I18n.t("مخصص");
     }
 
     private void addAdhan(String name, String url) {
@@ -10663,7 +10691,7 @@ public class MainActivity extends Activity {
         String fn = path.substring(path.lastIndexOf('/') + 1);
         for (String[] c : ADHAN_CATALOG) if (c[0].replaceAll("[^A-Za-z0-9._-]", "_").equals(fn)) return c[1];
         for (String[] c : DUA_CATALOG) if (c[0].replaceAll("[^A-Za-z0-9._-]", "_").equals(fn)) return c[1];
-        return fn.isEmpty() ? "أذان مخصص" : fn;
+        return fn.isEmpty() ? I18n.t("أذان مخصص") : fn;
     }
 
     private void addAdhan(String name, String url, boolean select) {
@@ -10699,17 +10727,17 @@ public class MainActivity extends Activity {
             l.add((o.optString("u").equals(cur) ? "✔  " : "○  ") + o.optString("n"));
             a.add(() -> {
                 prefs.edit().putString("adhan_url", o.optString("u")).apply();
-                toast("اختير: " + o.optString("n"));
+                toast(I18n.t("اختير: {0}", o.optString("n")));
                 showAdhanSound();
             });
         }
-        l.add("➕  إضافة أذان من ملف أو رابط (جوال / شاشة / رابط)");
-        a.add(() -> pickAudioSource("إضافة صوت أذان", v -> {
+        l.add(I18n.t("➕  إضافة أذان من ملف أو رابط (جوال / شاشة / رابط)"));
+        a.add(() -> pickAudioSource(I18n.t("إضافة صوت أذان"), v -> {
             addAdhan(soundLabel(v), v);
             showAdhanSound();
         }, this::showAdhanSound));
         if (!cur.isEmpty()) {
-            l.add("🗑  حذف المحدد من القائمة");
+            l.add(I18n.t("🗑  حذف المحدد من القائمة"));
             a.add(() -> {
                 try {
                     org.json.JSONArray out = new org.json.JSONArray();
@@ -10721,16 +10749,16 @@ public class MainActivity extends Activity {
                 showAdhanSound();
             });
         }
-        menu("🎙 صوت المؤذن", l, a, this::showAdhanVoice);
+        menu(I18n.t("🎙 صوت المؤذن"), l, a, this::showAdhanVoice);
     }
 
     private String soundNameOf(String key) {
         String u = prefs.getString(key, "");
-        if (u.isEmpty()) return "نفس أذان بقية الصلوات";
+        if (u.isEmpty()) return I18n.t("نفس أذان بقية الصلوات");
         org.json.JSONArray ar = adhanList();
         for (int i = 0; i < ar.length(); i++)
             if (u.equals(ar.optJSONObject(i).optString("u"))) return ar.optJSONObject(i).optString("n");
-        return "مخصص";
+        return I18n.t("مخصص");
     }
 
     /** Which adhan for which prayer (and the Friday adhan). */
@@ -10740,11 +10768,11 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 5; i++) {
             final int idx = i;
             l.add("🕌  " + PRAYER_NAMES[i] + ":  " + soundNameOf(AdhanPrep.soundKey(i)));
-            a.add(() -> showPrayerSound(AdhanPrep.soundKey(idx), "أذان " + PRAYER_NAMES[idx]));
+            a.add(() -> showPrayerSound(AdhanPrep.soundKey(idx), I18n.t("أذان {0}", PRAYER_NAMES[idx])));
         }
-        l.add("🕌  أذان الجمعة (بدل أذان الظهر يوم الجمعة):  " + soundNameOf("adhan_fri_url"));
-        a.add(() -> showPrayerSound("adhan_fri_url", "أذان الجمعة"));
-        menu("🕌 أذان لكل صلاة", l, a, this::showAdhanVoice);
+        l.add(I18n.t("🕌  أذان الجمعة (بدل أذان الظهر يوم الجمعة):  {0}", soundNameOf("adhan_fri_url")));
+        a.add(() -> showPrayerSound("adhan_fri_url", I18n.t("أذان الجمعة")));
+        menu(I18n.t("🕌 أذان لكل صلاة"), l, a, this::showAdhanVoice);
     }
 
     private void showPrayerSound(final String key, final String title) {
@@ -10753,7 +10781,7 @@ public class MainActivity extends Activity {
         final org.json.JSONArray ar = adhanList();
         final String cur = prefs.getString(key, "");
         final Runnable again = () -> showPrayerSound(key, title);
-        l.add((cur.isEmpty() ? "✔  " : "○  ") + "نفس الأذان العام");
+        l.add(I18n.t("{0}نفس الأذان العام", cur.isEmpty() ? "✔  " : "○  "));
         a.add(() -> {
             prefs.edit().remove(key).apply();
             again.run();
@@ -10768,8 +10796,8 @@ public class MainActivity extends Activity {
                 again.run();
             });
         }
-        l.add("➕  إضافة صوت من المكتبة أو ملف أو رابط");
-        a.add(() -> pickAudioSource("إضافة " + title, v -> {
+        l.add(I18n.t("➕  إضافة صوت من المكتبة أو ملف أو رابط"));
+        a.add(() -> pickAudioSource(I18n.t("إضافة {0}", title), v -> {
             addAdhan(soundLabel(v), v, key);
             again.run();
         }, again));
@@ -10782,25 +10810,27 @@ public class MainActivity extends Activity {
             mosqueFromPhone();
             return;
         }
-        showInfo("اختر مسجدك", MOSQUE_WHY + "\n\n1. ابحث باسم مدينتك أو مسجدك.\n2. افتح صفحة مسجدك من النتائج وانسخ رابطها.\n"
-                        + "3. ارجع إلى هنا والصق الرابط.",
-                null, "لصق الرابط", this::typeMosque, "بحث", () -> promptText("المدينة أو اسم المسجد", "", "", v -> {
+        showInfo(I18n.t("اختر مسجدك"), I18n.t("{0}\n"
+                        + "\n"
+                        + "1. ابحث باسم مدينتك أو مسجدك.\n"
+                        + "2. افتح صفحة مسجدك من النتائج وانسخ رابطها.\n3. ارجع إلى هنا والصق الرابط.", MOSQUE_WHY),
+                null, I18n.t("لصق الرابط"), this::typeMosque, I18n.t("بحث"), () -> promptText(I18n.t("المدينة أو اسم المسجد"), "", "", v -> {
                     if (v.isEmpty()) return;
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(MOSQUE_FIND + Uri.encode(v))));
                     } catch (Exception e) {
-                        toast("لا يوجد متصفح على هذا الجهاز");
+                        toast(I18n.t("لا يوجد متصفح على هذا الجهاز"));
                     }
-                }), WakeScheduler.mosqueChosen(prefs) ? "إلغاء" : "لاحقاً", null);
+                }), WakeScheduler.mosqueChosen(prefs) ? I18n.t("إلغاء") : I18n.t("لاحقاً"), null);
     }
 
     private static final String MOSQUE_FIND = "https://www.google.com/search?q=site%3Amawaqit.net+";  // mawaqit.net has no mosque search
-    private static final String MOSQUE_WHY = "أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.";
+    private final String MOSQUE_WHY = I18n.t("أوقات الصلاة والأذان تأتي من صفحة مسجدك على mawaqit.net فقط.");
 
     private void typeMosque() {
-        promptText("رابط صفحة المسجد", "https://mawaqit.net/ar/…", WakeScheduler.mosqueChosen(prefs) ? url : "", v -> {
+        promptText(I18n.t("رابط صفحة المسجد"), "https://mawaqit.net/ar/…", WakeScheduler.mosqueChosen(prefs) ? url : "", v -> {
             String u = MosqueTimes.mosqueUrl(v);
-            if (u.isEmpty()) toast("هذا ليس رابط صفحة مسجد على mawaqit.net");
+            if (u.isEmpty()) toast(I18n.t("هذا ليس رابط صفحة مسجد على mawaqit.net"));
             else useMosque(u);
         });
     }
@@ -10828,27 +10858,33 @@ public class MainActivity extends Activity {
                         }
                         useMosque(u);
                     });
-                    return PhoneServer.Resp.html("<h2>✓ أُرسل. انظر إلى التلفاز.</h2>");
+                    return PhoneServer.Resp.html("<h2>"
+                    + I18n.t("✓ أُرسل. انظر إلى التلفاز.") + "</h2>");
                 }
-                err = "<p style='color:#b3261e'><b>هذا ليس رابط صفحة مسجد. يبدأ الرابط بـ mawaqit.net وفيه اسم المسجد.</b></p>";
+                err = "<p style='color:#b3261e'><b>"
+                    + I18n.t("هذا ليس رابط صفحة مسجد. يبدأ الرابط بـ mawaqit.net وفيه اسم المسجد.") + "</b></p>";
             }
-            return PhoneServer.Resp.html("<h2>اختر مسجدك</h2>" + err
-                    + "<p>1. ابحث عن مسجدك:</p><form onsubmit=\"window.open('" + MOSQUE_FIND + "'+encodeURIComponent(this.q.value));return false\">"
-                    + "<input name=q placeholder='المدينة أو اسم المسجد' style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'>"
-                    + "<p><button style='font-size:20px;padding:12px 28px'>بحث</button></p></form>"
-                    + "<p>2. افتح صفحة مسجدك من النتائج وانسخ رابطها.</p><p>3. الصق الرابط هنا:</p><form method=post action='/" + token + "'>"
-                    + "<input name=t dir=ltr inputmode=url autocomplete=off placeholder='https://mawaqit.net/…' "
-                    + "style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'>"
-                    + "<p><button style='font-size:20px;padding:12px 28px'>إرسال إلى التلفاز</button></p></form>");
+            final String cityHint = I18n.t("المدينة أو اسم المسجد");
+            return PhoneServer.Resp.html("<h2>"
+                    + I18n.t("اختر مسجدك") + "</h2>" + err
+                    + "<p>"
+                    + I18n.t("1. ابحث عن مسجدك:") + "</p><form onsubmit=\"window.open('" + MOSQUE_FIND + "'+encodeURIComponent(this.q.value));return false\"><input name=q placeholder='" + cityHint
+                    + "' style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'><p><button style='font-size:20px;padding:12px 28px'>"
+                    + I18n.t("بحث")
+                    + "</button></p></form><p>"
+                    + I18n.t("2. افتح صفحة مسجدك من النتائج وانسخ رابطها.")
+                    + "</p><p>"
+                    + I18n.t("3. الصق الرابط هنا:") + "</p><form method=post action='/" + token
+                    + "'><input name=t dir=ltr inputmode=url autocomplete=off placeholder='https://mawaqit.net/…' style='width:100%;box-sizing:border-box;padding:12px;font-size:18px'><p><button style='font-size:20px;padding:12px 28px'>"
+                    + I18n.t("إرسال إلى التلفاز") + "</button></p></form>");
         });
         if (!ok) {
             typeMosque();
             return;
         }
         handler.postDelayed(phoneSrv::stop, 10L * 60 * 1000);
-        dh[0] = qrDialog("اختر مسجدك", MOSQUE_WHY + "\nامسح الرمز بالجوال (نفس الواي فاي)، ابحث عن مسجدك، "
-                        + "ثم الصق رابط صفحته واضغط «إرسال».", addr, "كتابة الرابط بالريموت", this::typeMosque,
-                WakeScheduler.mosqueChosen(prefs) ? "إلغاء" : "لاحقاً", null);
+        dh[0] = qrDialog(I18n.t("اختر مسجدك"), I18n.t("{0}\nامسح الرمز بالجوال (نفس الواي فاي)، ابحث عن مسجدك، ثم الصق رابط صفحته واضغط «إرسال».", MOSQUE_WHY), addr, I18n.t("كتابة الرابط بالريموت"), this::typeMosque,
+                WakeScheduler.mosqueChosen(prefs) ? I18n.t("إلغاء") : I18n.t("لاحقاً"), null);
     }
 
     private void useMosque(String v) {
@@ -10858,9 +10894,9 @@ public class MainActivity extends Activity {
         timesMissing = true;                                         // being read: not an error yet
         applyMosqueTimes("—");                                       // the old mosque's alarms go right away
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
-        webView.loadUrl(url);
+        webView.loadUrl(I18n.page(url));
         AppLog.info("SETTINGS", "url changed: " + v);
-        toast("تم اختيار المسجد، جارٍ قراءة أوقاته");
+        toast(I18n.t("تم اختيار المسجد، جارٍ قراءة أوقاته"));
     }
 
     /** First start and full reset: the question comes by itself, never over another window or the adhan. */
@@ -10896,31 +10932,31 @@ public class MainActivity extends Activity {
             }
         }
         if (dreamIsSet()) {
-            toast("شاشة توقف الجهاز = Mawaqit Home ✓");
+            toast(I18n.t("شاشة توقف الجهاز = Mawaqit Home ✓"));
             showDreamSettings();
             return;
         }
         if (!AdbShell.blocked(this)) {
             AdbShell.run(this, "settings put secure screensaver_components " + c + "; settings put secure screensaver_enabled 1; "
                     + "settings put secure screensaver_activate_on_sleep 1", (ok, out) -> runOnUiThread(() -> {
-                toast(dreamIsSet() ? "شاشة توقف الجهاز = Mawaqit Home ✓" : "لم ينجح — اختره من إعدادات الجهاز");
+                toast(dreamIsSet() ? I18n.t("شاشة توقف الجهاز = Mawaqit Home ✓") : I18n.t("لم ينجح — اختره من إعدادات الجهاز"));
                 showDreamSettings();
             }));
             return;
         }
-        showInfo("تعيين شاشة التوقف", "نفّذ من الكمبيوتر (PowerShell داخل platform-tools) مرة واحدة:",
+        showInfo(I18n.t("تعيين شاشة التوقف"), I18n.t("نفّذ من الكمبيوتر (PowerShell داخل platform-tools) مرة واحدة:"),
                 ".\\adb shell pm grant " + getPackageName() + " android.permission.WRITE_SECURE_SETTINGS\n"
                         + ".\\adb shell settings put secure screensaver_components " + c,
-                "حسناً", null, null, null, null, null);
+                I18n.t("حسناً"), null, null, null, null, null);
     }
 
     private void showDreamSettings() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showDreamSettings;
-        l.add("📺  شاشة توقف الجهاز = Mawaqit Home:  " + (dreamIsSet() ? "مفعّلة ✓" : "غير مفعّلة ✗ — اضغط للتعيين"));
+        l.add(I18n.t("📺  شاشة توقف الجهاز = Mawaqit Home:  {0}", dreamIsSet() ? I18n.t("مفعّلة ✓") : I18n.t("غير مفعّلة ✗ — اضغط للتعيين")));
         a.add(this::setDream);
-        l.add("⚙  فتح إعدادات شاشة التوقف في الجهاز (لوقت البدء)");
+        l.add(I18n.t("⚙  فتح إعدادات شاشة التوقف في الجهاز (لوقت البدء)"));
         a.add(() -> {
             HomeWatch.suspend(this, 5 * 60_000L);
             try {
@@ -10929,72 +10965,72 @@ public class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (Exception e2) {
-                    toast("غير متاحة على هذا الجهاز");
+                    toast(I18n.t("غير متاحة على هذا الجهاز"));
                 }
             }
         });
-        l.add("🔅  تعتيم بعد:  " + minLabel(prefs.getInt("dr_dim", 10)) + "   بنسبة " + prefs.getInt("dr_dim_level", 60) + "%");
-        a.add(() -> numberDialog("التعتيم بعد بدء شاشة التوقف بـ (0 = بدون)", "dr_dim", 10, 0, 240, " د", "بدون", null, back, back));
-        l.add("    مقدار التعتيم");
-        a.add(() -> numberDialog("مقدار التعتيم", "dr_dim_level", 60, 10, 90, "%", null, null, back, back));
-        l.add("⬛  شاشة سوداء بعد:  " + minLabel(prefs.getInt("dr_black", 30)));
-        a.add(() -> numberDialog("شاشة سوداء بعد بدء شاشة التوقف بـ (0 = بدون)", "dr_black", 30, 0, 480, " د", "بدون", null, back, back));
-        l.add("💤  إطفاء الجهاز والتلفاز بعد:  " + minLabel(prefs.getInt("dr_sleep", 60)));
-        a.add(() -> numberDialog("إطفاء الجهاز (والتلفاز عبر HDMI-CEC) بعد بدء شاشة التوقف بـ (0 = لا يُطفأ)", "dr_sleep", 60, 0,
-                720, " د", "لا يُطفأ", null, back, back));
-        l.add("ℹ  طريقة الإطفاء على " + Platform.name(this) + ":  " + sleepRouteName());
+        l.add(I18n.t("🔅  تعتيم بعد:  {0}   بنسبة {1}%", minLabel(prefs.getInt("dr_dim", 10)), prefs.getInt("dr_dim_level", 60)));
+        a.add(() -> numberDialog(I18n.t("التعتيم بعد بدء شاشة التوقف بـ (0 = بدون)"), "dr_dim", 10, 0, 240, I18n.t(" د"), I18n.t("بدون"), null, back, back));
+        l.add(I18n.t("    مقدار التعتيم"));
+        a.add(() -> numberDialog(I18n.t("مقدار التعتيم"), "dr_dim_level", 60, 10, 90, "%", null, null, back, back));
+        l.add(I18n.t("⬛  شاشة سوداء بعد:  {0}", minLabel(prefs.getInt("dr_black", 30))));
+        a.add(() -> numberDialog(I18n.t("شاشة سوداء بعد بدء شاشة التوقف بـ (0 = بدون)"), "dr_black", 30, 0, 480, I18n.t(" د"), I18n.t("بدون"), null, back, back));
+        l.add(I18n.t("💤  إطفاء الجهاز والتلفاز بعد:  {0}", minLabel(prefs.getInt("dr_sleep", 60))));
+        a.add(() -> numberDialog(I18n.t("إطفاء الجهاز (والتلفاز عبر HDMI-CEC) بعد بدء شاشة التوقف بـ (0 = لا يُطفأ)"), "dr_sleep", 60, 0,
+                720, I18n.t(" د"), I18n.t("لا يُطفأ"), null, back, back));
+        l.add(I18n.t("ℹ  طريقة الإطفاء على {0}:  {1}", Platform.name(this), sleepRouteName()));
         a.add(back);
-        l.add("🔗  رابط Alexa للإطفاء (Mawaqit Sleep) — للفايرستيك");
-        a.add(() -> promptText("رابط URL Routine Trigger لروتين «أطفئ Fire TV»", "https://www.virtualsmarthome.xyz/url_routine_trigger/…",
+        l.add(I18n.t("🔗  رابط Alexa للإطفاء (Mawaqit Sleep) — للفايرستيك"));
+        a.add(() -> promptText(I18n.t("رابط URL Routine Trigger لروتين «أطفئ Fire TV»"), "https://www.virtualsmarthome.xyz/url_routine_trigger/…",
                 prefs.getString("alexa_sleep_url", ""), v -> {
                     prefs.edit().putString("alexa_sleep_url", v.trim()).apply();
                     showDreamSettings();
                 }));
-        l.add("🧪  تجربة الإطفاء الآن");
+        l.add(I18n.t("🧪  تجربة الإطفاء الآن"));
         a.add(() -> {
-            if (!SleepUtil.sleep(this, "test")) toast("لا توجد طريقة إطفاء على هذا الجهاز — أضف رابط Alexa للإطفاء");
+            if (!SleepUtil.sleep(this, "test")) toast(I18n.t("لا توجد طريقة إطفاء على هذا الجهاز — أضف رابط Alexa للإطفاء"));
         });
-        l.add("ℹ  أثناء وقت الصلاة لا تسودّ الشاشة ولا ينطفئ الجهاز، والأذان يوقظه دائماً");
+        l.add(I18n.t("ℹ  أثناء وقت الصلاة لا تسودّ الشاشة ولا ينطفئ الجهاز، والأذان يوقظه دائماً"));
         a.add(back);
-        menu("📺 شاشة توقف الجهاز", l, a, this::showSaverSettings);
+        menu(I18n.t("📺 شاشة توقف الجهاز"), l, a, this::showSaverSettings);
     }
 
     private String sleepRouteName() {
         switch (SleepUtil.route(this)) {
-            case "admin": return "مدير الجهاز";
-            case "adb": return "زر النوم عبر ADB (يطفئ التلفاز عبر HDMI-CEC)";
-            case "alexa": return "روتين Alexa";
-            default: return "لا يوجد — تبقى الشاشة سوداء (أضف رابط Alexa للإطفاء)";
+            case "admin": return I18n.t("مدير الجهاز");
+            case "adb": return I18n.t("زر النوم عبر ADB (يطفئ التلفاز عبر HDMI-CEC)");
+            case "alexa": return I18n.t("روتين Alexa");
+            default: return I18n.t("لا يوجد — تبقى الشاشة سوداء (أضف رابط Alexa للإطفاء)");
         }
     }
 
     private void showSaverSettings() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📺  شاشة توقف الجهاز (تعمل فوق أي تطبيق، حتى اليوتيوب):  " + (dreamIsSet() ? "مفعّلة ✓" : "غير مفعّلة"));
+        l.add(I18n.t("📺  شاشة توقف الجهاز (تعمل فوق أي تطبيق، حتى اليوتيوب):  {0}", dreamIsSet() ? I18n.t("مفعّلة ✓") : I18n.t("غير مفعّلة")));
         a.add(this::showDreamSettings);
-        l.add("💤  طريقة إطفاء الجهاز هنا:  " + sleepRouteName());
+        l.add(I18n.t("💤  طريقة إطفاء الجهاز هنا:  {0}", sleepRouteName()));
         a.add(this::showDreamSettings);
         for (int i = 0; i < STAGE_NAMES.length; i++) {
             final int si = i;
             l.add(STAGE_NAMES[i] + ":  " + minLabel(stageMinutes(i)));
             a.add(() -> numberDialog(STAGE_NAMES[si]
-                            + (si == 3 ? "\n(يحتاج أوقات الصلاة معروفة ليوقظه المنبّه قبل الأذان)" : ""),
-                    "t" + (si + 1), STAGE_DEFAULTS[si], 0, 240, " د", "متوقف", null, () -> {
+                            + (si == 3 ? I18n.t("\n(يحتاج أوقات الصلاة معروفة ليوقظه المنبّه قبل الأذان)") : ""),
+                    "t" + (si + 1), STAGE_DEFAULTS[si], 0, 240, I18n.t(" د"), I18n.t("متوقف"), null, () -> {
                         setStageMinutes(si, prefs.getInt("t" + (si + 1), STAGE_DEFAULTS[si]));
                         showSaverSettings();
                     }, this::showSaverSettings));
         }
-        l.add("ℹ  هذه الأوقات تُحسب فقط وMawaqit Home ظاهر، وتتوقف حين تفتح تطبيقاً آخر");
+        l.add(I18n.t("ℹ  هذه الأوقات تُحسب فقط وMawaqit Home ظاهر، وتتوقف حين تفتح تطبيقاً آخر"));
         a.add(this::showSaverSettings);
-        l.add("🫧  شفافية كل العناصر أثناء شاشة التوقف:  " + prefs.getInt("sv_clear", 0) + "%  (لتظهر الخلفية أكثر)");
-        a.add(() -> numberDialog("شفافية الصفحة والبطاقة أثناء شاشة التوقف", "sv_clear", 0, 0, 90, "%", null,
+        l.add(I18n.t("🫧  شفافية كل العناصر أثناء شاشة التوقف:  {0}%  (لتظهر الخلفية أكثر)", prefs.getInt("sv_clear", 0)));
+        a.add(() -> numberDialog(I18n.t("شفافية الصفحة والبطاقة أثناء شاشة التوقف"), "sv_clear", 0, 0, 90, "%", null,
                 null, this::showSaverSettings, this::showSaverSettings));
-        l.add("⚡ وضع تجربة سريع (1 / 2 / 3 دقائق)");
+        l.add(I18n.t("⚡ وضع تجربة سريع (1 / 2 / 3 دقائق)"));
         a.add(() -> applyPreset(new int[]{1, 2, 3, 0}));
-        l.add("↩ الافتراضي (10 / 15 / 20 / متوقف)");
+        l.add(I18n.t("↩ الافتراضي (10 / 15 / 20 / متوقف)"));
         a.add(() -> applyPreset(STAGE_DEFAULTS));
-        menu("حماية الشاشة — دقائق بدون استخدام الريموت", l, a, this::backToGroup);
+        menu(I18n.t("حماية الشاشة — دقائق بدون استخدام الريموت"), l, a, this::backToGroup);
     }
 
     private void applyPreset(int[] v) {
@@ -11008,7 +11044,7 @@ public class MainActivity extends Activity {
     // ---- strip / categories / menu
 
     private static int stripPart = 0;
-    private static final String[] STRIP_PARTS = {"🔲 الأيقونات", "▬ الشريط والصفحة", "☰ قائمة التصنيفات"};
+    private static final String[] STRIP_PARTS = I18n.table(new String[] {"🔲 الأيقونات", "▬ الشريط والصفحة", "☰ قائمة التصنيفات"});
 
     /** The app strip, split in three short lists instead of one long one. */
     private void showStripHome() {
@@ -11016,8 +11052,8 @@ public class MainActivity extends Activity {
         curScreen = "strip";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        final String[] sum = {"عدد الصفوف، الحجم، الشكل، التكبير", "الارتفاع، العرض، الموضع، اللون، الإخفاء",
-                "المكان، الإخفاء، التصنيفات المخصصة (" + cats.size() + ")"};
+        final String[] sum = {I18n.t("عدد الصفوف، الحجم، الشكل، التكبير"), I18n.t("الارتفاع، العرض، الموضع، اللون، الإخفاء"),
+                I18n.t("المكان، الإخفاء، التصنيفات المخصصة ({0})", cats.size())};
         for (int i = 0; i < STRIP_PARTS.length; i++) {
             final int p = i;
             l.add(STRIP_PARTS[i].replaceFirst(" ", "  ") + ":  " + sum[i]);
@@ -11026,73 +11062,73 @@ public class MainActivity extends Activity {
                 showStripSettings();
             });
         }
-        menu("☰ شريط التطبيقات", l, a, this::showLauncherSettings);
+        menu(I18n.t("☰ شريط التطبيقات"), l, a, this::showLauncherSettings);
     }
 
     private void showStripSettings() {
         curScreen = "strip" + stripPart;
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("☰  عدد صفوف الأيقونات:  " + rows);
-        a.add(() -> choice("عدد الصفوف", new String[]{"صف واحد", "صفان", "ثلاثة صفوف"}, rows - 1,
+        l.add(I18n.t("☰  عدد صفوف الأيقونات:  {0}", rows));
+        a.add(() -> choice(I18n.t("عدد الصفوف"), new String[]{I18n.t("صف واحد"), I18n.t("صفان"), I18n.t("ثلاثة صفوف")}, rows - 1,
                 i -> {
                     prefs.edit().putInt("rows", i + 1).apply();
                     recreate();
                 }, this::showStripSettings));
-        l.add("↔  الفراغ بين الأيقونات:  " + prefs.getInt("tile_gap", 5) + " dp  (0 = ملتصقة)");
-        a.add(() -> numberDialog("الفراغ بين الأيقونات", "tile_gap", 5, 0, 40, " dp", null, null,
+        l.add(I18n.t("↔  الفراغ بين الأيقونات:  {0} dp  (0 = ملتصقة)", prefs.getInt("tile_gap", 5)));
+        a.add(() -> numberDialog(I18n.t("الفراغ بين الأيقونات"), "tile_gap", 5, 0, 40, " dp", null, null,
                 this::recreate, this::showStripSettings));
-        l.add("📜  ترتيب الأيقونات:  " + (prefs.getInt("strip_mode", 0) == 1 ? "أسطر (تمرير طولي)" : "صف أفقي (تمرير جانبي)"));
-        a.add(() -> choice("ترتيب الأيقونات عند كثرتها", new String[]{"صف أفقي — تمرير جانبي",
-                "أسطر — كل سطر تحت الآخر، تمرير طولي"}, prefs.getInt("strip_mode", 0), i -> {
+        l.add(I18n.t("📜  ترتيب الأيقونات:  {0}", prefs.getInt("strip_mode", 0) == 1 ? I18n.t("أسطر (تمرير طولي)") : I18n.t("صف أفقي (تمرير جانبي)")));
+        a.add(() -> choice(I18n.t("ترتيب الأيقونات عند كثرتها"), new String[]{I18n.t("صف أفقي — تمرير جانبي"),
+                I18n.t("أسطر — كل سطر تحت الآخر، تمرير طولي")}, prefs.getInt("strip_mode", 0), i -> {
             prefs.edit().putInt("strip_mode", i).apply();
             recreate();
         }, this::showStripSettings));
-        l.add("⬇  إخفاء الشريط تلقائياً بعد:  " + (prefs.getInt("strip_hide", 0) == 0 ? "لا يُخفى"
-                : prefs.getInt("strip_hide", 0) + " ث") + "  (يعود بأي زر)");
-        a.add(() -> numberDialog("إخفاء الشريط بعد (ثوانٍ بلا ضغط، 0 = لا يُخفى)", "strip_hide", 0, 0, 600, " ث",
-                "لا يُخفى", null, () -> {
+        l.add(I18n.t("⬇  إخفاء الشريط تلقائياً بعد:  {0}  (يعود بأي زر)", prefs.getInt("strip_hide", 0) == 0 ? I18n.t("لا يُخفى")
+                : I18n.t("{0} ث", prefs.getInt("strip_hide", 0))));
+        a.add(() -> numberDialog(I18n.t("إخفاء الشريط بعد (ثوانٍ بلا ضغط، 0 = لا يُخفى)"), "strip_hide", 0, 0, 600, I18n.t(" ث"),
+                I18n.t("لا يُخفى"), null, () -> {
                     scheduleStripHide();
                     showStripSettings();
                 }, this::showStripSettings));
-        l.add("🎨  شكل الأيقونات:  " + ICON_STYLES[Math.max(0, Math.min(ICON_STYLES.length - 1, prefs.getInt("icon_style", 0)))]);
-        a.add(() -> choice("شكل الأيقونات", ICON_STYLES, prefs.getInt("icon_style", 0), i -> {
+        l.add(I18n.t("🎨  شكل الأيقونات:  {0}", ICON_STYLES[Math.max(0, Math.min(ICON_STYLES.length - 1, prefs.getInt("icon_style", 0)))]));
+        a.add(() -> choice(I18n.t("شكل الأيقونات"), ICON_STYLES, prefs.getInt("icon_style", 0), i -> {
             prefs.edit().putInt("icon_style", i).apply();
             recreate();
         }, this::showStripSettings));
-        l.add("🔍  حجم الأيقونة داخل المربع:  " + prefs.getInt("icon_fill", 84) + "%");
-        a.add(() -> numberDialog("حجم الأيقونة داخل المربع (أكبر = أوضح)", "icon_fill", 84, 50, 100, "%",
+        l.add(I18n.t("🔍  حجم الأيقونة داخل المربع:  {0}%", prefs.getInt("icon_fill", 84)));
+        a.add(() -> numberDialog(I18n.t("حجم الأيقونة داخل المربع (أكبر = أوضح)"), "icon_fill", 84, 50, 100, "%",
                 null, null, this::recreate, this::showStripSettings));
-        l.add("🔲  حجم الأيقونات:  " + prefs.getInt("tile_pct", 100) + "%");
-        a.add(() -> numberDialog("حجم الأيقونات (يكبر حتى يملأ ارتفاع الشريط)", "tile_pct", 100, 40, 300, "%",
+        l.add(I18n.t("🔲  حجم الأيقونات:  {0}%", prefs.getInt("tile_pct", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم الأيقونات (يكبر حتى يملأ ارتفاع الشريط)"), "tile_pct", 100, 40, 300, "%",
                 null, null, this::recreate, this::showStripSettings));
-        l.add("↕  ارتفاع الشريط:  " + (prefs.getInt("strip_hp", 0) == 0 ? "تلقائي" : prefs.getInt("strip_hp", 0) + "%"));
-        a.add(() -> numberDialog("ارتفاع الشريط (% من الشاشة، 0 = تلقائي)", "strip_hp", 0, 0, 70, "%", "تلقائي",
+        l.add(I18n.t("↕  ارتفاع الشريط:  {0}", prefs.getInt("strip_hp", 0) == 0 ? I18n.t("تلقائي") : prefs.getInt("strip_hp", 0) + "%"));
+        a.add(() -> numberDialog(I18n.t("ارتفاع الشريط (% من الشاشة، 0 = تلقائي)"), "strip_hp", 0, 0, 70, "%", I18n.t("تلقائي"),
                 null, this::recreate, this::showStripSettings));
-        l.add("↔  عرض الشريط:  " + prefs.getInt("strip_wp", 100) + "%");
-        a.add(() -> numberDialog("عرض الشريط (% من الشاشة)", "strip_wp", 100, 30, 100, "%", null, null,
+        l.add(I18n.t("↔  عرض الشريط:  {0}%", prefs.getInt("strip_wp", 100)));
+        a.add(() -> numberDialog(I18n.t("عرض الشريط (% من الشاشة)"), "strip_wp", 100, 30, 100, "%", null, null,
                 this::recreate, this::showStripSettings));
-        l.add("📐  ارتفاع منطقة الصفحة (يحدد ارتفاع الشريط):  " + prefs.getInt("top_pct", 82) + "%");
-        a.add(() -> numberDialog("ارتفاع منطقة الصفحة = 100% − ارتفاع الشريط (قلّله مع صفين أو ثلاثة)",
+        l.add(I18n.t("📐  ارتفاع منطقة الصفحة (يحدد ارتفاع الشريط):  {0}%", prefs.getInt("top_pct", 82)));
+        a.add(() -> numberDialog(I18n.t("ارتفاع منطقة الصفحة = 100% − ارتفاع الشريط (قلّله مع صفين أو ثلاثة)"),
                 "top_pct", 82, 55, 95, "%", null, null, this::recreate, this::showStripSettings));
-        l.add("▦  موضع الشريط:  " + (prefs.getBoolean("strip_over", false) ? "فوق صفحة المواقيت (يغطي أسفلها)"
-                : "تحت الصفحة (منفصل)"));
-        a.add(() -> choice("موضع الشريط", new String[]{"تحت الصفحة (الصفحة تنتهي فوقه)",
-                "فوق الصفحة (الصفحة بكامل الشاشة والشريط يغطي أسفلها)"},
+        l.add(I18n.t("▦  موضع الشريط:  {0}", prefs.getBoolean("strip_over", false) ? I18n.t("فوق صفحة المواقيت (يغطي أسفلها)")
+                : I18n.t("تحت الصفحة (منفصل)")));
+        a.add(() -> choice(I18n.t("موضع الشريط"), new String[]{I18n.t("تحت الصفحة (الصفحة تنتهي فوقه)"),
+                I18n.t("فوق الصفحة (الصفحة بكامل الشاشة والشريط يغطي أسفلها)")},
                 prefs.getBoolean("strip_over", false) ? 1 : 0, i -> {
                     prefs.edit().putBoolean("strip_over", i == 1).apply();
                     recreate();
                 }, this::showStripSettings));
-        l.add("🖼  وضع عرض الصفحة:  " + (prefs.getInt("fit", 1) == 1 ? "ملء العرض" : "تصغير متناسب"));
-        a.add(() -> choice("وضع عرض الصفحة",
-                new String[]{"تصغير متناسب: حركة سلسة جداً لكن تظهر أشرطة جانبية",
-                        "ملء العرض: الصفحة تملأ العرض بلا أشرطة (انتقال بتلاشي)"},
+        l.add(I18n.t("🖼  وضع عرض الصفحة:  {0}", prefs.getInt("fit", 1) == 1 ? I18n.t("ملء العرض") : I18n.t("تصغير متناسب")));
+        a.add(() -> choice(I18n.t("وضع عرض الصفحة"),
+                new String[]{I18n.t("تصغير متناسب: حركة سلسة جداً لكن تظهر أشرطة جانبية"),
+                        I18n.t("ملء العرض: الصفحة تملأ العرض بلا أشرطة (انتقال بتلاشي)")},
                 prefs.getInt("fit", 1) == 1 ? 1 : 0, i -> {
                     prefs.edit().putInt("fit", i).apply();
                     recreate();
                 }, this::showStripSettings));
-        l.add("🎨  مظهر الشريط السفلي:  " + STRIP_STYLES[Math.max(0, Math.min(3, prefs.getInt("strip_style", 2)))]);
-        a.add(() -> choice("مظهر الشريط السفلي", STRIP_STYLES, prefs.getInt("strip_style", 2), i -> {
+        l.add(I18n.t("🎨  مظهر الشريط السفلي:  {0}", STRIP_STYLES[Math.max(0, Math.min(3, prefs.getInt("strip_style", 2)))]));
+        a.add(() -> choice(I18n.t("مظهر الشريط السفلي"), STRIP_STYLES, prefs.getInt("strip_style", 2), i -> {
             prefs.edit().putInt("strip_style", i).apply();
             applyStripStyle();
             applyWeatherStyle();
@@ -11101,15 +11137,15 @@ public class MainActivity extends Activity {
             showStripSettings();
         }, this::showStripSettings));
         int pc = prefs.getInt("strip_col", 0);
-        l.add("🎨  لون الشريط والبطاقة:  " + PAL_NAMES[Math.min(pc, PAL_NAMES.length - 1)]);
-        a.add(() -> choice("لون الشريط والبطاقة", PAL_NAMES, prefs.getInt("strip_col", 0), i -> {
+        l.add(I18n.t("🎨  لون الشريط والبطاقة:  {0}", PAL_NAMES[Math.min(pc, PAL_NAMES.length - 1)]));
+        a.add(() -> choice(I18n.t("لون الشريط والبطاقة"), PAL_NAMES, prefs.getInt("strip_col", 0), i -> {
             if (i < PAL_TOP.length) {
                 prefs.edit().putInt("strip_col", i).apply();
                 applyStripStyle();
                 applyWeatherStyle();
                 showStripSettings();
             } else {
-                promptText("لون مخصص (#RRGGBB)", "#103A2C", prefs.getString("strip_hex", "#103A2C"),
+                promptText(I18n.t("لون مخصص (#RRGGBB)"), "#103A2C", prefs.getString("strip_hex", "#103A2C"),
                         v -> {
                             try {
                                 Color.parseColor(v);
@@ -11118,37 +11154,37 @@ public class MainActivity extends Activity {
                                 applyStripStyle();
                                 applyWeatherStyle();
                             } catch (Exception e) {
-                                toast("صيغة اللون غير صحيحة، مثال: #103A2C");
+                                toast(I18n.t("صيغة اللون غير صحيحة، مثال: #103A2C"));
                             }
                             showStripSettings();
                         });
             }
         }, this::showStripSettings));
-        l.add("🔆  شفافية الشريط:  " + prefs.getInt("strip_alpha", 92) + "%");
-        a.add(() -> numberDialog("شفافية الشريط (100% = معتم، 0% = شفاف تماماً)", "strip_alpha", 92, 0,
+        l.add(I18n.t("🔆  شفافية الشريط:  {0}%", prefs.getInt("strip_alpha", 92)));
+        a.add(() -> numberDialog(I18n.t("شفافية الشريط (100% = معتم، 0% = شفاف تماماً)"), "strip_alpha", 92, 0,
                 100, "%", null, this::applyStripStyle, this::showStripSettings, this::showStripSettings));
-        l.add("🔳  ألواح الأيقونات المجسّمة:  " + onOff(prefs.getBoolean("tile_plate", true)));
+        l.add(I18n.t("🔳  ألواح الأيقونات المجسّمة:  {0}", onOff(prefs.getBoolean("tile_plate", true))));
         a.add(() -> {
             prefs.edit().putBoolean("tile_plate", !prefs.getBoolean("tile_plate", true)).apply();
             showTab(currentTab, -1);
             showStripSettings();
         });
-        l.add("↔  مكان قائمة التصنيفات:  " + (railRight ? "اليمين" : "اليسار"));
-        a.add(() -> choice("مكان قائمة التصنيفات", new String[]{"اليسار", "اليمين"},
+        l.add(I18n.t("↔  مكان قائمة التصنيفات:  {0}", railRight ? I18n.t("اليمين") : I18n.t("اليسار")));
+        a.add(() -> choice(I18n.t("مكان قائمة التصنيفات"), new String[]{I18n.t("اليسار"), I18n.t("اليمين")},
                 railRight ? 1 : 0, i -> {
                     prefs.edit().putInt("rail_side", i).apply();
                     recreate();
                 }, this::showStripSettings));
-        l.add("⏱  إخفاء القائمة تلقائياً بعد:  " + prefs.getInt("rail_secs", 6) + " ث");
-        a.add(() -> numberDialog("إخفاء القائمة بعد", "rail_secs", 6, 2, 30, " ث", null, null,
+        l.add(I18n.t("⏱  إخفاء القائمة تلقائياً بعد:  {0} ث", prefs.getInt("rail_secs", 6)));
+        a.add(() -> numberDialog(I18n.t("إخفاء القائمة بعد"), "rail_secs", 6, 2, 30, I18n.t(" ث"), null, null,
                 this::showStripSettings, this::showStripSettings));
-        l.add("🔍  تكبير الأيقونة المحددة:  " + prefs.getInt("zoom", 114) + "%");
-        a.add(() -> numberDialog("تكبير الأيقونة عند التركيز", "zoom", 114, 100, 140, "%", null, null,
+        l.add(I18n.t("🔍  تكبير الأيقونة المحددة:  {0}%", prefs.getInt("zoom", 114)));
+        a.add(() -> numberDialog(I18n.t("تكبير الأيقونة عند التركيز"), "zoom", 114, 100, 140, "%", null, null,
                 this::showStripSettings, this::showStripSettings));
-        l.add("🗂  إدارة التصنيفات المخصصة (" + cats.size() + ")");
+        l.add(I18n.t("🗂  إدارة التصنيفات المخصصة ({0})", cats.size()));
         a.add(this::showCategories);
-        l.add("⬆  رفع الشريط عن حافة الشاشة (للجوال):  " + prefs.getInt("strip_lift", isTvDevice(this) ? 0 : 18));
-        a.add(() -> numberDialog("رفع الشريط السفلي عن حافة الشاشة", "strip_lift", isTvDevice(this) ? 0 : 18, 0, 120, "",
+        l.add(I18n.t("⬆  رفع الشريط عن حافة الشاشة (للجوال):  {0}", prefs.getInt("strip_lift", isTvDevice(this) ? 0 : 18)));
+        a.add(() -> numberDialog(I18n.t("رفع الشريط السفلي عن حافة الشاشة"), "strip_lift", isTvDevice(this) ? 0 : 18, 0, 120, "",
                 null, () -> { if (sizeW > 0) onSized(sizeW, sizeH); }, this::showStripSettings, this::showStripSettings));
         // rows in build order: 0 rows, 1 gap, 2 order, 3 auto-hide, 4 icon shape, 5 icon fill, 6 tile size, 7 strip height,
         // 8 strip width, 9 page height, 10 position, 11 page fit, 12 style, 13 colour, 14 opacity, 15 tile plates,
@@ -11173,8 +11209,8 @@ public class MainActivity extends Activity {
             l.add(c.icon + "  " + c.name + "  (" + c.pkgs.size() + ")");
             a.add(() -> showCatMenu(c));
         }
-        l.add("➕  تصنيف جديد");
-        a.add(() -> promptText("اسم التصنيف", "مثال: IPTV أو الصيانة أو المشاهدة", "", name -> {
+        l.add(I18n.t("➕  تصنيف جديد"));
+        a.add(() -> promptText(I18n.t("اسم التصنيف"), I18n.t("مثال: IPTV أو الصيانة أو المشاهدة"), "", name -> {
             if (name.isEmpty()) return;
             Cat c = new Cat();
             c.id = "c" + System.currentTimeMillis();
@@ -11185,37 +11221,37 @@ public class MainActivity extends Activity {
             refreshTabsAfterCatChange();
             chooseCatIcon(c);
         }));
-        menu("التصنيفات المخصصة", l, a, this::showStripSettings);
+        menu(I18n.t("التصنيفات المخصصة"), l, a, this::showStripSettings);
     }
 
     private void showCatMenu(final Cat c) {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📱  اختيار التطبيقات");
+        l.add(I18n.t("📱  اختيار التطبيقات"));
         a.add(() -> editCatApps(c));
-        l.add("✏  إعادة تسمية");
-        a.add(() -> promptText("اسم التصنيف", "", c.name, name -> {
+        l.add(I18n.t("✏  إعادة تسمية"));
+        a.add(() -> promptText(I18n.t("اسم التصنيف"), "", c.name, name -> {
             if (name.isEmpty()) return;
             c.name = name;
             saveCats();
             refreshTabsAfterCatChange();
             showCatMenu(c);
         }));
-        l.add("🎨  تغيير الأيقونة");
+        l.add(I18n.t("🎨  تغيير الأيقونة"));
         a.add(() -> chooseCatIcon(c));
-        l.add("↑  تقديم في القائمة");
+        l.add(I18n.t("↑  تقديم في القائمة"));
         a.add(() -> moveCat(c, -1));
-        l.add("↓  تأخير في القائمة");
+        l.add(I18n.t("↓  تأخير في القائمة"));
         a.add(() -> moveCat(c, 1));
-        l.add("🗑  حذف التصنيف");
-        a.add(() -> dialog("حذف «" + c.name + "»؟")
-                .setMessage("تُحذف القائمة فقط، والتطبيقات تبقى مثبتة.")
-                .setPositiveButton("حذف", (d, w) -> {
+        l.add(I18n.t("🗑  حذف التصنيف"));
+        a.add(() -> dialog(I18n.t("حذف «{0}»؟", c.name))
+                .setMessage(I18n.t("تُحذف القائمة فقط، والتطبيقات تبقى مثبتة."))
+                .setPositiveButton(I18n.t("حذف"), (d, w) -> {
                     cats.remove(c);
                     saveCats();
                     refreshTabsAfterCatChange();
                     showCategories();
-                }).setNegativeButton("إلغاء", null).show());
+                }).setNegativeButton(I18n.t("إلغاء"), null).show());
         menu(c.icon + " " + c.name, l, a, this::showCategories);
     }
 
@@ -11233,7 +11269,7 @@ public class MainActivity extends Activity {
     }
 
     private void chooseCatIcon(final Cat c) {
-        choice("أيقونة التصنيف", CAT_ICONS, Arrays.asList(CAT_ICONS).indexOf(c.icon), i -> {
+        choice(I18n.t("أيقونة التصنيف"), CAT_ICONS, Arrays.asList(CAT_ICONS).indexOf(c.icon), i -> {
             c.icon = CAT_ICONS[i];
             saveCats();
             refreshTabsAfterCatChange();
@@ -11250,9 +11286,9 @@ public class MainActivity extends Activity {
             names[i] = all.get(i).label;
             on[i] = c.pkgs.contains(all.get(i).pkg);
         }
-        dialog("تطبيقات «" + c.name + "»")
+        dialog(I18n.t("تطبيقات «{0}»", c.name))
                 .setMultiChoiceItems(names, on, (d, which, checked) -> on[which] = checked)
-                .setPositiveButton("حفظ", (d, w) -> {
+                .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                     for (int i = 0; i < on.length; i++) {
                         String p = all.get(i).pkg;
                         if (on[i] && !c.pkgs.contains(p)) c.pkgs.add(p);
@@ -11262,7 +11298,7 @@ public class MainActivity extends Activity {
                     refreshTabsAfterCatChange();
                     showCatMenu(c);
                 })
-                .setNegativeButton("إلغاء", null).show();
+                .setNegativeButton(I18n.t("إلغاء"), null).show();
     }
 
     private void refreshTabsAfterCatChange() {
@@ -11278,23 +11314,23 @@ public class MainActivity extends Activity {
 
     private String weatherPosName() {
         int x = prefs.getInt("w_x", 100), y = prefs.getInt("w_y", 0);
-        if (Look.isNew(prefs) && !moved("w")) return "تلقائي (أفضل مكان)";
-        if (x == 100 && y == 0) return "أعلى اليمين";
-        if (x == 0 && y == 0) return "أعلى اليسار";
-        if (x == 100 && y == 100) return "أسفل اليمين";
-        if (x == 0 && y == 100) return "أسفل اليسار";
-        return "مخصص (" + x + "% , " + y + "%)";
+        if (Look.isNew(prefs) && !moved("w")) return I18n.t("تلقائي (أفضل مكان)");
+        if (x == 100 && y == 0) return I18n.t("أعلى اليمين");
+        if (x == 0 && y == 0) return I18n.t("أعلى اليسار");
+        if (x == 100 && y == 100) return I18n.t("أسفل اليمين");
+        if (x == 0 && y == 100) return I18n.t("أسفل اليسار");
+        return I18n.t("مخصص ({0}% , {1}%)", x, y);
     }
 
     /** Pixel-level spacing of every part of the weather card (steps of half a dp, negative values allowed). */
     private void showWeatherFine() {
         final String[][] items = {
-                {"w_f_dayicon", "اسم اليوم ↔ الأيقونة"}, {"w_f_date", "اسم اليوم ↔ التاريخ (سالب = أقرب)"}, {"w_f_icontemp", "الأيقونة ↔ الحرارة"},
-                {"w_f_sub", "الحرارة ↔ التفاصيل (مطر/رياح…)"}, {"w_f_col", "بين أعمدة الأيام"},
-                {"w_f_row", "بين صفوف الأيام"}, {"w_f_in", "فوق التفاصيل (بعد الحرارة)"}, {"w_f_line", "بين أسطر التفاصيل (رطوبة/مطر…)"},
-                {"w_f_cgap", "بين «مدينتك الحالية» واسم المدينة"}, {"w_f_head1", "تحت المدينة (فوق الخط)"}, {"w_f_head2", "تحت الخط (فوق الأيام)"},
-                {"w_f_padt", "هامش البطاقة: أعلى"}, {"w_f_padb", "هامش البطاقة: أسفل"},
-                {"w_f_padl", "هامش البطاقة: يسار"}, {"w_f_padr", "هامش البطاقة: يمين"}};
+                {"w_f_dayicon", I18n.t("اسم اليوم ↔ الأيقونة")}, {"w_f_date", I18n.t("اسم اليوم ↔ التاريخ (سالب = أقرب)")}, {"w_f_icontemp", I18n.t("الأيقونة ↔ الحرارة")},
+                {"w_f_sub", I18n.t("الحرارة ↔ التفاصيل (مطر/رياح…)")}, {"w_f_col", I18n.t("بين أعمدة الأيام")},
+                {"w_f_row", I18n.t("بين صفوف الأيام")}, {"w_f_in", I18n.t("فوق التفاصيل (بعد الحرارة)")}, {"w_f_line", I18n.t("بين أسطر التفاصيل (رطوبة/مطر…)")},
+                {"w_f_cgap", I18n.t("بين «مدينتك الحالية» واسم المدينة")}, {"w_f_head1", I18n.t("تحت المدينة (فوق الخط)")}, {"w_f_head2", I18n.t("تحت الخط (فوق الأيام)")},
+                {"w_f_padt", I18n.t("هامش البطاقة: أعلى")}, {"w_f_padb", I18n.t("هامش البطاقة: أسفل")},
+                {"w_f_padl", I18n.t("هامش البطاقة: يسار")}, {"w_f_padr", I18n.t("هامش البطاقة: يمين")}};
         final int[] autoVals = {fineSteps(gDayIcon()), 0, fineSteps(gIconTemp()), fineSteps(gSub()), fineSteps(gCol()),
                 fineSteps(gRow()), fineSteps(gIn()), fineSteps(gLine()), fineSteps(gCity()), fineSteps(tgt(5)), fineSteps(tgt(3)), fineSteps(padT()),
                 fineSteps(padB()), fineSteps(padL()), fineSteps(padR())};
@@ -11304,11 +11340,11 @@ public class MainActivity extends Activity {
         for (int i = 0; i < items.length; i++) {
             final int idx = i;
             final String key = items[i][0];
-            l.add(items[i][1] + ":  " + (prefs.contains(key) ? prefs.getInt(key, 0) : "تلقائي (" + autoVals[i] + ")"));
-            a.add(() -> numberDialog(items[idx][1] + "  (سالب = تداخل وتقريب أكثر)", key, autoVals[idx], -40, 120,
+            l.add(items[i][1] + ":  " + (prefs.contains(key) ? prefs.getInt(key, 0) : I18n.t("تلقائي ({0})", autoVals[i])));
+            a.add(() -> numberDialog(I18n.t("{0}  (سالب = تداخل وتقريب أكثر)", items[idx][1]), key, autoVals[idx], -40, 120,
                     "", null, this::layoutWeather, back, back));
         }
-        l.add("↺  إعادة كل القيم الدقيقة إلى التلقائي");
+        l.add(I18n.t("↺  إعادة كل القيم الدقيقة إلى التلقائي"));
         a.add(() -> {
             SharedPreferences.Editor ed = prefs.edit();
             for (String[] it : items) ed.remove(it[0]);
@@ -11316,7 +11352,7 @@ public class MainActivity extends Activity {
             layoutWeather();
             showWeatherFine();
         });
-        menu("🎛 ضبط دقيق لمسافات البطاقة", l, a, this::showWeatherSettings);
+        menu(I18n.t("🎛 ضبط دقيق لمسافات البطاقة"), l, a, this::showWeatherSettings);
     }
 
     private final Runnable wxLive = () -> {
@@ -11330,61 +11366,61 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showWeatherStyle;
-        l.add("— اسم اليوم —");
+        l.add(I18n.t("— اسم اليوم —"));
         a.add(back);
-        cdNum(l, a, "حجم خط اسم اليوم", "w_day_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون اسم اليوم", "w_day_col", 0, WX_COL_NAMES, back);
-        cdToggle(l, a, "اسم اليوم عريض", "w_day_bold", true, back);
-        l.add("— التاريخ —");
+        cdNum(l, a, I18n.t("حجم خط اسم اليوم"), "w_day_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون اسم اليوم"), "w_day_col", 0, WX_COL_NAMES, back);
+        cdToggle(l, a, I18n.t("اسم اليوم عريض"), "w_day_bold", true, back);
+        l.add(I18n.t("— التاريخ —"));
         a.add(back);
-        cdNum(l, a, "حجم خط التاريخ", "w_date_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون التاريخ", "w_date_col", 0, WX_COL_NAMES, back);
-        l.add("— الحرارة —");
+        cdNum(l, a, I18n.t("حجم خط التاريخ"), "w_date_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون التاريخ"), "w_date_col", 0, WX_COL_NAMES, back);
+        l.add(I18n.t("— الحرارة —"));
         a.add(back);
-        cdNum(l, a, "حجم خط الحرارة", "w_temp_pct", 100, 40, 300, "%", back, false);
-        cdToggle(l, a, "تلوين الحرارة حسب الدرجة (أزرق بارد ← أحمر حار)", "w_heat", true, back);
-        cdColor(l, a, "لون ثابت للحرارة (تلقائي = حسب الدرجة)", "w_temp_col", 0, WX_COL_NAMES, back);
-        cdToggle(l, a, "الحرارة عريضة", "w_temp_bold", true, back);
-        l.add("— الأيقونة والتفاصيل —");
+        cdNum(l, a, I18n.t("حجم خط الحرارة"), "w_temp_pct", 100, 40, 300, "%", back, false);
+        cdToggle(l, a, I18n.t("تلوين الحرارة حسب الدرجة (أزرق بارد ← أحمر حار)"), "w_heat", true, back);
+        cdColor(l, a, I18n.t("لون ثابت للحرارة (تلقائي = حسب الدرجة)"), "w_temp_col", 0, WX_COL_NAMES, back);
+        cdToggle(l, a, I18n.t("الحرارة عريضة"), "w_temp_bold", true, back);
+        l.add(I18n.t("— الأيقونة والتفاصيل —"));
         a.add(back);
-        cdNum(l, a, "حجم أيقونة الطقس", "w_iconsz", 100, 40, 300, "%", back, false);
-        cdNum(l, a, "حجم التفاصيل (رطوبة/مطر…)", "w_dsz", 100, 50, 250, "%", back, false);
-        cdColor(l, a, "لون التفاصيل", "w_det_col", 0, WX_COL_NAMES, back);
-        l.add("— المدينة وآخر تحديث —");
+        cdNum(l, a, I18n.t("حجم أيقونة الطقس"), "w_iconsz", 100, 40, 300, "%", back, false);
+        cdNum(l, a, I18n.t("حجم التفاصيل (رطوبة/مطر…)"), "w_dsz", 100, 50, 250, "%", back, false);
+        cdColor(l, a, I18n.t("لون التفاصيل"), "w_det_col", 0, WX_COL_NAMES, back);
+        l.add(I18n.t("— المدينة وآخر تحديث —"));
         a.add(back);
-        cdNum(l, a, "حجم خط «مدينتك الحالية» والمدينة", "w_city_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون المدينة", "w_city_col", 0, WX_COL_NAMES, back);
-        cdToggle(l, a, "المدينة عريضة", "w_city_bold", true, back);
-        cdNum(l, a, "حجم خط «آخر تحديث»", "w_age_pct", 100, 40, 300, "%", back, false);
-        cdColor(l, a, "لون «آخر تحديث»", "w_age_col", 0, WX_COL_NAMES, back);
-        l.add("— الخط الفاصل والإطار والخلفية —");
+        cdNum(l, a, I18n.t("حجم خط «مدينتك الحالية» والمدينة"), "w_city_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون المدينة"), "w_city_col", 0, WX_COL_NAMES, back);
+        cdToggle(l, a, I18n.t("المدينة عريضة"), "w_city_bold", true, back);
+        cdNum(l, a, I18n.t("حجم خط «آخر تحديث»"), "w_age_pct", 100, 40, 300, "%", back, false);
+        cdColor(l, a, I18n.t("لون «آخر تحديث»"), "w_age_col", 0, WX_COL_NAMES, back);
+        l.add(I18n.t("— الخط الفاصل والإطار والخلفية —"));
         a.add(back);
-        cdNum(l, a, "سماكة الخط تحت المدينة", "w_sep_th", 1, 1, 12, "", back, false);
-        cdColor(l, a, "لون الخط", "w_sep_col", 0, WX_COL_NAMES, back);
-        cdNum(l, a, "شفافية الخط (عند اختيار لون)", "w_sep_a", 60, 5, 100, "%", back, false);
-        cdColor(l, a, "لون الإطار", "w_border_col", 0, WX_COL_NAMES, back);
-        cdColor(l, a, "لون الخلفية", "w_bg", 0, WX_BG_NAMES, back);
-        menu("🎨 مظهر عناصر بطاقة الطقس", l, a, this::showWeatherSettings);
+        cdNum(l, a, I18n.t("سماكة الخط تحت المدينة"), "w_sep_th", 1, 1, 12, "", back, false);
+        cdColor(l, a, I18n.t("لون الخط"), "w_sep_col", 0, WX_COL_NAMES, back);
+        cdNum(l, a, I18n.t("شفافية الخط (عند اختيار لون)"), "w_sep_a", 60, 5, 100, "%", back, false);
+        cdColor(l, a, I18n.t("لون الإطار"), "w_border_col", 0, WX_COL_NAMES, back);
+        cdColor(l, a, I18n.t("لون الخلفية"), "w_bg", 0, WX_BG_NAMES, back);
+        menu(I18n.t("🎨 مظهر عناصر بطاقة الطقس"), l, a, this::showWeatherSettings);
     }
 
     private void showWeatherSettings() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showWeatherSettings;
-        l.add("🎨  مظهر كل عنصر (ألوان، أحجام، خطوط…)");
+        l.add(I18n.t("🎨  مظهر كل عنصر (ألوان، أحجام، خطوط…)"));
         a.add(this::showWeatherStyle);
-        l.add("👁  إظهار بطاقة الطقس:  " + onOff(prefs.getBoolean("w_show", true)));
+        l.add(I18n.t("👁  إظهار بطاقة الطقس:  {0}", onOff(prefs.getBoolean("w_show", true))));
         a.add(() -> {
             prefs.edit().putBoolean("w_show", !prefs.getBoolean("w_show", true)).apply();
             applyWeatherStyle();
             showWeatherSettings();
         });
-        l.add("🎛  ضبط دقيق لكل مسافة في البطاقة (بكسل بكسل، حتى التداخل)");
+        l.add(I18n.t("🎛  ضبط دقيق لكل مسافة في البطاقة (بكسل بكسل، حتى التداخل)"));
         a.add(this::showWeatherFine);
-        l.add("📌  موضع البطاقة:  " + weatherPosName());
-        a.add(() -> choice("موضع البطاقة",
-                new String[]{"أعلى اليمين", "أعلى اليسار", "أسفل اليمين", "أسفل اليسار",
-                        "حرّكها بالريموت (أي مكان)", "تلقائي (أفضل مكان)"}, -1, i -> {
+        l.add(I18n.t("📌  موضع البطاقة:  {0}", weatherPosName()));
+        a.add(() -> choice(I18n.t("موضع البطاقة"),
+                new String[]{I18n.t("أعلى اليمين"), I18n.t("أعلى اليسار"), I18n.t("أسفل اليمين"), I18n.t("أسفل اليسار"),
+                        I18n.t("حرّكها بالريموت (أي مكان)"), I18n.t("تلقائي (أفضل مكان)")}, -1, i -> {
                     int[][] pos = {{100, 0}, {0, 0}, {100, 100}, {0, 100}};
                     if (i < 4) {
                         prefs.edit().putInt("w_x", pos[i][0]).putInt("w_y", pos[i][1]).apply();
@@ -11398,47 +11434,46 @@ public class MainActivity extends Activity {
                         startWeatherMove();
                     }
                 }, back));
-        l.add("↔  الإزاحة الأفقية:  " + prefs.getInt("w_x", 100) + "%");
-        a.add(() -> numberDialog("الإزاحة الأفقية (0 = أقصى اليسار، 100 = أقصى اليمين)", "w_x", 100, 0,
+        l.add(I18n.t("↔  الإزاحة الأفقية:  {0}%", prefs.getInt("w_x", 100)));
+        a.add(() -> numberDialog(I18n.t("الإزاحة الأفقية (0 = أقصى اليسار، 100 = أقصى اليمين)"), "w_x", 100, 0,
                 100, "%", null, this::positionWeather, back, back));
-        l.add("↕  الإزاحة الرأسية:  " + prefs.getInt("w_y", 0) + "%");
-        a.add(() -> numberDialog("الإزاحة الرأسية (0 = أعلى، 100 = أسفل منطقة الصفحة)", "w_y", 0, 0,
+        l.add(I18n.t("↕  الإزاحة الرأسية:  {0}%", prefs.getInt("w_y", 0)));
+        a.add(() -> numberDialog(I18n.t("الإزاحة الرأسية (0 = أعلى، 100 = أسفل منطقة الصفحة)"), "w_y", 0, 0,
                 100, "%", null, this::positionWeather, back, back));
-        l.add("🔲  حجم البطاقة:  " + prefs.getInt("w_size", 100) + "%");
-        a.add(() -> numberDialog("حجم البطاقة", "w_size", 100, 40, 220, "%", null, this::layoutWeather,
+        l.add(I18n.t("🔲  حجم البطاقة:  {0}%", prefs.getInt("w_size", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم البطاقة"), "w_size", 100, 40, 220, "%", null, this::layoutWeather,
                 back, back));
-        l.add("🔆  شفافية البطاقة:  " + prefs.getInt("w_alpha", 55) + "%  (0 = شفافة تماماً)");
-        a.add(() -> numberDialog("شفافية البطاقة (0% = تذوب في الصفحة)", "w_alpha", 55, 0, 100, "%", null,
+        l.add(I18n.t("🔆  شفافية البطاقة:  {0}%  (0 = شفافة تماماً)", prefs.getInt("w_alpha", 55)));
+        a.add(() -> numberDialog(I18n.t("شفافية البطاقة (0% = تذوب في الصفحة)"), "w_alpha", 55, 0, 100, "%", null,
                 this::applyWeatherStyle, back, back));
-        l.add("▤  شكل العرض:  " + (prefs.getInt("w_layout", 0) == 1 ? "كل يوم عمود (التفاصيل فوق بعضها)" : "كل يوم صف (التفاصيل بجانب بعضها)"));
-        a.add(() -> choice("شكل عرض الأيام", new String[]{"كل يوم في صف أفقي — الأجزاء بجانب بعضها (أعمدة محاذاة)",
-                "كل يوم في عمود — الأيام الثلاثة جنب بعض والأجزاء فوق بعضها"},
+        l.add(I18n.t("▤  شكل العرض:  {0}", prefs.getInt("w_layout", 0) == 1 ? I18n.t("كل يوم عمود (التفاصيل فوق بعضها)") : I18n.t("كل يوم صف (التفاصيل بجانب بعضها)")));
+        a.add(() -> choice(I18n.t("شكل عرض الأيام"), new String[]{I18n.t("كل يوم في صف أفقي — الأجزاء بجانب بعضها (أعمدة محاذاة)"),
+                I18n.t("كل يوم في عمود — الأيام الثلاثة جنب بعض والأجزاء فوق بعضها")},
                 prefs.getInt("w_layout", 0), i -> {
                     prefs.edit().putInt("w_layout", i).apply();
                     layoutWeather();
                     showWeatherSettings();
                 }, back));
-        l.add("☰  أسطر كل يوم:  " + (prefs.getInt("w_lines", 1) == 1 ? "سطر واحد" : "سطران"));
-        a.add(() -> choice("عدد أسطر كل يوم", new String[]{"سطران (التفاصيل تحت اليوم)", "سطر واحد (كل شيء بسطر)"},
+        l.add(I18n.t("☰  أسطر كل يوم:  {0}", prefs.getInt("w_lines", 1) == 1 ? I18n.t("سطر واحد") : I18n.t("سطران")));
+        a.add(() -> choice(I18n.t("عدد أسطر كل يوم"), new String[]{I18n.t("سطران (التفاصيل تحت اليوم)"), I18n.t("سطر واحد (كل شيء بسطر)")},
                 prefs.getInt("w_lines", 1), i -> {
                     prefs.edit().putInt("w_lines", i).apply();
                     layoutWeather();
                     showWeatherSettings();
                 }, back));
-        l.add("⬌  محاذاة نص اليوم:  " + new String[]{"يمين", "وسط", "يسار"}[prefs.getInt("w_align", 0) % 3]);
-        a.add(() -> choice("محاذاة نص اليوم في الصفوف", new String[]{"يمين", "وسط", "يسار"},
-                prefs.getInt("w_align", 0), i -> {
+        l.add(I18n.t("⬌  محاذاة نص اليوم:  {0}", new String[]{I18n.t("يمين"), I18n.t("وسط"), I18n.t("يسار")}[prefs.getInt("w_align", I18n.rtl() ? 0 : 2) % 3]));
+        a.add(() -> choice(I18n.t("محاذاة نص اليوم في الصفوف"), new String[]{I18n.t("يمين"), I18n.t("وسط"), I18n.t("يسار")},
+                prefs.getInt("w_align", I18n.rtl() ? 0 : 2), i -> {
                     prefs.edit().putInt("w_align", i).apply();
                     layoutWeather();
                     showWeatherSettings();
                 }, back));
-        l.add("📏  تقليل كل المسافات (المدينة، الأيام، الرموز…):  " + prefs.getInt("w_tight", 40) + "%  (100 = أقرب ما يمكن)");
-        a.add(() -> numberDialog("تقليل المسافات بين كل أجزاء البطاقة", "w_tight", 40, 0, 100, "%", null,
+        l.add(I18n.t("📏  تقليل كل المسافات (المدينة، الأيام، الرموز…):  {0}%  (100 = أقرب ما يمكن)", prefs.getInt("w_tight", 40)));
+        a.add(() -> numberDialog(I18n.t("تقليل المسافات بين كل أجزاء البطاقة"), "w_tight", 40, 0, 100, "%", null,
                 this::layoutWeather, back, back));
-        l.add("📍  سطر المدينة:  " + (prefs.getInt("w_city_lines", 1) == 2 ? "سطران" : "سطر واحد") + " • "
-                + new String[]{"يمين", "وسط", "يسار"}[prefs.getInt("w_city_align", 1) % 3]);
-        a.add(() -> choice("سطر «مدينتك الحالية» واسم المدينة", new String[]{"سطر واحد — وسط", "سطر واحد — يمين",
-                "سطر واحد — يسار", "سطران (العنوان ثم اسم المدينة) — وسط", "سطران — يمين", "سطران — يسار"},
+        l.add(I18n.t("📍  سطر المدينة:  {0} • {1}", prefs.getInt("w_city_lines", 1) == 2 ? I18n.t("سطران") : I18n.t("سطر واحد"), new String[]{I18n.t("يمين"), I18n.t("وسط"), I18n.t("يسار")}[prefs.getInt("w_city_align", 1) % 3]));
+        a.add(() -> choice(I18n.t("سطر «مدينتك الحالية» واسم المدينة"), new String[]{I18n.t("سطر واحد — وسط"), I18n.t("سطر واحد — يمين"),
+                I18n.t("سطر واحد — يسار"), I18n.t("سطران (العنوان ثم اسم المدينة) — وسط"), I18n.t("سطران — يمين"), I18n.t("سطران — يسار")},
                 (prefs.getInt("w_city_lines", 1) - 1) * 3 + (new int[]{1, 0, 2}[prefs.getInt("w_city_align", 1) % 3] == 0 ? 0
                         : prefs.getInt("w_city_align", 1) == 0 ? 1 : 2), i -> {
                     prefs.edit().putInt("w_city_lines", i / 3 + 1).putInt("w_city_align", new int[]{1, 0, 2}[i % 3]).apply();
@@ -11446,98 +11481,98 @@ public class MainActivity extends Activity {
                     layoutWeather();
                     showWeatherSettings();
                 }, back));
-        l.add("🔠  حجم الخط داخل البطاقة:  " + prefs.getInt("w_font", 100) + "%");
-        a.add(() -> numberDialog("حجم الخط داخل البطاقة (تصغير/تكبير)", "w_font", 100, 50, 250, "%", null,
+        l.add(I18n.t("🔠  حجم الخط داخل البطاقة:  {0}%", prefs.getInt("w_font", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم الخط داخل البطاقة (تصغير/تكبير)"), "w_font", 100, 50, 250, "%", null,
                 this::layoutWeather, back, back));
-        l.add("📆  عدد الأيام:  " + prefs.getInt("w_days", 3));
-        a.add(() -> numberDialog("عدد الأيام المعروضة", "w_days", 3, 1, 3, "", null, this::layoutWeather,
+        l.add(I18n.t("📆  عدد الأيام:  {0}", prefs.getInt("w_days", 3)));
+        a.add(() -> numberDialog(I18n.t("عدد الأيام المعروضة"), "w_days", 3, 1, 3, "", null, this::layoutWeather,
                 back, back));
-        l.add("🧩  المعلومات المعروضة (رطوبة، مطر، رياح، UV، يُحسّ)");
+        l.add(I18n.t("🧩  المعلومات المعروضة (رطوبة، مطر، رياح، UV، يُحسّ)"));
         a.add(this::showWeatherFields);
-        l.add("🎨  الشكل (الزوايا والإطار والخط الفاصل)");
+        l.add(I18n.t("🎨  الشكل (الزوايا والإطار والخط الفاصل)"));
         a.add(this::showWeatherLook);
-        l.add("🕌  إخفاء البطاقة وقت الأذان والإقامة:  " + onOff(prefs.getBoolean("w_hide_adhan", true)));
+        l.add(I18n.t("🕌  إخفاء البطاقة وقت الأذان والإقامة:  {0}", onOff(prefs.getBoolean("w_hide_adhan", true))));
         a.add(() -> {
             prefs.edit().putBoolean("w_hide_adhan", !prefs.getBoolean("w_hide_adhan", true)).apply();
             applyWeatherVis(true);
             showWeatherSettings();
         });
-        l.add("⇄  اتجاه الترتيب:  " + (prefs.getInt("w_flip", 0) == 1 ? "من اليسار لليمين" : "من اليمين لليسار"));
+        l.add(I18n.t("⇄  اتجاه الترتيب:  {0}", prefs.getInt("w_flip", 0) == 1 ? I18n.t("من اليسار لليمين") : I18n.t("من اليمين لليسار")));
         a.add(() -> {
             prefs.edit().putInt("w_flip", prefs.getInt("w_flip", 0) == 1 ? 0 : 1).apply();
             layoutWeather();
             showWeatherSettings();
         });
-        l.add("📍  الموقع:  " + (manualLocation() ? currentCity() : "تلقائي (" + currentCity() + ")"));
+        l.add(I18n.t("📍  الموقع:  {0}", manualLocation() ? currentCity() : I18n.t("تلقائي ({0})", currentCity())));
         a.add(this::showLocationSettings);
-        l.add("🔄  تحديث الطقس الآن");
+        l.add(I18n.t("🔄  تحديث الطقس الآن"));
         a.add(() -> {
             fetchWeather();
-            toast("جارٍ التحديث…");
+            toast(I18n.t("جارٍ التحديث…"));
         });
-        menu("بطاقة الطقس", l, a, this::backToGroup);
+        menu(I18n.t("بطاقة الطقس"), l, a, this::backToGroup);
     }
 
     private void showWeatherFields() {
         final String[] keys = {"w_hum", "w_rain", "w_wind", "w_uv", "w_feels", "w_city", "w_age"};
         final boolean[] def = {true, true, false, false, true, true, true};
-        final String[] names = {"💧 الرطوبة", "🌧 احتمال المطر", "💨 سرعة الرياح", "☀ مؤشر الأشعة UV",
-                "🌡 الحرارة المحسوسة (اليوم)", "📍 اسم المدينة", "🕐 وقت آخر تحديث"};
+        final String[] names = {I18n.t("💧 الرطوبة"), I18n.t("🌧 احتمال المطر"), I18n.t("💨 سرعة الرياح"), I18n.t("☀ مؤشر الأشعة UV"),
+                I18n.t("🌡 الحرارة المحسوسة (اليوم)"), I18n.t("📍 اسم المدينة"), I18n.t("🕐 وقت آخر تحديث")};
         final boolean[] on = new boolean[keys.length];
         for (int i = 0; i < keys.length; i++) on[i] = prefs.getBoolean(keys[i], def[i]);
-        dialog("المعلومات المعروضة في البطاقة").setMultiChoiceItems(names, on, null)
-                .setPositiveButton("حفظ", (d, w) -> {
+        dialog(I18n.t("المعلومات المعروضة في البطاقة")).setMultiChoiceItems(names, on, null)
+                .setPositiveButton(I18n.t("حفظ"), (d, w) -> {
                     SharedPreferences.Editor ed = prefs.edit();
                     for (int i = 0; i < keys.length; i++) ed.putBoolean(keys[i], on[i]);
                     ed.apply();
                     updateWeatherUi();
                     showWeatherSettings();
                 })
-                .setNegativeButton("إلغاء", (d, w) -> showWeatherSettings()).show();
+                .setNegativeButton(I18n.t("إلغاء"), (d, w) -> showWeatherSettings()).show();
     }
 
     private void showWeatherLook() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         final Runnable back = this::showWeatherLook;
-        l.add("⬭  استدارة الزوايا:  " + prefs.getInt("w_radius", 16));
-        a.add(() -> numberDialog("استدارة زوايا البطاقة", "w_radius", 16, 0, 40, "", null,
+        l.add(I18n.t("⬭  استدارة الزوايا:  {0}", prefs.getInt("w_radius", 16)));
+        a.add(() -> numberDialog(I18n.t("استدارة زوايا البطاقة"), "w_radius", 16, 0, 40, "", null,
                 this::applyWeatherStyle, back, back));
-        l.add("▭  سماكة الإطار:  " + prefs.getInt("w_border", 1));
-        a.add(() -> numberDialog("سماكة الإطار (0 = بلا إطار)", "w_border", 1, 0, 4, "", "بلا إطار",
+        l.add(I18n.t("▭  سماكة الإطار:  {0}", prefs.getInt("w_border", 1)));
+        a.add(() -> numberDialog(I18n.t("سماكة الإطار (0 = بلا إطار)"), "w_border", 1, 0, 4, "", I18n.t("بلا إطار"),
                 this::applyWeatherStyle, back, back));
-        l.add("🌗  لون البطاقة حسب الوقت (نهار/غروب/ليل):  " + onOff(prefs.getBoolean("w_tod", true)));
+        l.add(I18n.t("🌗  لون البطاقة حسب الوقت (نهار/غروب/ليل):  {0}", onOff(prefs.getBoolean("w_tod", true))));
         a.add(() -> {
             prefs.edit().putBoolean("w_tod", !prefs.getBoolean("w_tod", true)).apply();
             applyWeatherStyle();
             showWeatherLook();
         });
-        l.add("➖  الخط الفاصل تحت المدينة:  " + onOff(prefs.getBoolean("w_line", true)));
+        l.add(I18n.t("➖  الخط الفاصل تحت المدينة:  {0}", onOff(prefs.getBoolean("w_line", true))));
         a.add(() -> {
             prefs.edit().putBoolean("w_line", !prefs.getBoolean("w_line", true)).apply();
             layoutWeather();
             showWeatherLook();
         });
-        menu("شكل بطاقة الطقس", l, a, this::showWeatherSettings);
+        menu(I18n.t("شكل بطاقة الطقس"), l, a, this::showWeatherSettings);
     }
 
     private void showLocationSettings() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🌐 تلقائي حسب الإنترنت (IP)");
+        l.add(I18n.t("🌐 تلقائي حسب الإنترنت (IP)"));
         a.add(() -> {
             prefs.edit().putString("loc_mode", "auto").remove("ip_ts").apply();
-            toast("جارٍ تحديد الموقع تلقائياً…");
+            toast(I18n.t("جارٍ تحديد الموقع تلقائياً…"));
             fetchWeather();
         });
-        l.add("🔎 بحث عن مدينة…");
-        a.add(() -> promptText("اسم المدينة", "مثال: Saarbrücken", "", this::geocodeCity));
-        menu("موقع الطقس (الحالي: " + currentCity() + ")", l, a, this::showWeatherSettings);
+        l.add(I18n.t("🔎 بحث عن مدينة…"));
+        a.add(() -> promptText(I18n.t("اسم المدينة"), I18n.t("مثال: Saarbrücken"), "", this::geocodeCity));
+        menu(I18n.t("موقع الطقس (الحالي: {0})", currentCity()), l, a, this::showWeatherSettings);
     }
 
     private void geocodeCity(final String name) {
         if (name.isEmpty()) return;
-        toast("جارٍ البحث…");
+        toast(I18n.t("جارٍ البحث…"));
         new Thread(() -> {
             String err = null;
             try {
@@ -11545,7 +11580,7 @@ public class MainActivity extends Activity {
                         + URLEncoder.encode(name, "UTF-8") + "&count=1&language=de&format=json";
                 JSONArray r = new JSONObject(httpGet(u)).optJSONArray("results");
                 if (r == null || r.length() == 0) {
-                    err = "لم أجد هذه المدينة";
+                    err = I18n.t("لم أجد هذه المدينة");
                 } else {
                     JSONObject o = r.getJSONObject(0);
                     prefs.edit().putString("loc_mode", "manual")
@@ -11557,13 +11592,13 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) {
                 AppLog.error("LOC", "geocode failed", e);
-                err = "تعذّر البحث (تحقق من الإنترنت)";
+                err = I18n.t("تعذّر البحث (تحقق من الإنترنت)");
             }
             final String fe = err;
             handler.post(() -> {
                 if (fe != null) toast(fe);
                 else {
-                    toast("تم: " + currentCity());
+                    toast(I18n.t("تم: {0}", currentCity()));
                     fetchWeather();
                 }
             });
@@ -11576,58 +11611,57 @@ public class MainActivity extends Activity {
         curScreen = "look";
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        final String[] places = {"لوحة جانبية يمين — الشاشة بجانبها (معاينة مباشرة)",
-                "لوحة جانبية يسار — الشاشة بجانبها (معاينة مباشرة)",
-                "نافذة عائمة يسار", "نافذة عائمة بالوسط", "نافذة عائمة يمين"};
+        final String[] places = {I18n.t("لوحة جانبية يمين — الشاشة بجانبها (معاينة مباشرة)"),
+                I18n.t("لوحة جانبية يسار — الشاشة بجانبها (معاينة مباشرة)"),
+                I18n.t("نافذة عائمة يسار"), I18n.t("نافذة عائمة بالوسط"), I18n.t("نافذة عائمة يمين")};
         int panel = prefs.getInt("ui_panel", 0);
         final int place = panel < 2 ? panel : 2 + Math.max(0, Math.min(2, prefs.getInt("ui_side", 0)));
-        l.add("📌  مكان قائمة الإعدادات:  " + places[place]);
-        a.add(() -> choice("مكان قائمة الإعدادات", places, place, i -> {
+        l.add(I18n.t("📌  مكان قائمة الإعدادات:  {0}", places[place]));
+        a.add(() -> choice(I18n.t("مكان قائمة الإعدادات"), places, place, i -> {
             SharedPreferences.Editor e = prefs.edit().putInt("ui_panel", Math.min(i, 2));
             if (i >= 2) e.putInt("ui_side", i - 2);
             e.apply();
             showMotionSettings();
         }, this::showMotionSettings));
-        l.add("🔆  تعتيم خلفية القائمة:  " + prefs.getInt("ui_alpha", 92) + "%");
-        a.add(() -> numberDialog("تعتيم خلفية القائمة (أقل = ترى ما خلفها)", "ui_alpha", 92, 30, 100,
+        l.add(I18n.t("🔆  تعتيم خلفية القائمة:  {0}%", prefs.getInt("ui_alpha", 92)));
+        a.add(() -> numberDialog(I18n.t("تعتيم خلفية القائمة (أقل = ترى ما خلفها)"), "ui_alpha", 92, 30, 100,
                 "%", null, null, this::showMotionSettings, this::showMotionSettings));
-        l.add("🎨  لون التحديد:  " + ACC_NAMES[Math.max(0, Math.min(ACC_NAMES.length - 1, prefs.getInt("ui_accent", 0)))]);
-        a.add(() -> choice("لون التحديد", ACC_NAMES, prefs.getInt("ui_accent", 0), i -> {
+        l.add(I18n.t("🎨  لون التحديد:  {0}", ACC_NAMES[Math.max(0, Math.min(ACC_NAMES.length - 1, prefs.getInt("ui_accent", 0)))]));
+        a.add(() -> choice(I18n.t("لون التحديد"), ACC_NAMES, prefs.getInt("ui_accent", 0), i -> {
             prefs.edit().putInt("ui_accent", i).apply();
             showMotionSettings();
         }, this::showMotionSettings));
-        l.add("🔤  نوع الخط:  " + FONT_NAMES[Math.max(0, Math.min(FONT_NAMES.length - 1, prefs.getInt("font", 0)))]);
-        a.add(() -> choice("نوع الخط للانشر كله", FONT_NAMES, prefs.getInt("font", 0), i -> {
+        l.add(I18n.t("🔤  نوع الخط:  {0}", FONT_NAMES[Math.max(0, Math.min(FONT_NAMES.length - 1, prefs.getInt("font", 0)))]));
+        a.add(() -> choice(I18n.t("نوع الخط للانشر كله"), FONT_NAMES, prefs.getInt("font", 0), i -> {
             prefs.edit().putInt("font", i).apply();
             recreate();
         }, this::showMotionSettings));
-        l.add("🔠  حجم الخط:  " + prefs.getInt("font_pct", 100) + "%");
-        a.add(() -> numberDialog("حجم الخط في اللانشر كله", "font_pct", 100, 70, 160, "%", null, null,
+        l.add(I18n.t("🔠  حجم الخط:  {0}%", prefs.getInt("font_pct", 100)));
+        a.add(() -> numberDialog(I18n.t("حجم الخط في اللانشر كله"), "font_pct", 100, 70, 160, "%", null, null,
                 this::recreate, this::showMotionSettings));
-        l.add("🔊  أصوات التنقل واللمس:  " + onOff(prefs.getBoolean("sounds", true)));
+        l.add(I18n.t("🔊  أصوات التنقل واللمس:  {0}", onOff(prefs.getBoolean("sounds", true))));
         a.add(() -> {
             prefs.edit().putBoolean("sounds", !prefs.getBoolean("sounds", true)).apply();
             applySounds(root);
             getWindow().getDecorView().setSoundEffectsEnabled(prefs.getBoolean("sounds", true));
             showMotionSettings();
         });
-        l.add("🎬  مدة الحركات:  " + prefs.getInt("anim_pct", 100) + "%  (أقل = أسرع)");
-        a.add(() -> numberDialog("مدة الحركات (100% = عادية)", "anim_pct", 100, 30, 250, "%", null, null,
+        l.add(I18n.t("🎬  مدة الحركات:  {0}%  (أقل = أسرع)", prefs.getInt("anim_pct", 100)));
+        a.add(() -> numberDialog(I18n.t("مدة الحركات (100% = عادية)"), "anim_pct", 100, 30, 250, "%", null, null,
                 this::showMotionSettings, this::showMotionSettings));
-        l.add("📐  عرض صفحة المواقيت المنطقي:  " + (prefs.getInt("page_vw", 960) == 0 ? "تلقائي (حسب الجهاز)"
-                : prefs.getInt("page_vw", 960)) + "  (960 = نفس مظهر Fire Stick)");
-        a.add(() -> numberDialog("عرض صفحة المواقيت المنطقي (أقل = عناصر أكبر)", "page_vw", 960, 0, 1920, "", "تلقائي",
+        l.add(I18n.t("📐  عرض صفحة المواقيت المنطقي:  {0}  (960 = نفس مظهر Fire Stick)", prefs.getInt("page_vw", 960) == 0 ? I18n.t("تلقائي (حسب الجهاز)")
+                : prefs.getInt("page_vw", 960)));
+        a.add(() -> numberDialog(I18n.t("عرض صفحة المواقيت المنطقي (أقل = عناصر أكبر)"), "page_vw", 960, 0, 1920, "", I18n.t("تلقائي"),
                 this::applyPageCss, () -> {
                     applyPageCss();
                     showMotionSettings();
                 }, this::showMotionSettings));
-        l.add("📺  توحيد حجم الواجهة على كل التلفزيونات:  "
-                + onOff(prefs.getBoolean("norm_ui", true)) + "  (يعيد رسم الواجهة)");
+        l.add(I18n.t("📺  توحيد حجم الواجهة على كل التلفزيونات:  {0}  (يعيد رسم الواجهة)", onOff(prefs.getBoolean("norm_ui", true))));
         a.add(() -> {
             prefs.edit().putBoolean("norm_ui", !prefs.getBoolean("norm_ui", true)).apply();
             recreate();
         });
-        menu("🎨 الخط والألوان والأصوات", l, a, this::backToGroup);
+        menu(I18n.t("🎨 الخط والألوان والأصوات"), l, a, this::backToGroup);
     }
 
     // ---- updates
@@ -11636,58 +11670,58 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         long chk = prefs.getLong("upd_checked", 0L);
-        l.add("ℹ  الإصدار الحالي:  " + Updater.currentName(this));
+        l.add(I18n.t("ℹ  الإصدار الحالي:  {0}", Updater.currentName(this)));
         a.add(this::showUpdateSettings);
-        l.add("🕒  آخر فحص:  " + (chk == 0 ? "لم يُفحص بعد" : TimeCfg.dateTime(prefs, chk)));
+        l.add(I18n.t("🕒  آخر فحص:  {0}", chk == 0 ? I18n.t("لم يُفحص بعد") : TimeCfg.dateTime(prefs, chk)));
         a.add(this::showUpdateSettings);
         if (pendingInfo != null) {
-            l.add("🆕  أحدث إصدار:  " + pendingInfo.name);
+            l.add(I18n.t("🆕  أحدث إصدار:  {0}", pendingInfo.name));
             a.add(this::showUpdateSettings);
         }
-        l.add("🔍  فحص التحديث الآن");
+        l.add(I18n.t("🔍  فحص التحديث الآن"));
         a.add(() -> {
-            toast("جارٍ الفحص…");
+            toast(I18n.t("جارٍ الفحص…"));
             checkUpdate(true);
         });
         if (pendingInfo != null) {
-            l.add("⬆  تثبيت " + pendingInfo.name + " الآن");
+            l.add(I18n.t("⬆  تثبيت {0} الآن", pendingInfo.name));
             a.add(this::askInstall);
         }
         final int mode = prefs.getInt("upd_mode", 1);
-        l.add("⚙  وضع التحديث:  " + (mode == 0 ? "يدوي" : mode == 1 ? "تنبيه فقط" : "تلقائي بالخلفية"));
-        a.add(() -> choice("وضع التحديث",
-                new String[]{"يدوي: لا فحص تلقائي",
-                        "تنبيه: أنبّهك عند وجود تحديث",
-                        "تلقائي: ينزّل ويثبّت بالخلفية أثناء شاشة الحماية ويخبرك بعدها"},
+        l.add(I18n.t("⚙  وضع التحديث:  {0}", mode == 0 ? I18n.t("يدوي") : mode == 1 ? I18n.t("تنبيه فقط") : I18n.t("تلقائي بالخلفية")));
+        a.add(() -> choice(I18n.t("وضع التحديث"),
+                new String[]{I18n.t("يدوي: لا فحص تلقائي"),
+                        I18n.t("تنبيه: أنبّهك عند وجود تحديث"),
+                        I18n.t("تلقائي: ينزّل ويثبّت بالخلفية أثناء شاشة الحماية ويخبرك بعدها")},
                 prefs.getInt("upd_mode", 1), i -> {
                     prefs.edit().putInt("upd_mode", i).apply();
                     if (i > 0) handler.postDelayed(() -> checkUpdate(false), 3000L);
                     showUpdateSettings();
                 }, this::showUpdateSettings));
-        notifyRow(l, a, "🔔  إشعار بالتحديث (والتطبيق غير ظاهر)", Notify.UPDATE, this::showUpdateSettings);
-        l.add("📦  مستودع التحديثات:  " + prefs.getString("upd_repo", Updater.DEFAULT_REPO));
-        a.add(() -> promptText("مستودع GitHub (owner/repo)", Updater.DEFAULT_REPO,
+        notifyRow(l, a, I18n.t("🔔  إشعار بالتحديث (والتطبيق غير ظاهر)"), Notify.UPDATE, this::showUpdateSettings);
+        l.add(I18n.t("📦  مستودع التحديثات:  {0}", prefs.getString("upd_repo", Updater.DEFAULT_REPO)));
+        a.add(() -> promptText(I18n.t("مستودع GitHub (owner/repo)"), Updater.DEFAULT_REPO,
                 prefs.getString("upd_repo", Updater.DEFAULT_REPO), v -> {
                     if (v.matches("[\\w.-]+/[\\w.-]+")) {
                         prefs.edit().putString("upd_repo", v).apply();
-                    } else toast("الصيغة: owner/repo");
+                    } else toast(I18n.t("الصيغة: owner/repo"));
                     showUpdateSettings();
                 }));
-        menu("التحديثات", l, a, this::backToGroup);
+        menu(I18n.t("التحديثات"), l, a, this::backToGroup);
     }
 
     // ---- ADB bridge: how a Fire Stick reaches its own ADB (AdbLoop)
 
     private String bridgeState() {
-        if (AdbBridge.on(this)) return AdbBridge.ready(this) ? "يعمل ✓" : "لا يعمل الآن ✗";
-        return "إيقاف";
+        if (AdbBridge.on(this)) return AdbBridge.ready(this) ? I18n.t("يعمل ✓") : I18n.t("لا يعمل الآن ✗");
+        return I18n.t("إيقاف");
     }
 
     private void showBridge() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         boolean on = AdbBridge.on(this);
-        l.add("🌉  استخدام الجسر:  " + onOff(on));
+        l.add(I18n.t("🌉  استخدام الجسر:  {0}", onOff(on)));
         a.add(() -> {
             if (!on) startLoop();
             else {
@@ -11697,49 +11731,57 @@ public class MainActivity extends Activity {
         });
         if (on) {
             String err = prefs.getString("br_err", "");
-            l.add("🔍  فحص الآن:  " + (AdbBridge.ready(this) ? "آخر اتصال نجح ✓" : err.isEmpty() ? "لم يُجرَّب بعد" : err));
+            l.add(I18n.t("🔍  فحص الآن:  {0}", AdbBridge.ready(this) ? I18n.t("آخر اتصال نجح ✓") : err.isEmpty() ? I18n.t("لم يُجرَّب بعد") : err));
             a.add(() -> testBridge(false));
         }
-        l.add("ℹ  كيف يعمل الجسر؟");
+        l.add(I18n.t("ℹ  كيف يعمل الجسر؟"));
         a.add(this::bridgeHelp);
-        menu("🌉 جسر ADB", l, a, this::showGroupSystem);
+        menu(I18n.t("🌉 جسر ADB"), l, a, this::showGroupSystem);
     }
 
     private void bridgeHelp() {
-        showInfo("جسر ADB",
-                "نظام Fire OS يمنع التطبيق من الاتصال بـ ADB على جهازه نفسه. "
-                        + "الجسر اتصال داخلي (VPN) يفتحه التطبيق لثوانٍ عند كل أمر، فيقبله النظام. لا يخرج منه أي شيء من الجهاز، ولا يحتاج جهازاً آخر.\n\n"
+        showInfo(I18n.t("جسر ADB"),
+                I18n.t("نظام Fire OS يمنع التطبيق من الاتصال بـ ADB على جهازه نفسه. الجسر اتصال داخلي (VPN) يفتحه "
+                        + "التطبيق لثوانٍ عند كل أمر، فيقبله النظام. لا يخرج منه أي شيء من الجهاز، ولا يحتاج جهازاً "
+                        + "آخر.\n"
+                        + "\n"
                         + "1) فعّل «تصحيح ADB» من خيارات المطوّر.\n"
                         + "2) شغّل الجسر ووافق على طلب اتصال VPN.\n"
-                        + "3) وافق على نافذة «Allow USB debugging?» واختر «Always allow».\n\n"
-                        + "إذا رفض الجهاز: أطفئ «تصحيح ADB» 5 ثوانٍ ثم فعّله من جديد. إذا بقي يرفض، أعد تشغيل الجهاز وكرّر ذلك.\n\n"
-                        + "يفيد في تثبيت التحديثات وإطفاء الجهاز وتفعيل زر Home. لا يعمل مع برنامج VPN آخر في نفس الوقت.",
-                null, "حسناً", this::showBridge, null, null, null, null);
+                        + "3) وافق على نافذة «Allow USB debugging?» واختر «Always allow».\n"
+                        + "\n"
+                        + "إذا رفض الجهاز: أطفئ «تصحيح ADB» 5 ثوانٍ ثم فعّله من جديد. إذا بقي يرفض، أعد تشغيل الجهاز "
+                        + "وكرّر ذلك.\n"
+                        + "\n"
+                        + "يفيد في تثبيت التحديثات وإطفاء الجهاز وتفعيل زر Home. لا يعمل مع برنامج VPN آخر في نفس "
+                        + "الوقت."),
+                null, I18n.t("حسناً"), this::showBridge, null, null, null, null);
     }
 
     /** Android asks once whether this app may open a VPN; ours has two addresses and never leaves the device. */
     private void startLoop() {
         if (AdbLoop.otherVpn(this)) {
-            showInfo("برنامج VPN يعمل الآن", "أوقف برنامج VPN الموجود على هذا الجهاز ثم أعد المحاولة. يمكنك تشغيله بعد الربط.",
-                    null, "حسناً", this::showBridge, null, null, null, null);
+            showInfo(I18n.t("برنامج VPN يعمل الآن"), I18n.t("أوقف برنامج VPN الموجود على هذا الجهاز ثم أعد المحاولة. يمكنك تشغيله بعد الربط."),
+                    null, I18n.t("حسناً"), this::showBridge, null, null, null, null);
             return;
         }
-        showInfo("🌉 تشغيل الجسر",
-                "يفتح التطبيق اتصالاً داخلياً لثوانٍ عند كل أمر، فيقبله النظام. لا يخرج منه أي شيء من الجهاز.\n\n"
+        showInfo(I18n.t("🌉 تشغيل الجسر"),
+                I18n.t("يفتح التطبيق اتصالاً داخلياً لثوانٍ عند كل أمر، فيقبله النظام. لا يخرج منه أي شيء من "
+                        + "الجهاز.\n"
+                        + "\n"
                         + "ستظهر نافذتان، وافق عليهما:\n"
                         + "1) طلب اتصال VPN (Connection request): اختر OK.\n"
-                        + "2) «Allow USB debugging?»: اختر «Always allow» ثم OK.",
-                null, "متابعة", () -> {
+                        + "2) «Allow USB debugging?»: اختر «Always allow» ثم OK."),
+                null, I18n.t("متابعة"), () -> {
                     try {
                         Intent i = android.net.VpnService.prepare(this);
                         if (i == null) loopAllowed();
                         else startActivityForResult(i, 7712);
                     } catch (Exception e) {
                         AppLog.info("BRIDGE", "own way: no VPN window: " + e);
-                        toast("هذا الجهاز لا يدعم هذه الطريقة");
+                        toast(I18n.t("هذا الجهاز لا يدعم هذه الطريقة"));
                         showBridge();
                     }
-                }, "رجوع", this::showBridge, null, null);
+                }, I18n.t("رجوع"), this::showBridge, null, null);
     }
 
     private void loopAllowed() {
@@ -11749,50 +11791,52 @@ public class MainActivity extends Activity {
 
     /** pairing: the system's window may appear; then a second, silent connection proves that the permission is lasting. */
     private void testBridge(final boolean pairing) {
-        toast(pairing ? "جارٍ الاتصال… وافق على النافذة إن ظهرت" : "جارٍ الفحص…");
+        toast(pairing ? I18n.t("جارٍ الاتصال… وافق على النافذة إن ظهرت") : I18n.t("جارٍ الفحص…"));
         AdbBridge.mayAsk = pairing;
         AdbShell.run(this, "echo connected", (ok, out) -> {
             AdbBridge.mayAsk = false;
             if (ok && pairing) testBridge(false);
             else if (ok && AdbShell.selfBlocked(this)) {
-                showInfo("✓ الجسر يعمل", "صار التطبيق يستطيع تنفيذ أوامر ADB على هذا الجهاز.", null, "حسناً", this::showBridge,
+                showInfo(I18n.t("✓ الجسر يعمل"), I18n.t("صار التطبيق يستطيع تنفيذ أوامر ADB على هذا الجهاز."), null, I18n.t("حسناً"), this::showBridge,
                         null, null, null, null);
                 if (prefs.getBoolean("home_watch", true) && !HomeWatch.enabled(this)) enableHomeWatch(false);
             } else if (ok) {
-                showInfo("✓ لا حاجة للجسر", "ADB الذاتي يعمل على هذا الجهاز مباشرة.", null, "حسناً", this::showBridge,
+                showInfo(I18n.t("✓ لا حاجة للجسر"), I18n.t("ADB الذاتي يعمل على هذا الجهاز مباشرة."), null, I18n.t("حسناً"), this::showBridge,
                         null, null, null, null);
             } else {
                 String err = prefs.getString("br_err", "");
-                showInfo("✗ لم ينجح الاتصال", err.isEmpty() ? "تأكد أن «تصحيح ADB» مفعّل في خيارات المطوّر.\n\n" + out : err,
-                        null, "حسناً", this::showBridge, null, null, null, null);
+                showInfo(I18n.t("✗ لم ينجح الاتصال"), err.isEmpty() ? I18n.t("تأكد أن «تصحيح ADB» مفعّل في خيارات المطوّر.\n\n{0}", out) : err,
+                        null, I18n.t("حسناً"), this::showBridge, null, null, null, null);
             }
         });
     }
 
     private void showAdbDialog() {
-        dialog("اتصال ADB الذاتي")
-                .setMessage("يسمح للانشر بتنفيذ أوامر لا يستطيعها تطبيق عادي: فتح شاشات إعدادات محمية، "
-                        + "وضع الجهاز في النوم (يُطفئ التلفزيون عبر HDMI-CEC)، وتثبيت التحديثات بالخلفية.\n\n"
+        dialog(I18n.t("اتصال ADB الذاتي"))
+                .setMessage(I18n.t("يسمح للانشر بتنفيذ أوامر لا يستطيعها تطبيق عادي: فتح شاشات إعدادات محمية، وضع الجهاز في "
+                        + "النوم (يُطفئ التلفزيون عبر HDMI-CEC)، وتثبيت التحديثات بالخلفية.\n"
+                        + "\n"
                         + "1) فعّل «ADB debugging» من خيارات المطوّر.\n"
-                        + "2) اضغط «اختبار الاتصال». أول مرة ستظهر على التلفزيون نافذة "
-                        + "«Allow USB debugging?» ← اختر «Always allow».")
-                .setPositiveButton("اختبار الاتصال", (d, w) -> {
-                    toast("جارٍ الاتصال… وافق على النافذة إن ظهرت");
+                        + "2) اضغط «اختبار الاتصال». أول مرة ستظهر على التلفزيون نافذة «Allow USB debugging?» ← اختر "
+                        + "«Always allow»."))
+                .setPositiveButton(I18n.t("اختبار الاتصال"), (d, w) -> {
+                    toast(I18n.t("جارٍ الاتصال… وافق على النافذة إن ظهرت"));
                     AdbShell.run(MainActivity.this, "echo connected", new AdbShell.Callback() {
                         @Override public void done(boolean ok, String output) {
-                            dialog(ok ? "✓ الاتصال يعمل" : "✗ فشل الاتصال")
+                            dialog(ok ? I18n.t("✓ الاتصال يعمل") : I18n.t("✗ فشل الاتصال"))
                                     .setMessage(ok ? output : output + (AdbShell.blocked(MainActivity.this)
-                                            ? "\n\nجهازك يُغلق اتصال ADB الذاتي فور فتحه (غالباً حجب من نظام Fire OS). "
-                                            + "الحل: «جسر ADB» في نفس القائمة. "
-                                            + "هذا لا يمنع التحديثات: تُثبَّت عبر مثبّت أندرويد."
-                                            : "\n\nتأكد من تفعيل ADB debugging ثم أعد المحاولة."))
-                                    .setPositiveButton("حسناً", null).show();
+                                            ? I18n.t("\n"
+                        + "\n"
+                        + "جهازك يُغلق اتصال ADB الذاتي فور فتحه (غالباً حجب من نظام Fire OS). الحل: «جسر ADB» في نفس "
+                        + "القائمة. هذا لا يمنع التحديثات: تُثبَّت عبر مثبّت أندرويد.")
+                                            : I18n.t("\n\nتأكد من تفعيل ADB debugging ثم أعد المحاولة.")))
+                                    .setPositiveButton(I18n.t("حسناً"), null).show();
                         }
                     });
-                }).setNeutralButton("مفتاح جديد", (d, w) -> {
+                }).setNeutralButton(I18n.t("مفتاح جديد"), (d, w) -> {
                     AdbShell.resetKey(MainActivity.this);
-                    toast("تم إنشاء مفتاح جديد — اضغط «اختبار الاتصال» ووافق على نافذة التلفزيون");
-                }).setNegativeButton("إغلاق", null).show();
+                    toast(I18n.t("تم إنشاء مفتاح جديد — اضغط «اختبار الاتصال» ووافق على نافذة التلفزيون"));
+                }).setNegativeButton(I18n.t("إغلاق"), null).show();
     }
 
     /** How busy the whole device is (1, 5 and 15 minutes; newer Android versions do not tell) and whether the bridge is on. */
@@ -11842,7 +11886,7 @@ public class MainActivity extends Activity {
         TextView t = text(13, false);
         t.setText(note);
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         box.addView(t);
         ImageView qr = qrView(url);
         LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(dp(170), dp(170));
@@ -11855,71 +11899,70 @@ public class MainActivity extends Activity {
         u.setGravity(Gravity.CENTER);
         u.setTextIsSelectable(true);
         box.addView(u);
-        dialog(title).setView(box).setPositiveButton("حسناً", (d, w) -> { }).show();
+        dialog(title).setView(box).setPositiveButton(I18n.t("حسناً"), (d, w) -> { }).show();
     }
 
     private void showLinks() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🌐  صفحة الأخطاء أونلاين (من أي مكان، حتى لو تعطّل اللانشر)");
-        a.add(() -> showQr("صفحة الأخطاء أونلاين", LogCloud.ready(prefs)
-                ? "امسح الرمز بالجوال. أول مرة أدخل اسم المستودع والمفتاح (نفس مفتاح المزامنة)."
-                : "⚠ تحتاج إعداد المزامنة (مستودع خاص + مفتاح) ليُرفع السجل. امسح الرمز للصفحة:", LogCloud.PAGE_URL));
-        l.add("📱  لوحة التحكم عن بعد");
-        a.add(() -> showQr("لوحة التحكم عن بعد", "امسح الرمز بالجوال:", PANEL_URL));
-        l.add("🖥  السجل على الشبكة المحلية (نفس الواي فاي)");
+        l.add(I18n.t("🌐  صفحة الأخطاء أونلاين (من أي مكان، حتى لو تعطّل اللانشر)"));
+        a.add(() -> showQr(I18n.t("صفحة الأخطاء أونلاين"), LogCloud.ready(prefs)
+                ? I18n.t("امسح الرمز بالجوال. أول مرة أدخل اسم المستودع والمفتاح (نفس مفتاح المزامنة).")
+                : I18n.t("⚠ تحتاج إعداد المزامنة (مستودع خاص + مفتاح) ليُرفع السجل. امسح الرمز للصفحة:"), LogCloud.PAGE_URL));
+        l.add(I18n.t("📱  لوحة التحكم عن بعد"));
+        a.add(() -> showQr(I18n.t("لوحة التحكم عن بعد"), I18n.t("امسح الرمز بالجوال:"), PANEL_URL));
+        l.add(I18n.t("🖥  السجل على الشبكة المحلية (نفس الواي فاي)"));
         a.add(this::startLogServer);
-        l.add("☁  رفع السجل أونلاين الآن");
+        l.add(I18n.t("☁  رفع السجل أونلاين الآن"));
         a.add(() -> {
             if (!LogCloud.ready(prefs)) {
-                toast("أعدّ المزامنة أولاً (مستودع + مفتاح)");
+                toast(I18n.t("أعدّ المزامنة أولاً (مستودع + مفتاح)"));
                 return;
             }
-            toast("جارٍ الرفع…");
-            LogCloud.uploadAsync(this, "manual", () -> runOnUiThread(() -> toast("السجل أونلاين: " + prefs.getString("log_cloud_last", "—"))));
+            toast(I18n.t("جارٍ الرفع…"));
+            LogCloud.uploadAsync(this, "manual", () -> runOnUiThread(() -> toast(I18n.t("السجل أونلاين: {0}", prefs.getString("log_cloud_last", "—")))));
         });
-        l.add("📊  إحصاءات وتقارير الأخطاء مع كود الجهاز (بدون اسم أو مسجد أو مكان):  " + onOff(prefs.getBoolean("stats", true)));
+        l.add(I18n.t("📊  إحصاءات وتقارير الأخطاء مع كود الجهاز (بدون اسم أو مسجد أو مكان):  {0}", onOff(prefs.getBoolean("stats", true))));
         a.add(() -> {
             prefs.edit().putBoolean("stats", !prefs.getBoolean("stats", true)).apply();
             showLinks();
         });
-        l.add("⚙  رفع السجل تلقائياً كل 15 دقيقة وعند الانهيار:  " + onOff(prefs.getBoolean("log_cloud", true))
-                + "   (آخر رفع: " + prefs.getString("log_cloud_last", "—") + ")");
+        l.add(I18n.t("⚙  رفع السجل تلقائياً كل 15 دقيقة وعند الانهيار:  {0}   (آخر رفع: {1})", onOff(prefs.getBoolean("log_cloud", true)), prefs.getString("log_cloud_last", "—")));
         a.add(() -> {
             prefs.edit().putBoolean("log_cloud", !prefs.getBoolean("log_cloud", true)).apply();
             showLinks();
         });
-        menu("🔗 العناوين والرموز (QR)", l, a, this::backToGroup);
+        menu(I18n.t("🔗 العناوين والرموز (QR)"), l, a, this::backToGroup);
     }
 
     private void showLogDialog() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("📧  إرسال التقرير بالبريد (السجل + بنية الصفحة)");
+        l.add(I18n.t("📧  إرسال التقرير بالبريد (السجل + بنية الصفحة)"));
         a.add(() -> emailReport(true));
-        l.add("📋  نسخ التقرير كاملاً (سجل + بنية الصفحة)");
+        l.add(I18n.t("📋  نسخ التقرير كاملاً (سجل + بنية الصفحة)"));
         a.add(() -> copyReport(true));
-        l.add("📋  نسخ بنية الصفحة فقط");
+        l.add(I18n.t("📋  نسخ بنية الصفحة فقط"));
         a.add(() -> copyReport(false));
-        l.add("📧  إرسال السجل فقط بالبريد");
+        l.add(I18n.t("📧  إرسال السجل فقط بالبريد"));
         a.add(() -> emailReport(false));
-        l.add("👁  عرض آخر الأحداث");
-        a.add(() -> dialog("آخر الأحداث").setMessage(AppLog.tail(60))
-                .setPositiveButton("حسناً", null).show());
-        l.add("🌐  مشاركة عبر الشبكة المحلية");
+        l.add(I18n.t("👁  عرض آخر الأحداث"));
+        a.add(() -> dialog(I18n.t("آخر الأحداث")).setMessage(AppLog.tail(60))
+                .setPositiveButton(I18n.t("حسناً"), null).show());
+        l.add(I18n.t("🌐  مشاركة عبر الشبكة المحلية"));
         a.add(this::startLogServer);
-        l.add("📸  لقطة شاشة (الواجهة فقط) ومشاركتها بالجوال");
+        l.add(I18n.t("📸  لقطة شاشة (الواجهة فقط) ومشاركتها بالجوال"));
         a.add(() -> shareScreenshot(900L));
-        l.add("📸  لقطة بعد 12 ثانية — تشمل القائمة المفتوحة (افتحها بعد الضغط)");
+        l.add(I18n.t("📸  لقطة بعد 12 ثانية — تشمل القائمة المفتوحة (افتحها بعد الضغط)"));
         a.add(() -> shareScreenshot(12_000L));
-        l.add("🔎  فحص بنية الصفحة ومشاركته عبر الشبكة");
+        l.add(I18n.t("🔎  فحص بنية الصفحة ومشاركته عبر الشبكة"));
         a.add(this::inspectPage);
-        l.add("🗑  مسح السجل");
+        l.add(I18n.t("🗑  مسح السجل"));
         a.add(() -> {
             AppLog.clear();
-            toast("تم المسح");
+            toast(I18n.t("تم المسح"));
         });
-        menu("سجل الأخطاء والتقارير", l, a, this::backToGroup);
+        menu(I18n.t("سجل الأخطاء والتقارير"), l, a, this::backToGroup);
     }
 
     /** Opens the mail composer with the report (page structure is refreshed first when asked). */
@@ -11928,7 +11971,7 @@ public class MainActivity extends Activity {
             sendMail(reportText(false));
             return;
         }
-        toast("جارٍ فحص الصفحة…");
+        toast(I18n.t("جارٍ فحص الصفحة…"));
         webView.evaluateJavascript(JS_DOM, v -> {
             String r = v == null ? "" : v;
             try {
@@ -11942,7 +11985,7 @@ public class MainActivity extends Activity {
 
     /** Copies the report (or only the page structure) to the clipboard. */
     private void copyReport(final boolean full) {
-        toast("جارٍ فحص الصفحة…");
+        toast(I18n.t("جارٍ فحص الصفحة…"));
         webView.evaluateJavascript(JS_DOM, v -> {
             String r = v == null ? "" : v;
             try {
@@ -11955,10 +11998,10 @@ public class MainActivity extends Activity {
                 android.content.ClipboardManager cm =
                         (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("Mawaqit Home", text));
-                toast("تم النسخ ✓ (" + text.length() / 1000 + " ألف حرف)");
+                toast(I18n.t("تم النسخ ✓ ({0} ألف حرف)", text.length() / 1000));
             } catch (Exception e) {
                 AppLog.error("COPY", "clipboard failed", e);
-                toast("تعذّر النسخ");
+                toast(I18n.t("تعذّر النسخ"));
             }
         });
     }
@@ -11971,16 +12014,16 @@ public class MainActivity extends Activity {
             i.setType("text/plain");
             i.putExtra(Intent.EXTRA_SUBJECT, "Mawaqit Home report " + Updater.currentName(this));
             i.putExtra(Intent.EXTRA_TEXT, body);
-            startActivity(Intent.createChooser(i, "إرسال التقرير").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            startActivity(Intent.createChooser(i, I18n.t("إرسال التقرير")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) {
             AppLog.error("MAIL", "no mail app", e);
-            toast("لا يوجد تطبيق بريد على هذا الجهاز — استخدم المشاركة عبر الشبكة");
+            toast(I18n.t("لا يوجد تطبيق بريد على هذا الجهاز — استخدم المشاركة عبر الشبكة"));
         }
     }
 
     // ---- page element control (CSS injected into the live Mawaqit page)
 
-    private static final String[][] PG = {
+    private static final String[][] PG = I18n.table(new String[][] {
             {"head", "اسم المسجد (العنوان)", ".header"},
             {"clock", "الساعة والثواني", ".currentTime"},
             {"hijri", "التاريخ الهجري", ".center-time > span"},
@@ -11995,13 +12038,13 @@ public class MainActivity extends Activity {
             {"p4", "المغرب", ".prayers > div:nth-child(4)"},
             {"p5", "العشاء", ".prayers > div:nth-child(5)"},
             {"logo", "الشعار والإصدار", ".logo, .version"},
-    };
+    });
 
     private String pgSummary(String k) {
-        if (prefs.getBoolean("pg_" + k + "_h", false)) return "مخفي";
+        if (prefs.getBoolean("pg_" + k + "_h", false)) return I18n.t("مخفي");
         int x = prefs.getInt("pg_" + k + "_x", 0), y = prefs.getInt("pg_" + k + "_y", 0),
                 z = prefs.getInt("pg_" + k + "_s", 100);
-        return x == 0 && y == 0 && z == 100 ? "افتراضي" : "↔" + x + "  ↕" + y + "  🔍" + z + "%";
+        return x == 0 && y == 0 && z == 100 ? I18n.t("افتراضي") : "↔" + x + "  ↕" + y + "  🔍" + z + "%";
     }
 
     private void applyPageCss() {
@@ -12146,14 +12189,14 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
         if (portrait()) {
-            l.add("ℹ  التحريك والتكبير للشكل العرضي فقط. الإخفاء يعمل بالشكلين.");
+            l.add(I18n.t("ℹ  التحريك والتكبير للشكل العرضي فقط. الإخفاء يعمل بالشكلين."));
             a.add(this::showPageElements);
         }
         for (final String[] e : PG) {
             l.add(e[1] + ":  " + pgSummary(e[0]));
             a.add(() -> showPageElement(e));
         }
-        l.add("↩  إعادة كل العناصر لمكانها الأصلي");
+        l.add(I18n.t("↩  إعادة كل العناصر لمكانها الأصلي"));
         a.add(() -> {
             SharedPreferences.Editor ed = prefs.edit();
             for (String[] e : PG) {
@@ -12164,7 +12207,7 @@ public class MainActivity extends Activity {
             applyPageCss();
             showPageElements();
         });
-        menu("تحريك عناصر صفحة المواقيت", l, a, this::backToGroup);
+        menu(I18n.t("تحريك عناصر صفحة المواقيت"), l, a, this::backToGroup);
     }
 
     private void showPageElement(final String[] e) {
@@ -12172,22 +12215,22 @@ public class MainActivity extends Activity {
         final Runnable back = () -> showPageElement(e);
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("↔  إزاحة أفقية:  " + prefs.getInt("pg_" + k + "_x", 0) + "  (سالب = يسار)");
-        a.add(() -> numberDialog(e[1] + " — إزاحة أفقية (% من عرض الصفحة)", "pg_" + k + "_x", 0, -100, 100,
+        l.add(I18n.t("↔  إزاحة أفقية:  {0}  (سالب = يسار)", prefs.getInt("pg_" + k + "_x", 0)));
+        a.add(() -> numberDialog(I18n.t("{0} — إزاحة أفقية (% من عرض الصفحة)", e[1]), "pg_" + k + "_x", 0, -100, 100,
                 "", null, this::applyPageCss, back, back));
-        l.add("↕  إزاحة رأسية:  " + prefs.getInt("pg_" + k + "_y", 0) + "  (سالب = أعلى)");
-        a.add(() -> numberDialog(e[1] + " — إزاحة رأسية (% من ارتفاع الصفحة)", "pg_" + k + "_y", 0, -100, 100,
+        l.add(I18n.t("↕  إزاحة رأسية:  {0}  (سالب = أعلى)", prefs.getInt("pg_" + k + "_y", 0)));
+        a.add(() -> numberDialog(I18n.t("{0} — إزاحة رأسية (% من ارتفاع الصفحة)", e[1]), "pg_" + k + "_y", 0, -100, 100,
                 "", null, this::applyPageCss, back, back));
-        l.add("🔍  الحجم:  " + prefs.getInt("pg_" + k + "_s", 100) + "%");
-        a.add(() -> numberDialog(e[1] + " — الحجم", "pg_" + k + "_s", 100, 20, 300, "%", null,
+        l.add(I18n.t("🔍  الحجم:  {0}%", prefs.getInt("pg_" + k + "_s", 100)));
+        a.add(() -> numberDialog(I18n.t("{0} — الحجم", e[1]), "pg_" + k + "_s", 100, 20, 300, "%", null,
                 this::applyPageCss, back, back));
-        l.add("👁  الإخفاء:  " + (prefs.getBoolean("pg_" + k + "_h", false) ? "مخفي" : "ظاهر"));
+        l.add(I18n.t("👁  الإخفاء:  {0}", prefs.getBoolean("pg_" + k + "_h", false) ? I18n.t("مخفي") : I18n.t("ظاهر")));
         a.add(() -> {
             prefs.edit().putBoolean("pg_" + k + "_h", !prefs.getBoolean("pg_" + k + "_h", false)).apply();
             applyPageCss();
             showPageElement(e);
         });
-        l.add("↩  إعادة هذا العنصر لمكانه");
+        l.add(I18n.t("↩  إعادة هذا العنصر لمكانه"));
         a.add(() -> {
             prefs.edit().remove("pg_" + k + "_x").remove("pg_" + k + "_y").remove("pg_" + k + "_s")
                     .remove("pg_" + k + "_h").apply();
@@ -12236,7 +12279,7 @@ public class MainActivity extends Activity {
 
     /** Dumps the live page's element tree (ids, classes, boxes) so it can be shared and analysed. */
     private void inspectPage() {
-        toast("جارٍ فحص الصفحة…");
+        toast(I18n.t("جارٍ فحص الصفحة…"));
         webView.evaluateJavascript(JS_DOM, v -> {
             String r = v == null ? "" : v;
             try {
@@ -12246,7 +12289,7 @@ public class MainActivity extends Activity {
             domDump = r;
             AppLog.info("DOM", "dumped " + r.length() + " chars");
             if (r.length() < 20) {
-                toast("لم أحصل على بنية الصفحة (هل الصفحة محمّلة؟)");
+                toast(I18n.t("لم أحصل على بنية الصفحة (هل الصفحة محمّلة؟)"));
             } else {
                 startLogServer();
             }
@@ -12282,7 +12325,7 @@ public class MainActivity extends Activity {
     private void startLogServer() {
         final String ip = localIp();
         if (ip == null) {
-            toast("لا يوجد اتصال شبكة محلي");
+            toast(I18n.t("لا يوجد اتصال شبكة محلي"));
             return;
         }
         stopLogServer();
@@ -12301,17 +12344,16 @@ public class MainActivity extends Activity {
                             boolean ok = line != null && line.startsWith("GET /" + token);
                             boolean raw = ok && line.startsWith("GET /" + token + "/raw");
                             String rep = ok ? reportText() : "not found";
-                            String page = raw || !ok ? rep : "<!doctype html><html dir=rtl><meta charset=utf-8>"
-                                    + "<meta name=viewport content='width=device-width,initial-scale=1'>"
-                                    + "<body style='font-family:sans-serif;margin:8px'>"
-                                    + "<button id=b style='font-size:20px;padding:10px 18px' onclick='c()'>📋 نسخ التقرير كاملاً</button> "
-                                    + "<a href='/" + token + "/raw'>نص خام</a>"
-                                    + "<textarea id=t readonly style='width:100%;height:82vh;direction:ltr;margin-top:8px'>"
-                                    + rep.replace("&", "&amp;").replace("<", "&lt;") + "</textarea>"
-                                    + "<script>function c(){var t=document.getElementById('t');t.focus();t.select();"
-                                    + "var ok=false;try{ok=document.execCommand('copy');}catch(e){}"
-                                    + "if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t.value);ok=true;}"
-                                    + "document.getElementById('b').textContent=ok?'✓ تم النسخ':'حدّد النص وانسخه يدوياً';}</script>";
+                            String page = raw || !ok ? rep : "<!doctype html><html " + I18n.html()
+                    + "><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><body style='font-family:sans-serif;margin:8px'><button id=b style='font-size:20px;padding:10px 18px' onclick='c()'>"
+                    + I18n.t("📋 نسخ التقرير كاملاً")
+                    + "</button>"
+                    + " " + "<a href='/" + token + "/raw'>" + I18n.t("نص خام") + "</a><textarea id=t readonly style='width:100%;height:82vh;direction:ltr;margin-top:8px'>" + rep.replace("&", "&amp;").replace("<", "&lt;")
+                    + "</textarea><script>"
+                    + "function c(){var t=document.getElementById('t');t.focus();t.select();var ok=false;"
+                    + "try{ok=document.execCommand('copy');}catch(e){}if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t.value);"
+                    + "ok=true;}document.getElementById('b').textContent=ok?'" + I18n.t("✓ تم النسخ") + "':'"
+                    + I18n.t("حدّد النص وانسخه يدوياً") + "';}" + "</script>";
                             byte[] body = page.getBytes("UTF-8");
                             OutputStream o = c.getOutputStream();
                             o.write(("HTTP/1.1 " + (ok ? "200 OK" : "404 Not Found")
@@ -12329,11 +12371,11 @@ public class MainActivity extends Activity {
             }, "logsrv").start();
             handler.postDelayed(this::stopLogServer, 10L * 60 * 1000);
             AppLog.info("LOGSRV", "started on " + ip + ":8765");
-            showQr("مشاركة السجل", "امسح الرمز أو افتح الرابط من الجوال/الكمبيوتر على نفس الواي فاي. ينتهي بعد 10 دقائق.",
+            showQr(I18n.t("مشاركة السجل"), I18n.t("امسح الرمز أو افتح الرابط من الجوال/الكمبيوتر على نفس الواي فاي. ينتهي بعد 10 دقائق."),
                     "http://" + ip + ":8765/" + token);
         } catch (Exception e) {
             AppLog.error("LOGSRV", "start failed", e);
-            toast("تعذّر تشغيل المشاركة");
+            toast(I18n.t("تعذّر تشغيل المشاركة"));
         }
     }
 
@@ -12364,8 +12406,8 @@ public class MainActivity extends Activity {
     private void showLinkInput() {
         final String ip = localIp();
         if (ip == null) {
-            toast("لا يوجد اتصال شبكة محلي — أدخل الروابط يدوياً");
-            promptText("روابط صور (https) مفصولة بمسافة", "https://…/image.jpg", prefs.getString("bg_links", ""),
+            toast(I18n.t("لا يوجد اتصال شبكة محلي — أدخل الروابط يدوياً"));
+            promptText(I18n.t("روابط صور (https) مفصولة بمسافة"), "https://…/image.jpg", prefs.getString("bg_links", ""),
                     v -> {
                         prefs.edit().putString("bg_links", v).apply();
                         showBgSettings();
@@ -12424,24 +12466,24 @@ public class MainActivity extends Activity {
                                     if (!fi.isEmpty()) ed.putInt("bg_src", prefs.getInt("bg_src", 0) | Backgrounds.OWN);
                                     if (!fv.isEmpty()) ed.putInt("bg_vsrc", prefs.getInt("bg_vsrc", 0) | Backgrounds.V_OWN);
                                     ed.apply();
-                                    toast("وصلت الروابط من الجوال ✓");
+                                    toast(I18n.t("وصلت الروابط من الجوال ✓"));
                                     if (bgEnabled()) bgFetch(false);
                                 });
-                                page = "<h2>✓ تم الحفظ (" + Backgrounds.links(imgs).size() + " صورة، "
-                                        + Backgrounds.links(vids).size() + " فيديو)</h2>";
+                                page = "<h2>"
+                    + I18n.t("✓ تم الحفظ ({0} صورة، {1} فيديو)", Backgrounds.links(imgs).size(), Backgrounds.links(vids).size()) + "</h2>";
                             } else if (ok) {
-                                page = "<h2>روابط الخلفية الخاصة</h2><form method=post action='/" + token + "'>"
-                                        + "<p>روابط الصور (رابط مباشر https، سطر لكل رابط):</p>"
-                                        + "<textarea name=i rows=6 style='width:100%;direction:ltr'>"
-                                        + esc(prefs.getString("bg_links", "").replace(" ", "\n")) + "</textarea>"
-                                        + "<p>روابط الفيديو (mp4 / webm):</p>"
-                                        + "<textarea name=v rows=6 style='width:100%;direction:ltr'>"
-                                        + esc(prefs.getString("bg_vlinks", "").replace(" ", "\n")) + "</textarea>"
-                                        + "<p><button style='font-size:22px;padding:12px 28px'>💾 حفظ</button></p></form>";
+                                page = "<h2>"
+                    + I18n.t("روابط الخلفية الخاصة") + "</h2><form method=post action='/" + token
+                    + "'><p>"
+                    + I18n.t("روابط الصور (رابط مباشر https، سطر لكل رابط):") + "</p><textarea name=i rows=6 style='width:100%;direction:ltr'>" + esc(prefs.getString("bg_links", "").replace(" ", "\n"))
+                    + "</textarea><p>"
+                    + I18n.t("روابط الفيديو (mp4 / webm):") + "</p><textarea name=v rows=6 style='width:100%;direction:ltr'>" + esc(prefs.getString("bg_vlinks", "").replace(" ", "\n"))
+                    + "</textarea><p><button style='font-size:22px;padding:12px 28px'>"
+                    + I18n.t("💾 حفظ") + "</button></p></form>";
                             } else {
                                 page = "not found";
                             }
-                            byte[] out = ("<!doctype html><html dir=rtl><meta charset=utf-8>"
+                            byte[] out = ("<!doctype html><html " + I18n.html() + "><meta charset=utf-8>"
                                     + "<meta name=viewport content='width=device-width,initial-scale=1'>"
                                     + "<body style='font-family:sans-serif;margin:14px'>" + page).getBytes("UTF-8");
                             OutputStream o = c.getOutputStream();
@@ -12461,7 +12503,7 @@ public class MainActivity extends Activity {
             handler.postDelayed(this::stopLinkServer, 15L * 60 * 1000);
         } catch (Exception e) {
             AppLog.error("LINKSRV", "start failed", e);
-            toast("تعذّر تشغيل خادم الروابط");
+            toast(I18n.t("تعذّر تشغيل خادم الروابط"));
             return;
         }
         LinearLayout box = new LinearLayout(this);
@@ -12479,28 +12521,28 @@ public class MainActivity extends Activity {
             AppLog.error("LINKSRV", "qr failed", e);
         }
         TextView t = text(13, false);
-        t.setText("على الجوال (نفس الواي فاي) افتح هذا العنوان أو امسح الرمز:");
+        t.setText(I18n.t("على الجوال (نفس الواي فاي) افتح هذا العنوان أو امسح الرمز:"));
         t.setGravity(Gravity.CENTER);
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(I18n.textDir());
         box.addView(t);
         box.addView(addressView(addr));
         box.addView(qr, new LinearLayout.LayoutParams(dp(170), dp(170)));
         TextView t2 = text(13, false);
-        t2.setText("ثم الصق الروابط واضغط «حفظ» — تصل هنا فوراً.");
+        t2.setText(I18n.t("ثم الصق الروابط واضغط «حفظ» — تصل هنا فوراً."));
         t2.setGravity(Gravity.CENTER);
-        t2.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t2.setTextDirection(I18n.textDir());
         box.addView(t2);
         ScrollView lsv = new ScrollView(this);
         lsv.addView(box);
-        dialog("إضافة روابط من الجوال").setView(lsv)
-                .setNegativeButton("إلغاء", (d, w) -> stopLinkServer())
-                .setPositiveButton("تم", (d, w) -> {
+        dialog(I18n.t("إضافة روابط من الجوال")).setView(lsv)
+                .setNegativeButton(I18n.t("إلغاء"), (d, w) -> stopLinkServer())
+                .setPositiveButton(I18n.t("تم"), (d, w) -> {
                     stopLinkServer();
                     showBgSettings();
                 })
-                .setNeutralButton("إدخال يدوي", (d, w) -> {
+                .setNeutralButton(I18n.t("إدخال يدوي"), (d, w) -> {
                     stopLinkServer();
-                    promptText("روابط صور (https) مفصولة بمسافة", "https://…/image.jpg",
+                    promptText(I18n.t("روابط صور (https) مفصولة بمسافة"), "https://…/image.jpg",
                             prefs.getString("bg_links", ""), v -> {
                                 prefs.edit().putString("bg_links", v).apply();
                                 showBgSettings();
@@ -12839,10 +12881,10 @@ public class MainActivity extends Activity {
         String msg;
         if (favs.contains(a.pkg)) {
             favs.remove(a.pkg);
-            msg = "حُذف من المفضلة: ";
+            msg = I18n.t("حُذف من المفضلة: ");
         } else {
             favs.add(a.pkg);
-            msg = "أُضيف إلى المفضلة ★: ";
+            msg = I18n.t("أُضيف إلى المفضلة ★: ");
         }
         saveList("favs", favs);
         toast(msg + a.label);
@@ -12853,13 +12895,13 @@ public class MainActivity extends Activity {
         int idx = indexOfPkg(listFor(tab()), a.pkg);
         if (!hidden.contains(a.pkg)) hidden.add(a.pkg);
         saveList("hidden", hidden);
-        toast("أُخفي: " + a.label + " (يُعاد من ⚙ ← التطبيقات المخفية)");
+        toast(I18n.t("أُخفي: {0} (يُعاد من ⚙ ← التطبيقات المخفية)", a.label));
         showTab(currentTab, idx);
     }
 
     private void showHiddenDialog() {
         if (hidden.isEmpty()) {
-            toast("لا توجد تطبيقات مخفية");
+            toast(I18n.t("لا توجد تطبيقات مخفية"));
             return;
         }
         final List<String> pkgs = new ArrayList<>(hidden);
@@ -12868,10 +12910,10 @@ public class MainActivity extends Activity {
             AppEntry a = byPkg.get(pkgs.get(i));
             items[i] = a != null ? a.label : pkgs.get(i);
         }
-        dialog("اضغط على تطبيق لإظهاره").setItems(items, (d, which) -> {
+        dialog(I18n.t("اضغط على تطبيق لإظهاره")).setItems(items, (d, which) -> {
             hidden.remove(pkgs.get(which));
             saveList("hidden", hidden);
-            toast("تم إظهاره");
+            toast(I18n.t("تم إظهاره"));
             showTab(currentTab, -1);
         }).show();
     }
@@ -12931,15 +12973,21 @@ public class MainActivity extends Activity {
             FileOutputStream out = new FileOutputStream(f);
             out.write(backupJson().toString(2).getBytes("UTF-8"));
             out.close();
-            dialog("تم النسخ الاحتياطي").setMessage("المفضلة والتصنيفات والترتيب والإعدادات حُفظت في:\n\n"
-                    + f.getAbsolutePath()
-                    + "\n\nلنقلها لجهاز آخر:\nadb pull " + f.getAbsolutePath()
-                    + "\n\nأو أرسلها بالبريد من «النسخ الاحتياطي وملفات التعريف»."
-                    + "\n\nللأمان: مفاتيح الوصول وروابط Alexa وHome Assistant لا تُحفظ في النسخة، وتبقى على هذا الجهاز فقط.")
-                    .setPositiveButton("حسناً", null).show();
+            dialog(I18n.t("تم النسخ الاحتياطي")).setMessage(I18n.t("المفضلة والتصنيفات والترتيب والإعدادات حُفظت في:\n"
+                        + "\n"
+                        + "{0}\n"
+                        + "\n"
+                        + "لنقلها لجهاز آخر:\n"
+                        + "adb pull {1}\n"
+                        + "\n"
+                        + "أو أرسلها بالبريد من «النسخ الاحتياطي وملفات التعريف».\n"
+                        + "\n"
+                        + "للأمان: مفاتيح الوصول وروابط Alexa وHome Assistant لا تُحفظ في النسخة، وتبقى على هذا "
+                        + "الجهاز فقط.", f.getAbsolutePath(), f.getAbsolutePath()))
+                    .setPositiveButton(I18n.t("حسناً"), null).show();
         } catch (Exception e) {
             AppLog.error("BACKUP", "backup failed", e);
-            toast("فشل النسخ الاحتياطي");
+            toast(I18n.t("فشل النسخ الاحتياطي"));
         }
     }
 
@@ -13000,12 +13048,14 @@ public class MainActivity extends Activity {
 
     private void showBestLook() {
         final boolean undo = prefs.contains("look_undo");
-        showInfo("✨ أفضل شكل لهذه الشاشة",
-                "يرتّب الشاشة كما يراها من يثبّت التطبيق لأول مرة على هذا النوع من الأجهزة: الأوقات والبطاقات والشريط "
-                        + "بمقاسات تناسب الشاشة ولا تتداخل.\n\nيغيّر الشكل فقط (البطاقات، الخط، الشريط، أماكن العناصر) على هذا الجهاز وحده. "
-                        + "المسجد والأذان والقرآن والمفضلة وبقية الإعدادات تبقى كما هي، ويمكنك الرجوع لشكلك السابق من هنا.",
-                null, "تطبيق", this::applyBestLook, undo ? "رجوع لشكلي السابق" : null, undo ? this::undoBestLook : null,
-                "إلغاء", this::showGroupScreen);
+        showInfo(I18n.t("✨ أفضل شكل لهذه الشاشة"),
+                I18n.t("يرتّب الشاشة كما يراها من يثبّت التطبيق لأول مرة على هذا النوع من الأجهزة: الأوقات "
+                        + "والبطاقات والشريط بمقاسات تناسب الشاشة ولا تتداخل.\n"
+                        + "\n"
+                        + "يغيّر الشكل فقط (البطاقات، الخط، الشريط، أماكن العناصر) على هذا الجهاز وحده. المسجد "
+                        + "والأذان والقرآن والمفضلة وبقية الإعدادات تبقى كما هي، ويمكنك الرجوع لشكلك السابق من هنا."),
+                null, I18n.t("تطبيق"), this::applyBestLook, undo ? I18n.t("رجوع لشكلي السابق") : null, undo ? this::undoBestLook : null,
+                I18n.t("إلغاء"), this::showGroupScreen);
     }
 
     private void applyBestLook() {
@@ -13048,9 +13098,9 @@ public class MainActivity extends Activity {
 
     // ---- profiles ("Ramadan", "Friday"…): built-in presets + the user's saved snapshots
 
-    private static final String[] PROFILE_NAMES = {"🌙 رمضان — خلفيات إسلامية وتغيير كل نصف ساعة",
+    private static final String[] PROFILE_NAMES = I18n.table(new String[] {"🌙 رمضان — خلفيات إسلامية وتغيير كل نصف ساعة",
             "🕌 الجمعة — صور المساجد وتعتيم خفيف", "🌌 ليلي هادئ — تعتيم عالٍ ولون أزرق",
-            "🧼 نظيف — خلفية Mawaqit الأصلية بلا صور"};
+            "🧼 نظيف — خلفية Mawaqit الأصلية بلا صور"});
 
     private JSONObject builtinProfile(int i) throws Exception {
         JSONObject o = new JSONObject();
@@ -13074,46 +13124,46 @@ public class MainActivity extends Activity {
     private void showBackupMenu() {
         final List<String> l = new ArrayList<>();
         final List<Runnable> a = new ArrayList<>();
-        l.add("🎭  ملفات التعريف (رمضان، الجمعة…)");
+        l.add(I18n.t("🎭  ملفات التعريف (رمضان، الجمعة…)"));
         a.add(this::showProfiles);
-        l.add("📤  نسخ احتياطي كامل إلى ملف الآن");
+        l.add(I18n.t("📤  نسخ احتياطي كامل إلى ملف الآن"));
         a.add(this::backupSettings);
-        l.add("📥  استعادة من الملف");
+        l.add(I18n.t("📥  استعادة من الملف"));
         a.add(this::restoreSettings);
-        l.add("📧  إرسال النسخة الاحتياطية بالبريد");
+        l.add(I18n.t("📧  إرسال النسخة الاحتياطية بالبريد"));
         a.add(() -> {
             try {
                 sendMail(backupJson().toString(2));
             } catch (Exception e) {
-                toast("تعذّر");
+                toast(I18n.t("تعذّر"));
             }
         });
-        l.add("📋  نسخ النسخة الاحتياطية (للصق)");
+        l.add(I18n.t("📋  نسخ النسخة الاحتياطية (للصق)"));
         a.add(() -> {
             try {
                 ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(
                         android.content.ClipData.newPlainText("Mawaqit Home backup", backupJson().toString(2)));
-                toast("تم النسخ ✓");
+                toast(I18n.t("تم النسخ ✓"));
             } catch (Exception e) {
-                toast("تعذّر النسخ");
+                toast(I18n.t("تعذّر النسخ"));
             }
         });
-        l.add("📝  استعادة من نص ملصوق");
-        a.add(() -> promptText("الصق نص النسخة الاحتياطية", "{ … }", "", v -> {
+        l.add(I18n.t("📝  استعادة من نص ملصوق"));
+        a.add(() -> promptText(I18n.t("الصق نص النسخة الاحتياطية"), "{ … }", "", v -> {
             try {
                 restoreJson(new JSONObject(v.trim()));
-                toast("تمت الاستعادة");
+                toast(I18n.t("تمت الاستعادة"));
                 recreate();
             } catch (Exception e) {
-                toast("النص غير صالح");
+                toast(I18n.t("النص غير صالح"));
             }
         }));
-        l.add("🕒  نسخ احتياطي تلقائي يومي:  " + onOff(prefs.getBoolean("auto_backup", true)));
+        l.add(I18n.t("🕒  نسخ احتياطي تلقائي يومي:  {0}", onOff(prefs.getBoolean("auto_backup", true))));
         a.add(() -> {
             prefs.edit().putBoolean("auto_backup", !prefs.getBoolean("auto_backup", true)).apply();
             showBackupMenu();
         });
-        menu("النسخ الاحتياطي وملفات التعريف", l, a, this::backToGroup);
+        menu(I18n.t("النسخ الاحتياطي وملفات التعريف"), l, a, this::backToGroup);
     }
 
     private void showProfiles() {
@@ -13122,17 +13172,17 @@ public class MainActivity extends Activity {
         for (int i = 0; i < PROFILE_NAMES.length; i++) {
             final int idx = i;
             l.add(PROFILE_NAMES[i]);
-            a.add(() -> dialog(PROFILE_NAMES[idx]).setMessage("يغيّر إعدادات الخلفية والألوان فقط، وبقية إعداداتك تبقى كما هي. "
-                    + "يمكنك الرجوع بحفظ إعداداتك الحالية كملف قبل ذلك.")
-                    .setPositiveButton("تطبيق", (d, w) -> {
+            a.add(() -> dialog(PROFILE_NAMES[idx]).setMessage(I18n.t("يغيّر إعدادات الخلفية والألوان فقط، وبقية إعداداتك تبقى كما هي. يمكنك الرجوع بحفظ إعداداتك "
+                        + "الحالية كملف قبل ذلك."))
+                    .setPositiveButton(I18n.t("تطبيق"), (d, w) -> {
                         try {
                             applyJson(builtinProfile(idx), true);
-                            toast("طُبّق الملف");
+                            toast(I18n.t("طُبّق الملف"));
                             recreate();
                         } catch (Exception e) {
-                            toast("تعذّر");
+                            toast(I18n.t("تعذّر"));
                         }
-                    }).setNegativeButton("رجوع", (d, w) -> showProfiles()).show());
+                    }).setNegativeButton(I18n.t("رجوع"), (d, w) -> showProfiles()).show());
         }
         JSONObject saved;
         try {
@@ -13145,46 +13195,44 @@ public class MainActivity extends Activity {
         while (it.hasNext()) {
             final String nm = it.next();
             l.add("💾  " + nm);
-            a.add(() -> dialog(nm).setMessage("ملف محفوظ من إعداداتك: كل الإعدادات التي كانت وقت الحفظ.")
-                    .setPositiveButton("تطبيق", (d, w) -> {
+            a.add(() -> dialog(nm).setMessage(I18n.t("ملف محفوظ من إعداداتك: كل الإعدادات التي كانت وقت الحفظ."))
+                    .setPositiveButton(I18n.t("تطبيق"), (d, w) -> {
                         try {
                             applyFullProfile(sv.getJSONObject(nm));
-                            toast("طُبّق الملف");
+                            toast(I18n.t("طُبّق الملف"));
                             recreate();
                         } catch (Exception e) {
-                            toast("تعذّر");
+                            toast(I18n.t("تعذّر"));
                         }
                     })
-                    .setNeutralButton("حذف", (d, w) -> {
+                    .setNeutralButton(I18n.t("حذف"), (d, w) -> {
                         sv.remove(nm);
                         prefs.edit().putString("profiles", sv.toString()).apply();
                         showProfiles();
                     })
-                    .setNegativeButton("رجوع", (d, w) -> showProfiles()).show());
+                    .setNegativeButton(I18n.t("رجوع"), (d, w) -> showProfiles()).show());
         }
-        l.add("➕  حفظ إعداداتي الحالية كملف جديد");
-        a.add(() -> promptText("اسم الملف", "مثلاً: رمضان بيتي", "", v -> {
+        l.add(I18n.t("➕  حفظ إعداداتي الحالية كملف جديد"));
+        a.add(() -> promptText(I18n.t("اسم الملف"), I18n.t("مثلاً: رمضان بيتي"), "", v -> {
             String nm = v.trim();
             if (nm.isEmpty()) return;
             try {
                 sv.put(nm, BackupRules.strip(settingsJson(true)));
                 prefs.edit().putString("profiles", sv.toString()).apply();
-                toast("تم الحفظ ✓");
+                toast(I18n.t("تم الحفظ ✓"));
             } catch (Exception e) {
-                toast("تعذّر الحفظ");
+                toast(I18n.t("تعذّر الحفظ"));
             }
             showProfiles();
         }));
-        menu("ملفات التعريف", l, a, this::showBackupMenu);
+        menu(I18n.t("ملفات التعريف"), l, a, this::showBackupMenu);
     }
 
     private void restoreSettings() {
         File f = backupFile();
         if (!f.exists()) {
-            dialog("لا توجد نسخة احتياطية").setMessage("لم أجد الملف:\n" + f.getAbsolutePath()
-                    + "\n\nإذا كانت النسخة على الكمبيوتر:\nadb push mawaqit-home-backup.json "
-                    + f.getAbsolutePath())
-                    .setPositiveButton("حسناً", null).show();
+            dialog(I18n.t("لا توجد نسخة احتياطية")).setMessage(I18n.t("لم أجد الملف:\n{0}\n\nإذا كانت النسخة على الكمبيوتر:\nadb push mawaqit-home-backup.json {1}", f.getAbsolutePath(), f.getAbsolutePath()))
+                    .setPositiveButton(I18n.t("حسناً"), null).show();
             return;
         }
         try {
@@ -13192,11 +13240,11 @@ public class MainActivity extends Activity {
             String s = readAll(in);
             in.close();
             restoreJson(new JSONObject(s));
-            toast("تمت الاستعادة");
+            toast(I18n.t("تمت الاستعادة"));
             recreate();
         } catch (Exception e) {
             AppLog.error("BACKUP", "restore failed", e);
-            toast("فشلت الاستعادة: الملف غير صالح");
+            toast(I18n.t("فشلت الاستعادة: الملف غير صالح"));
         }
     }
 

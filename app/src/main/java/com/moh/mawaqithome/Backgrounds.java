@@ -183,7 +183,7 @@ final class Backgrounds {
         List<String> links = links(own);
         if (links.isEmpty()) return null;
         String u = links.get(rnd.nextInt(links.size()));
-        return new String[]{u, "رابط خاص"};
+        return new String[]{u, I18n.t("رابط خاص")};
     }
 
     static List<String> links(String raw) {
@@ -280,7 +280,7 @@ final class Backgrounds {
         if (src == V_OWN) {
             List<String> links = links(own);
             if (links.isEmpty()) return null;
-            return new String[]{links.get(rnd.nextInt(links.size())), "رابط خاص"};
+            return new String[]{links.get(rnd.nextInt(links.size())), I18n.t("رابط خاص")};
         }
         if (src == V_PIXABAY) {
             String j = get("https://pixabay.com/api/videos/?key=" + java.net.URLEncoder.encode(key.trim(), "UTF-8")
@@ -382,7 +382,7 @@ final class Backgrounds {
         h.setRequestProperty("User-Agent", UA);
         h.setRequestProperty("Authorization", key);
         int code = h.getResponseCode();
-        if (code != 200) throw new Exception("HTTP " + code + (code == 401 ? " (مفتاح Pexels غير صحيح)" : ""));
+        if (code != 200) throw new Exception("HTTP " + code + (code == 401 ? I18n.t(" (مفتاح Pexels غير صحيح)") : ""));
         return h;
     }
 

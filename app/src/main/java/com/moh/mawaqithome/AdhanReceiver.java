@@ -62,7 +62,7 @@ public class AdhanReceiver extends BroadcastReceiver {
                     i.putExtra("adhan_target", fTarget);
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
                             | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-                    WakeUtil.bringToFront(ctx, i, "حان وقت الأذان");
+                    WakeUtil.bringToFront(ctx, i, I18n.t("حان وقت الأذان"));
                 } catch (Exception e) {
                     AppLog.error("ADHAN", "start failed", e);
                 } finally {

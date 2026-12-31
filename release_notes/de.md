@@ -1,5 +1,4 @@
-- ADB auf dem Fire TV Stick ohne zweites Gerät: „TV und Gerät → ADB-Brücke“. Der Weg über ein Hilfsgerät entfällt.
-- Eigene Einstellungsseiten für Adhan, Iqama, Koran und Adhkar.
-- Wähle, was nach Adhan, Iqama, Lesung und Adhkar passiert.
-- Mitteilungen zu Gebet und Lesung, wenn die App nicht sichtbar ist.
-- Moschee beim ersten Start mit dem Handy auswählen.
+- Die App gibt es jetzt auf Arabisch, Deutsch und Englisch.
+- Sprache wählen: „الشاشة والمظهر ← اللغة / Language“. Sie wechselt sofort und gilt nur für dieses Gerät.
+- Ein Gerät, das schon genutzt wird, bleibt arabisch, bis du die Sprache änderst.
+- Koran, Adhkar und Dua bleiben arabisch.

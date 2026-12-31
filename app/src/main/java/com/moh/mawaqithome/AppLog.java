@@ -190,7 +190,7 @@ public final class AppLog {
     }
 
     public static synchronized String tail(int maxLines) {
-        if (file == null || !file.exists()) return "(السجل فارغ)";
+        if (file == null || !file.exists()) return I18n.t("(السجل فارغ)");
         try {
             FileInputStream in = new FileInputStream(file);
             byte[] data = new byte[(int) file.length()];
@@ -202,7 +202,7 @@ public final class AppLog {
             for (int i = Math.max(0, lines.length - maxLines); i < lines.length; i++) out.add(lines[i]);
             return android.text.TextUtils.join("\n", out);
         } catch (Exception e) {
-            return "(تعذّرت قراءة السجل)";
+            return I18n.t("(تعذّرت قراءة السجل)");
         }
     }
 

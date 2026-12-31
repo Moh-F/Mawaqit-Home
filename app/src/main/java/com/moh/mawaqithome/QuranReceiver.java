@@ -26,7 +26,7 @@ public class QuranReceiver extends BroadcastReceiver {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
                     | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             org.json.JSONObject o = QuranSched.find(WakeScheduler.prefs(ctx), id);
-            WakeUtil.bringToFront(ctx, i, o == null ? "قراءة القرآن" : "سوف تبدأ " + MainActivity.readingName(o) + " بعد قليل");
+            WakeUtil.bringToFront(ctx, i, o == null ? I18n.t("قراءة القرآن") : I18n.t("سوف تبدأ {0} بعد قليل", MainActivity.readingName(o)));
         } catch (Exception e) {
             AppLog.error("QURAN", "start failed", e);
         } finally {

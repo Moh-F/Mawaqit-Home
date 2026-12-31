@@ -97,8 +97,8 @@ final class Notify {
             boolean prayer = id == ID_PRAYER || id == ID_TEST;
             Notification.Builder b;
             if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(new NotificationChannel(CH_PRAYER, "مواقيت الصلاة", NotificationManager.IMPORTANCE_HIGH));
-                nm.createNotificationChannel(new NotificationChannel(CH_INFO, "القراءة والأذكار والمناسبات والتحديثات",
+                nm.createNotificationChannel(new NotificationChannel(CH_PRAYER, I18n.t("مواقيت الصلاة"), NotificationManager.IMPORTANCE_HIGH));
+                nm.createNotificationChannel(new NotificationChannel(CH_INFO, I18n.t("القراءة والأذكار والمناسبات والتحديثات"),
                         NotificationManager.IMPORTANCE_DEFAULT));
                 b = new Notification.Builder(c, prayer ? CH_PRAYER : CH_INFO);
                 if (ttlMs > 0) b.setTimeoutAfter(ttlMs);

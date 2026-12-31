@@ -235,7 +235,7 @@ final class SamsungTv {
         int code = launch(ip);
         String ws = wsLaunch(ip);
         boolean ok = (code >= 200 && code <= 299) || ws.isEmpty();
-        return (ok ? "✓" : "✗") + " (REST " + code + "، " + (ws.isEmpty() ? "WS ✓" : ws) + ")";
+        return (ok ? "✓" : "✗") + " (REST " + code + I18n.comma() + (ws.isEmpty() ? "WS ✓" : ws) + ")";
     }
 
     /** Any answer from the TV's address (a refused connection counts: the TV's network is up). Returns the port, or 0. */
@@ -284,16 +284,16 @@ final class SamsungTv {
             s.how = "HDMI-CEC: " + CecProbe.label(s.cec);
         } else if (s.info != null && isOn(s.info)) {
             s.on = true;
-            s.how = "الشبكة: يعمل";
+            s.how = I18n.t("الشبكة: يعمل");
         } else if (CecProbe.isOff(s.cec)) {
             s.how = "HDMI-CEC: " + CecProbe.label(s.cec);
         } else if (s.info != null) {
-            s.how = "الشبكة: في وضع الاستعداد";
+            s.how = I18n.t("الشبكة: في وضع الاستعداد");
         } else {
             int port = reachable(ip);
             s.on = port > 0;
-            s.how = (cec ? "HDMI-CEC: " + CecProbe.label(s.cec) + "، " : "")
-                    + (s.on ? "يرد على الشبكة (منفذ " + port + ")" : "لا يرد على الشبكة");
+            s.how = (cec ? "HDMI-CEC: " + CecProbe.label(s.cec) + I18n.comma() : "")
+                    + (s.on ? I18n.t("يرد على الشبكة (منفذ {0})", port) : I18n.t("لا يرد على الشبكة"));
         }
         return s;
     }
@@ -301,11 +301,11 @@ final class SamsungTv {
     /** Checks the TV now: on/off (HDMI-CEC and network) and the MAC (from the menu). Runs on a worker thread. */
     static String probe(Context ctx, SharedPreferences p) {
         String ip = p.getString("stv_ip", "").trim();
-        if (!validIp(ip)) return "عنوان غير صالح";
+        if (!validIp(ip)) return I18n.t("عنوان غير صالح");
         State st = state(ctx, p, ip);
         JSONObject d = st.info == null ? null : st.info.optJSONObject("device");
         String name = d == null ? "" : d.optString("name", d.optString("modelName", ""));
-        String r = (st.on ? "✓ التلفاز يعمل" : "التلفاز مطفأ") + (name.isEmpty() ? "" : " — " + name) + " (" + st.how + ")";
+        String r = (st.on ? I18n.t("✓ التلفاز يعمل") : I18n.t("التلفاز مطفأ")) + (name.isEmpty() ? "" : " — " + name) + " (" + st.how + ")";
         AppLog.info("STV", "probe " + ip + ": " + r);
         return r;
     }
@@ -326,12 +326,12 @@ final class SamsungTv {
             try {
                 State st = state(ctx, p, ip);
                 if (st.on) {
-                    res = "كان يعمل (" + st.how + ")" + (test ? "، فتح التطبيق: " + openDetail(ip) : "، لا تشغيل ولا تبديل منفذ");
+                    res = I18n.t("كان يعمل ({0}){1}", st.how, test ? I18n.t("، فتح التطبيق: {0}", openDetail(ip)) : I18n.t("، لا تشغيل ولا تبديل منفذ"));
                 } else {
                     String mac = p.getString("stv_mac", "");
                     boolean cec = HaHook.cecOn(ctx, p), wol = validMac(mac);
                     if (!cec && !wol) {
-                        res = "مطفأ (" + st.how + ")، MAC غير معروف ولا HDMI-CEC — افتح الإعداد مرة والتلفاز يعمل";
+                        res = I18n.t("مطفأ ({0})، MAC غير معروف ولا HDMI-CEC — افتح الإعداد مرة والتلفاز يعمل", st.how);
                     } else {
                         long t0 = System.currentTimeMillis(), end = t0 + 90_000L, nextCec = 0;
                         JSONObject up = null;
@@ -361,8 +361,9 @@ final class SamsungTv {
                         learnMac(p, up);
                         if (!isOn(up)) {
                             res = cecUp
-                                    ? "استيقظ (HDMI-CEC) بعد " + secs + " ث، لكن الشبكة لا ترد فلم يُفتح التطبيق من هنا (تطبيق التلفاز يظهر بنفسه عند الأذان)"
-                                    : "مطفأ (" + st.how + ")، لم يستيقظ خلال 90 ث" + (cec ? " (HDMI-CEC" + (wol ? " + الشبكة)" : ")") : " (هل «Power On with Mobile» مفعّل؟)");
+                                    ? I18n.t("استيقظ (HDMI-CEC) بعد {0} ث، لكن الشبكة لا ترد فلم يُفتح التطبيق من هنا (تطبيق التلفاز "
+                        + "يظهر بنفسه عند الأذان)", secs)
+                                    : I18n.t("مطفأ ({0})، لم يستيقظ خلال 90 ث{1}", st.how, cec ? " (HDMI-CEC" + (wol ? I18n.t(" + الشبكة)") : ")") : I18n.t(" (هل «Power On with Mobile» مفعّل؟)"));
                         } else {
                             AppLog.info("STV", why + ": TV awake after " + secs + " s");
                             Thread.sleep(6000L);                         // let the TV finish starting (and a CEC input switch land)
@@ -377,12 +378,12 @@ final class SamsungTv {
                                 Thread.sleep(10_000L);
                                 openDetail(ip);
                             }
-                            res = "كان مطفأ (" + st.how + ")، استيقظ" + (cec ? " (HDMI-CEC)" : " (الشبكة)") + " بعد " + secs + " ث، فتح التطبيق: " + r;
+                            res = I18n.t("كان مطفأ ({0})، استيقظ{1} بعد {2} ث، فتح التطبيق: {3}", st.how, cec ? " (HDMI-CEC)" : I18n.t(" (الشبكة)"), secs, r);
                         }
                     }
                 }
             } catch (Exception e) {
-                res = "خطأ: " + e.getMessage();
+                res = I18n.t("خطأ: {0}", e.getMessage());
                 AppLog.error("STV", "wake failed", e);
             }
             AppLog.info("STV", why + " (" + ip + "): " + res);

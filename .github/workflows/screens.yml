@@ -7,6 +7,8 @@ on:
       - 'app/src/main/java/com/moh/mawaqithome/MainActivity.java'
       - 'app/src/main/java/com/moh/mawaqithome/*Layout.java'
       - 'app/src/main/java/com/moh/mawaqithome/Look*.java'
+      - 'app/src/main/java/com/moh/mawaqithome/I18n.java'
+      - 'app/src/main/assets/i18n/**'
       - 'tools/screens/**'
       - '.github/workflows/screens.yml'
   workflow_dispatch:
@@ -24,6 +26,7 @@ jobs:
       matrix:
         include:
           - { kind: phone-up, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
+          - { kind: phone-lang, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: phone-wide, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: screen, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }
           - { kind: tablet7, image: 'system-images;android-34;google_apis;x86_64', device: pixel_6 }

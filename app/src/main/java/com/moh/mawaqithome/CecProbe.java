@@ -48,12 +48,12 @@ public final class CecProbe {
 
     static String label(int st) {
         switch (st) {
-            case ON: return "يعمل";
-            case STANDBY: return "استعداد (مطفأ)";
-            case TO_ON: return "يشتغل الآن";
-            case TO_STANDBY: return "ينطفئ الآن";
-            case UNKNOWN: return "لا يرد";
-            default: return "تعذّر الفحص";
+            case ON: return I18n.t("يعمل");
+            case STANDBY: return I18n.t("استعداد (مطفأ)");
+            case TO_ON: return I18n.t("يشتغل الآن");
+            case TO_STANDBY: return I18n.t("ينطفئ الآن");
+            case UNKNOWN: return I18n.t("لا يرد");
+            default: return I18n.t("تعذّر الفحص");
         }
     }
 
