@@ -2,7 +2,7 @@
 (function (root) {
     'use strict';
     var C = MHCore, D = MHData, K = Menu.K, $ = UI.$;
-    var VERSION = '1.21.1';
+    var VERSION = '1.22.0';
 
     var SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-3, 3], [-3, 0], [-3, -3], [0, -3], [3, -3]];
 
@@ -24,7 +24,8 @@
         nightLiftUntil: 0,
         backAt: 0,
         pageLoadedAt: 0,
-        itemDone: {}
+        itemDone: {},
+        late: {}
     };
 
     // ---------------------------------------------------------------- network
@@ -342,7 +343,63 @@
 
     function allItems() {
         var q = Store.get('quran_on') ? (Store.get('quran_items') || []).filter(function (o) { return o.on !== false; }) : [];
-        return azkarItems().concat(q);
+        return azkarItems().concat(q, khatmaItems());
+    }
+
+    // ---------------------------------------------------------------- khatma (rules in js/khatma.js)
+    /** First day of the khatma (midnight). One that waits for Ramadan follows the Hijri date until Ramadan is here. */
+    function khatmaStart(now) {
+        if (!Store.get('kh_ram')) return Store.get('kh_start') || Khatma.midnight(now);
+        var adj = App.hijriAdj();
+        if (C.gregToHijri(new Date(now), adj)[1] !== 9) return C.nextHijri(9, 1, adj, now);
+        Store.set('kh_ram', false);
+        Store.set('kh_start', Khatma.midnight(now));
+        return Khatma.midnight(now);
+    }
+
+    /** Its readings as schedule items; the part of the Quran is worked out when one starts (khatmaPart). */
+    function khatmaItems() {
+        if (!Store.get('kh_on')) return [];
+        var from = khatmaStart(Date.now());
+        return (Store.get('kh_times') || []).slice(0, 10).map(function (o, i) {
+            return {id: 9000100 + i, kh: true, from: from, t: o.t, p: o.p, h: o.h, d: 127, on: true};
+        });
+    }
+
+    /** The plan for the reading o (null = one started by hand now): see Khatma.plan. */
+    function khatmaPlan(o, now) {
+        var t = st.pd && st.pd.times, min = o ? C.itemMinute(o, t) : -1;
+        return Khatma.plan({pos: Store.get('kh_pos'), start: khatmaStart(now), days: Store.get('kh_days'), catchUp: Store.get('kh_catch'),
+            mins: (Store.get('kh_times') || []).map(function (x) { return C.itemMinute(x, t); })}, now, min < 0 ? undefined : min);
+    }
+
+    /** The surah part to read from place pos on, in a reading that ends at place to. */
+    function khatmaPart(pos, to) {
+        var x = Khatma.part(D.AYAHS, pos, to);
+        return {s: x.s, a: x.a, b: x.b, r: Store.get('kh_r'), v: Store.get('kh_v'), kh: true, to: to};
+    }
+
+    function readKhatma(o, byHand) {
+        var pl = khatmaPlan(o, Date.now());
+        Log.info('KHATMA', 'reading of ' + pl.pages + ' page(s) from page ' + Khatma.pageOf(Store.get('kh_pos')));
+        Player.quran(khatmaPart(Store.get('kh_pos'), pl.to), byHand);
+    }
+
+    /** The player is at ayah n of a khatma part (0 = behind its end). Keeps the place; returns the next part of this reading, or null. */
+    function khatmaAt(item, n) {
+        var pos = Khatma.posOf(D.AYAHS, item.s, n || item.b) + (n ? 0 : 1);
+        if (!n && item.khEnd) return null;                          // counted already
+        if (pos > Khatma.LAST) {
+            item.khEnd = true;
+            var again = Store.get('kh_rep'), now = Date.now();
+            Store.set('kh_pos', 1); Store.set('kh_done', Store.get('kh_done') + 1); Store.set('kh_last', now);
+            Store.set('kh_on', again); Store.set('kh_ram', false); Store.set('kh_start', Khatma.dayAfter(now, 1));
+            Log.info('KHATMA', 'finished' + (again ? ', a new one starts tomorrow' : ''));
+            scheduleAlarms();
+            return null;
+        }
+        if (Store.get('kh_pos') !== pos) Store.set('kh_pos', pos);
+        return !n && pos <= item.to ? khatmaPart(pos, item.to) : null;
     }
 
     function checkItems(now) {
@@ -350,14 +407,34 @@
         var d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
         allItems().forEach(function (o) {
             var im = C.itemMinute(o, t);
+            if (o.from && now < o.from) return;
             if (im < 0 || im !== m || !((o.d === undefined ? 127 : o.d) & (1 << d.getDay()))) return;
             var key = o.id + '@' + d.toDateString() + '@' + m;
             if (st.itemDone[key] || Store.get('item_last') === key) return;
-            if (Player.busy()) return;               // adhan / another reading first; retried next tick within the minute
-            st.itemDone[key] = 1;
-            Store.set('item_last', key);
-            if (o.z) Player.azkar(o, false); else Player.quran(o, false);
+            if (Player.busy()) {                     // adhan / another reading first; retried next tick within the minute
+                if (o.kh || Player.khatma()) st.late[key] = {o: o, until: now + 60 * 60000};      // a khatma reading and the rest wait for each other
+                return;
+            }
+            startItem(o, key);
         });
+        if (Player.busy()) return;
+        for (var k in st.late) {
+            var l = st.late[k];
+            if (now > l.until || st.itemDone[k]) { delete st.late[k]; continue; }
+            if (C.nearAdhan(timesOf, now, 5, 20) || Menu.isOpen()) return;
+            delete st.late[k];
+            Log.info('QURAN', 'item ' + l.o.id + ' starts late, something else was playing');
+            startItem(l.o, k);
+            return;
+        }
+    }
+
+    function timesOf(date) { var pd = st.conf ? C.parseConf(st.conf, date) : null; return pd && pd.times; }
+
+    function startItem(o, key) {
+        st.itemDone[key] = 1;
+        Store.set('item_last', key);
+        if (o.z) Player.azkar(o, false); else if (o.kh) readKhatma(o, false); else Player.quran(o, false);
     }
 
     // ---------------------------------------------------------------- text notices (before a scheduled reading, on return)
@@ -397,7 +474,7 @@
         }
         var it = Player.busy() ? null : noticeItem(now);
         if (!it) { notice(null); return; }
-        var what = it.o.z ? T('سوف تبدأ {0}', it.o.zt || T('الأذكار')) : T('سوف تبدأ قراءة سورة {0}', D.SURAHS[Math.max(1, Math.min(114, it.o.s || 1)) - 1]);
+        var what = it.o.z ? T('سوف تبدأ {0}', it.o.zt || T('الأذكار')) : it.o.kh ? T('سوف تبدأ قراءة ورد الختمة') : T('سوف تبدأ قراءة سورة {0}', D.SURAHS[Math.max(1, Math.min(114, it.o.s || 1)) - 1]);
         notice(UI.esc(T('{0} بعد قليل', what)) + '<span class="t">' + UI.numRuns(C.mmss(it.at - now)) + '</span>');
     }
 
@@ -1167,6 +1244,7 @@
                 var n = (Store.get('quran_items') || []).length;
                 return !Store.get('quran_on') ? T('متوقفة') : n ? T('العدد {0}', n) : T('سور تُقرأ وحدها في أوقات تختارها');
             }, showQuranSched),
+            page(T('ختمة القرآن'), khatmaLine, showKhatma),
             sec(T('التلاوة')),
             {label: T('القارئ الافتراضي'), go: true, value: function () { return reciterName(Store.get('q_reciter')); },
                 act: function () { pickReciter(Store.get('q_reciter'), function (k) { Store.set('q_reciter', k); back(); }, back); }},
@@ -1178,6 +1256,107 @@
             num(T('تعتيم الشاشة الرئيسية خلف القراءة'), 'q_bg', 40, 100, 5, '%', back, null, T('100% = خلفية سوداء بالكامل')),
             tog(T('سطر «OK: إيقاف مؤقت • رجوع: إنهاء»'), 'q_hint')
         ], showSettings);
+    }
+
+    // ---- khatma
+    function dayText(ms) { var d = new Date(ms); return T('{0} {1} {2}', D.DAY_NAMES[d.getDay()], d.getDate(), D.MONTHS[d.getMonth()]); }
+
+    function placeText(pos) {
+        var x = Khatma.at(D.AYAHS, pos);
+        return T('سورة {0}، الآية {1}', D.SURAHS[x.s - 1], x.a);
+    }
+
+    /** One line for the Quran page: off, waiting for its first day, or how far it is. */
+    function khatmaLine() {
+        if (!Store.get('kh_on')) return Store.get('kh_last') ? T('اكتملت آخر ختمة {0}', dayText(Store.get('kh_last'))) : T('القرآن كاملاً مقسّماً على أيام تختارها، وكل قراءة تكمل من حيث توقفت');
+        var s = khatmaStart(Date.now());
+        if (s > Date.now()) return T('تبدأ {0}', dayText(s));
+        return T('صفحة {0} من {1}', Khatma.pageOf(Store.get('kh_pos')), Khatma.PAGES);
+    }
+
+    /** Switched on, or from the beginning again: the days count from today while nothing was read yet. */
+    function khatmaBegin() {
+        if (!Store.get('kh_ram') && (Store.get('kh_pos') === 1 || !Store.get('kh_start'))) Store.set('kh_start', Khatma.midnight(Date.now()));
+        scheduleAlarms();
+    }
+
+    /** Everything about the khatma, inside the Quran tab. */
+    function showKhatma() {
+        var back = showKhatma;
+        var DAYS = [[7, T('أسبوع')], [10, T('10 أيام')], [15, T('15 يوماً')], [29, T('29 يوماً (رمضان)')], [30, T('30 يوماً')], [60, T('شهران')], [90, T('3 أشهر')], [180, T('6 أشهر')], [365, T('سنة')]];
+        Menu.open(T('ختمة القرآن'), [
+            {info: true, label: function () {
+                var pos = Store.get('kh_pos'), now = Date.now(), n = (Store.get('kh_times') || []).length, done = Store.get('kh_done');
+                var txt = T('الموضع: {0}\nالجزء {1}   •   الصفحة {2} من {3}', placeText(pos), Khatma.juzOf(pos), Khatma.pageOf(pos), Khatma.PAGES);
+                if (!n) return txt + '\n' + T('لا أوقات قراءة بعد: أضف وقتاً من «أوقات القراءة»');
+                var p = khatmaPlan(null, now), s = khatmaStart(now);
+                txt += '\n' + T('صفحات كل قراءة: {0} (حوالي {1} دقيقة)', p.pages, p.pages * Khatma.MIN_PER_PAGE);
+                txt += '\n' + (s > now ? T('تبدأ {0} وتنتهي {1}', dayText(s), dayText(p.end)) : T('تنتهي {0}', dayText(p.end))) + (p.late ? T('   •   بعد الموعد بسبب قراءات فاتت') : '');
+                return done ? txt + '   •   ' + T('ختمات مكتملة: {0}', done) : txt;
+            }},
+            tog(T('تشغيل الختمة'), 'kh_on', function () { if (Store.get('kh_on')) khatmaBegin(); else scheduleAlarms(); back(); }, T('القراءات تبدأ وحدها في أوقاتها')),
+            {label: T('اقرأ الورد التالي الآن'), sub: T('يُحسب من الختمة'), act: function () { Menu.close(); hideStrip(); readKhatma(null, true); }},
+            sec(T('الخطة')),
+            {label: T('مدة الختمة'), go: true, value: function () { return T('{0} يوم', Store.get('kh_days')); }, act: function () {
+                Menu.choice(T('مدة الختمة'), DAYS.map(function (x) { return x[1]; }).concat(T('عدد آخر…')), DAYS.map(function (x) { return x[0]; }).indexOf(Store.get('kh_days')), function (i) {
+                    if (i === DAYS.length) { Menu.number(T('عدد الأيام'), 'kh_days', 1, 1000, 1, '', back, scheduleAlarms); return; }
+                    Store.set('kh_days', DAYS[i][0]); scheduleAlarms(); back();
+                }, back);
+            }},
+            {label: T('تبدأ الختمة'), go: true, sub: Store.get('kh_ram') ? T('حسب التاريخ الهجري في التطبيق') : null, value: function () { return Store.get('kh_ram') ? T('مع أول رمضان') : dayText(khatmaStart(Date.now())); }, act: function () {
+                Menu.choice(T('تبدأ الختمة'), [T('اليوم'), T('غداً'), T('مع أول رمضان')], Store.get('kh_ram') ? 2 : -1, function (i) {
+                    Store.set('kh_ram', i === 2);
+                    if (i < 2) Store.set('kh_start', Khatma.dayAfter(Date.now(), i));
+                    scheduleAlarms(); back();
+                }, back);
+            }},
+            page(T('أوقات القراءة'), function () { return (Store.get('kh_times') || []).map(whenLabel).join('   •   ') || T('لا أوقات بعد'); }, showKhatmaTimes),
+            tog(T('تعويض ما فات'), 'kh_catch', scheduleAlarms, T('القراءات الفائتة تُوزَّع على الباقي فتنتهي الختمة في موعدها. عند الإيقاف يبقى المقدار ثابتاً وتتأخر النهاية')),
+            tog(T('ابدأ ختمة جديدة بعد الانتهاء'), 'kh_rep', null, T('من اليوم التالي، بنفس المدة والأوقات')),
+            sec(T('الصوت')),
+            {label: T('القارئ'), go: true, value: function () { return Store.get('kh_r') ? reciterName(Store.get('kh_r')) : T('الافتراضي'); },
+                act: function () { pickReciter(Store.get('kh_r'), function (k) { Store.set('kh_r', k); back(); }, back); }},
+            volKey(T('صوت التلفاز أثناء القراءة'), 'kh_v', T('بدون تغيير'), back, T('رقم من عدّاد صوت التلفاز (منخفض ليلاً، أعلى نهاراً)، ويرجع كما كان بعد القراءة')),
+            sec(T('الموضع')),
+            {label: T('أكمل من جزء…'), go: true, value: function () { return T('الجزء {0}', Khatma.juzOf(Store.get('kh_pos'))); }, act: function () {
+                var l = [];
+                for (var j = 1; j <= 30; j++) l.push(T('الجزء {0}', j) + '  •  ' + placeText(Khatma.juzStart(j)));
+                Menu.choice(T('أكمل من جزء…'), l, Khatma.juzOf(Store.get('kh_pos')) - 1, function (i) { Store.set('kh_pos', Khatma.juzStart(i + 1)); back(); }, back);
+            }},
+            {label: T('أكمل من سورة وآية…'), go: true, value: function () { return placeText(Store.get('kh_pos')); }, act: function () {
+                var x = Khatma.at(D.AYAHS, Store.get('kh_pos'));
+                Menu.choice(T('أكمل من سورة وآية…'), D.SURAHS.map(function (s, i) { return (i + 1) + '. ' + s; }), x.s - 1, function (i) {
+                    Store.set('_tmp', i === x.s - 1 ? x.a : 1);
+                    Menu.number(T('من الآية'), '_tmp', 1, D.AYAHS[i], 1, '', back, function (v) { Store.set('kh_pos', Khatma.posOf(D.AYAHS, i + 1, v)); });
+                }, back);
+            }},
+            {label: T('ابدأ من أول المصحف'), danger: true, sub: T('الموضع يرجع إلى الفاتحة وتبدأ المدة من اليوم'), act: function () {
+                Menu.open(T('ابدأ من أول المصحف'), [{label: T('نعم، من البداية'), act: function () { Store.set('kh_pos', 1); khatmaBegin(); back(); }}, {label: T('إلغاء'), act: back}], back, 1);
+            }}
+        ], showQuran);
+    }
+
+    function showKhatmaTimes() {
+        var back = showKhatmaTimes, list = Store.get('kh_times') || [];
+        var items = list.map(function (o, i) {
+            return {label: whenLabel(o), sub: function () { var m = C.itemMinute(o, st.pd && st.pd.times); return o.t !== 'fix' && m >= 0 ? T('اليوم {0}', C.hm(m)) : null; }, go: true,
+                act: function () { editKhatmaTime(JSON.parse(JSON.stringify(o)), i); }};
+        });
+        if (list.length < 10) items.push({label: T('+ إضافة وقت'), act: function () { editKhatmaTime({t: 'post', p: 1, h: 45}, -1); }});
+        Menu.open(T('أوقات القراءة'), items, showKhatma);
+    }
+
+    function editKhatmaTime(o, i) {
+        var save = function (put) {
+            var l = (Store.get('kh_times') || []).slice();
+            if (i < 0) l.push(o); else if (put) l[i] = o; else l.splice(i, 1);
+            Store.set('kh_times', l); scheduleAlarms(); showKhatmaTimes();
+        };
+        var items = whenRows(o, function () { editKhatmaTime(o, i); });
+        items.push(sec(''), {label: T('حفظ'), sub: function () { return whenLabel(o); }, act: function () { delete o.hFix; save(true); }});
+        if (i >= 0) items.push({label: T('حذف هذا الوقت'), danger: true, act: function () { save(false); }});
+        items.push({label: T('رجوع بدون حفظ'), act: showKhatmaTimes});
+        Menu.open(T('وقت قراءة الختمة'), items, showKhatmaTimes, null, T('OK: تغيير   •   يمين/يسار: تعديل سريع   •   رجوع: بدون حفظ'));
     }
 
     /** The readings that start by themselves. */
@@ -1209,26 +1388,11 @@
             Math.max(0, D.RECITERS.map(function (r) { return r[0]; }).indexOf(D.reciter(cur))), function (i) { ok(D.RECITERS[i][0]); }, back);
     }
 
-    function editItem(o, isNew) {
-        var back = function () { editItem(o, isNew); };
-        var ints = function (t, k, min, max, unit) {
-            return {label: t, value: function () { return o[k] ? o[k] + (unit || '') : (k === 'a' ? T('البداية') : T('النهاية')); },
-                lr: function (d) { o[k] = Math.max(min, Math.min(max, o[k] + d)); Menu.refresh(); },
-                act: function () { Store.set('_tmp', o[k]); Menu.number(t, '_tmp', min, max, 1, unit, back, function (v) { o[k] = v; }); }};
-        };
+    /** Rows for the time of a reading: a fixed hour, or before / after a prayer. */
+    function whenRows(o, back) {
         var TYPES = [['fix', T('ساعة محددة')], ['pre', T('قبل صلاة')], ['post', T('بعد صلاة')]];
         var typeIdx = function () { return Math.max(0, TYPES.map(function (x) { return x[0]; }).indexOf(o.t)); };
-        var items = [
-            sec(T('ماذا')),
-            {label: T('السورة'), go: true, value: function () { return o.s + '. ' + D.SURAHS[o.s - 1]; }, act: function () {
-                Menu.choice(T('السورة'), D.SURAHS.map(function (s, i) { return (i + 1) + '. ' + s; }), o.s - 1, function (i) { o.s = i + 1; o.a = 0; o.b = 0; back(); }, back);
-            }},
-            ints(T('من الآية'), 'a', 0, 286),
-            ints(T('إلى الآية'), 'b', 0, 286),
-            {label: T('القارئ'), go: true, value: function () { return o.r ? reciterName(o.r) : T('الافتراضي'); }, act: function () { pickReciter(o.r, function (k) { o.r = k; back(); }, back); }},
-            volRow(T('صوت التلفاز أثناء القراءة'), function () { return +o.v || 0; }, function (v) { o.v = v; }, T('بدون تغيير'), back,
-                T('رقم من عدّاد صوت التلفاز (منخفض ليلاً، أعلى نهاراً)، ويرجع كما كان بعد القراءة')),
-            sec(T('متى')),
+        return [
             {label: T('نوع التوقيت'), go: true, value: function () { return TYPES[typeIdx()][1]; }, act: function () {
                 Menu.choice(T('نوع التوقيت'), TYPES.map(function (x) { return x[1]; }), typeIdx(), function (i) {
                     var t = TYPES[i][0];
@@ -1250,7 +1414,29 @@
                 act: function () {
                     if (o.t === 'fix') Menu.time(T('وقت القراءة'), o.h, function (m) { o.h = m; back(); }, back);
                     else { Store.set('_tmp', o.h); Menu.number(T('دقائق'), '_tmp', 0, 600, 5, T(' د'), back, function (v) { o.h = v; }); }
-                }},
+                }}
+        ];
+    }
+
+    function editItem(o, isNew) {
+        var back = function () { editItem(o, isNew); };
+        var ints = function (t, k, min, max, unit) {
+            return {label: t, value: function () { return o[k] ? o[k] + (unit || '') : (k === 'a' ? T('البداية') : T('النهاية')); },
+                lr: function (d) { o[k] = Math.max(min, Math.min(max, o[k] + d)); Menu.refresh(); },
+                act: function () { Store.set('_tmp', o[k]); Menu.number(t, '_tmp', min, max, 1, unit, back, function (v) { o[k] = v; }); }};
+        };
+        var items = [
+            sec(T('ماذا')),
+            {label: T('السورة'), go: true, value: function () { return o.s + '. ' + D.SURAHS[o.s - 1]; }, act: function () {
+                Menu.choice(T('السورة'), D.SURAHS.map(function (s, i) { return (i + 1) + '. ' + s; }), o.s - 1, function (i) { o.s = i + 1; o.a = 0; o.b = 0; back(); }, back);
+            }},
+            ints(T('من الآية'), 'a', 0, 286),
+            ints(T('إلى الآية'), 'b', 0, 286),
+            {label: T('القارئ'), go: true, value: function () { return o.r ? reciterName(o.r) : T('الافتراضي'); }, act: function () { pickReciter(o.r, function (k) { o.r = k; back(); }, back); }},
+            volRow(T('صوت التلفاز أثناء القراءة'), function () { return +o.v || 0; }, function (v) { o.v = v; }, T('بدون تغيير'), back,
+                T('رقم من عدّاد صوت التلفاز (منخفض ليلاً، أعلى نهاراً)، ويرجع كما كان بعد القراءة')),
+            sec(T('متى'))
+        ].concat(whenRows(o, back), [
             {label: T('الأيام'), go: true, value: function () { return daysLabel(o.d); }, act: function () {
                 var di = D.DAY_NAMES.map(function (n, i) {
                     return {label: n, sw: function () { return !!(o.d & (1 << i)); }, act: function () { o.d ^= (1 << i); }};
@@ -1264,7 +1450,7 @@
             {label: T('حفظ'), sub: function () { return T('سورة {0}  •  {1}  •  {2}{3}', D.SURAHS[o.s - 1], whenLabel(o), daysLabel(o.d), o.v > 0 ? T('  •  صوت {0}', o.v) : ''); },
                 act: function () { delete o.hFix; saveItem(o); UI.bubble(T('تم حفظ القراءة: {0}', whenLabel(o)), 3000); showQuranSched(); }},
             {label: T('تجربة الآن'), act: function () { Menu.close(); Player.quran(o, true); }}
-        ];
+        ]);
         if (!isNew) items.push({label: T('حذف هذه القراءة'), danger: true, act: function () {
             Store.set('quran_items', (Store.get('quran_items') || []).filter(function (x) { return x.id !== o.id; }));
             scheduleAlarms();
@@ -1856,6 +2042,8 @@
         ramadan: function () { return MHCore.ramadanNow(Store.get('ram_mode'), st.pd && st.pd.times, App.hijriAdj()); },
         imsakMin: function () { return st.pd && st.pd.imsakMin ? st.pd.imsakMin : Store.get('ram_imsak'); },
         quranText: quranText,
+        khatmaAt: khatmaAt,
+        _items: allItems,
         afterAzkar: afterAzkar,
         azkarSet: azkarSet,
         onMenu: function (open) { if (open) { hideStrip(); applyStage(0); } },
@@ -1876,6 +2064,7 @@
             var timesFor = function (date) { var pd = st.conf ? C.parseConf(st.conf, date) : null; return pd && pd.times; };
             if (C.nearAdhan(timesFor, now, before, after)) return false;
             if (allItems().some(function (o) { var n = C.itemNext(o, timesFor, now - 60000); return n && n - now < ahead; })) return false;
+            if (Object.keys(st.late).length) return false;
             var test = Store.get('alarm_test_at');
             if (test && test > now - 60000 && test - now < ahead) return false;
             var t = st.pd && st.pd.times;
